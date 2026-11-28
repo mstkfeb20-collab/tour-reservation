@@ -7,4 +7,3 @@
 
 | 日付 | 内容 | 原因 | 防ぐ層 | 対応 | 記録者 |
 | --- | --- | --- | --- | --- | --- |
-| 2026-11-21 | （見本）金額を double で計算していた | 不変条件が文章にしかなかった | Lint | scripts/lint/domain/java-money-no-float.sh を追加 | tazuna |

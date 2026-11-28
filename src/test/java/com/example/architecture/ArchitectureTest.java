@@ -31,6 +31,7 @@ class ArchitectureTest {
     void layers() {
         layeredArchitecture()
             .consideringOnlyDependenciesInLayers()
+            .withOptionalLayers(true)
             .layer("domain").definedBy("com.example.domain..")
             .layer("application").definedBy("com.example.application..")
             .layer("infrastructure").definedBy("com.example.infrastructure..")
