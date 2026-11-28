@@ -110,6 +110,8 @@
         <configuration>
           <targetClasses>${tazuna.mutation.targets}</targetClasses>
           <mutationThreshold>${tazuna.mutation.min}</mutationThreshold>
+          <!-- 業務のクラスがまだないうちは失敗させない（クラスができればしきい値で判定する） -->
+          <failWhenNoMutations>false</failWhenNoMutations>
           <withHistory>true</withHistory>
           <outputFormats>
             <outputFormat>HTML</outputFormat>
