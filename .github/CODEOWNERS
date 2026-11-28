@@ -1,42 +1,42 @@
-# パスごとの承認者。案件では @your-org/... を実際のチーム名に置き換える。
+# パスごとの承認者。個人のリポジトリでチームが作れないため、どの役割も @mstkfeb20-collab にする。
 #   standards-team : 標準化チーム（型の管理）
 #   business-team  : 社員（業務の正しさ）
 #   project-lead   : 案件リーダー（技術責任者）
 # 後に書いた行が優先される。
 
 # 既定: 案件リーダー
-*                                   @your-org/project-lead
+*                                   @mstkfeb20-collab
 
 # --- 型（標準化チーム）---
-/AGENTS.md                          @your-org/project-lead @your-org/standards-team
-/.github/CODEOWNERS                 @your-org/standards-team
-/.github/hooks/                     @your-org/standards-team
-/.github/workflows/                 @your-org/standards-team
-/.github/skills/base-*/             @your-org/standards-team
-/scripts/lint/lib.sh                @your-org/standards-team
-/scripts/lint/run-all.sh            @your-org/standards-team
-/scripts/lint/common/               @your-org/standards-team
-/scripts/lint/tests/                @your-org/standards-team
-/scripts/design/                    @your-org/standards-team
-/scripts/report/                    @your-org/standards-team
+/AGENTS.md                          @mstkfeb20-collab
+/.github/CODEOWNERS                 @mstkfeb20-collab
+/.github/hooks/                     @mstkfeb20-collab
+/.github/workflows/                 @mstkfeb20-collab
+/.github/skills/base-*/             @mstkfeb20-collab
+/scripts/lint/lib.sh                @mstkfeb20-collab
+/scripts/lint/run-all.sh            @mstkfeb20-collab
+/scripts/lint/common/               @mstkfeb20-collab
+/scripts/lint/tests/                @mstkfeb20-collab
+/scripts/design/                    @mstkfeb20-collab
+/scripts/report/                    @mstkfeb20-collab
 
 # --- 業務の正本（社員）---
-/docs/requirements/                 @your-org/business-team
-/docs/domain/                       @your-org/business-team
-/scripts/lint/domain/               @your-org/business-team
-/src/test/                          @your-org/business-team @your-org/project-lead
+/docs/requirements/                 @mstkfeb20-collab
+/docs/domain/                       @mstkfeb20-collab
+/scripts/lint/domain/               @mstkfeb20-collab
+/src/test/                          @mstkfeb20-collab
 
 # --- 案件の作法（案件リーダー）---
-/.github/skills/proj-*/             @your-org/project-lead
-/docs/architecture.md               @your-org/project-lead
-/docs/conventions.md                @your-org/project-lead
-/db/schema/                         @your-org/project-lead
-/harness/                           @your-org/project-lead
+/.github/skills/proj-*/             @mstkfeb20-collab
+/docs/architecture.md               @mstkfeb20-collab
+/docs/conventions.md                @mstkfeb20-collab
+/db/schema/                         @mstkfeb20-collab
+/harness/                           @mstkfeb20-collab
 
 # --- 型の取り込み（/harness/ より後に書いて優先させる）---
-/scripts/tazuna-update.sh           @your-org/standards-team
-/harness/GUIDE.md                   @your-org/standards-team
-/harness/design-and-transcription.md @your-org/standards-team
-/harness/tazuna-paths.txt           @your-org/standards-team
-/harness/tazuna-version             @your-org/project-lead @your-org/standards-team
-/docs/design/                        @your-org/business-team
+/scripts/tazuna-update.sh           @mstkfeb20-collab
+/harness/GUIDE.md                   @mstkfeb20-collab
+/harness/design-and-transcription.md @mstkfeb20-collab
+/harness/tazuna-paths.txt           @mstkfeb20-collab
+/harness/tazuna-version             @mstkfeb20-collab
+/docs/design/                        @mstkfeb20-collab
