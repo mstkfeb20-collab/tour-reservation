@@ -1,0 +1,37 @@
+# 型（tazuna が管理するファイル）の一覧。scripts/tazuna-update.sh がこの一覧に従って取り込む。
+# 1行1パターン（* は / を含む任意の文字列）。ここにあるファイルは案件で直接直さず、tazuna で直す。
+#
+# 一覧にないファイル（AGENTS.md、CODEOWNERS、deny-commands.txt、protected-paths.txt、
+# docs/、proj-* スキル、lint/domain など）は案件のもの。取り込み時に上書きされない。
+#
+# docs/design/ID設計.xlsx（と書き出しの ID設計.md）は、型（書類の種類・記載項目・設計項目）と
+# 案件が書いたもの（機能一覧・書類一覧・状態・記載）が1つのファイルにあるので、取り込みで上書きしない。
+# 型が変わったときは、取り込みスクリプトが新しい Excel と型の差分を .tazuna-download/ に取り出す。案件の Excel に手で反映する。
+
+.github/skills/base-*
+.github/agents/design-partner.agent.md
+.github/agents/design-check.agent.md
+.github/hooks/tazuna-guard.json
+.github/hooks/scripts/*
+.github/hooks/tests/*
+.github/workflows/verify.yml
+.github/workflows/copilot-setup-steps.yml
+.github/pull_request_template.md
+scripts/lint/lib.sh
+scripts/lint/run-all.sh
+scripts/lint/common/*
+scripts/tazuna-update.sh
+harness/GUIDE.md
+harness/design-and-transcription.md
+harness/quality.md
+harness/how-to-develop.md
+scripts/lint/tests/*
+scripts/design/*
+scripts/report/*
+.github/workflows/tazuna-report.yml
+.github/workflows/tazuna-transcribe.yml
+harness/tazuna-paths.txt
+.gitlab-ci.yml
+.gitlab/merge_request_templates/Default.md
+.github/ISSUE_TEMPLATE/bug.md
+.gitlab/issue_templates/*
