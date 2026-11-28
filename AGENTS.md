@@ -1,6 +1,6 @@
-# [プロジェクト名]
+# 国内ツアー予約システム
 
-<!-- 案件では [ ] の部分を書き換える。60行以内に保つ（scripts/lint/common/agents-md-size.sh） -->
+<!-- 60行以内に保つ（scripts/lint/common/agents-md-size.sh） -->
 
 ## 原則
 1. 設計前に `docs/domain/invariants.md` を読み、業務の不変条件を破らない。
