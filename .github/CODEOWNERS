@@ -40,3 +40,6 @@
 /harness/tazuna-paths.txt           @mstkfeb20-collab
 /harness/tazuna-version             @mstkfeb20-collab
 /docs/design/                        @mstkfeb20-collab
+
+# --- 設計工程の出口（案件リーダーと社員がそろって承認する）---
+/harness/design-gate.txt            @mstkfeb20-collab
