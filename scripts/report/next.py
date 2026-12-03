@@ -12,6 +12,7 @@ CI の環境、origin の URL の順で決める。社内の GitLab で URL に 
 GitLab では gitlab.py が TAZUNA_GITLAB_TOKEN（なければ GITLAB_TOKEN）で読む。
 """
 import argparse
+import datetime
 import json
 import os
 import re
@@ -165,25 +166,25 @@ def bug_todos(issue, num, body, assigned, pr, fixing=""):
 # ---- ローカル ----
 
 def review_todos(prs):
-    """設計書の点検の記録（docs/review/設計書の点検.tsv）から、人のレビューの前に片付けることを出す。
-    prs: 開いている PR（--local では None。このときは手元の記録だけを見る）"""
+    """設計書の点検の記録（整合: docs/review/設計書の点検.tsv、技術: docs/review/技術の点検.tsv）から、
+    人のレビューの前に片付けることを出す。prs: 開いている PR（--local では None。このときは手元の記録だけを見る）"""
     sys.path.insert(0, os.path.join(HERE, "..", "design"))
     import review_record  # noqa: E402
-    rec = review_record.RECORD
     out, blocked = [], set()
 
-    def todo(where, rows, rank=49):
+    def todo(where, rows, k, rank=49):
         q = sum(1 for r in rows if r["種別"] == "質問")
         b = len(rows) - q
         parts = ([f"質問 {q} 件を issue にする"] if q else []) + ([f"止める種別 {b} 件を直すか理由を書く"] if b else [])
         how = []
         if q:
-            how.append("質問の行ごとに、スキル base-design-review の下書きで issue（ラベル「業務の決定」）を作り、記録の「扱い」の列に issue: #番号 と書く")
+            how.append(f"質問の行ごとに、スキル {k['skill']} の下書きで issue（ラベル「業務の決定」）を作り、記録の「扱い」の列に issue: #番号 と書く")
         if b:
-            how.append("止める種別（食い違い・未定義・場合分けの抜け・書式の解釈）は、設計書を直して点検し直すか、直さないなら「扱い」に「残す: 理由」と書く")
+            how.append(f"止める種別（{'・'.join(k['blocking'])}）は、設計書を直して点検し直すか、直さないなら「扱い」に「残す: 理由」と書く"
+                       + ("（技術の判断は案件リーダー）" if k["agent"] == "tech-check" else ""))
         how.append("記録をコミットしてから、ドラフトを外してレビューを頼む（それまで PR の CI は COMMON-011 で止まる）")
-        out.append(Todo(rank, "書き手", f"{where}設計書の点検の{'・'.join(parts)}",
-                        "点検で見つかった業務の決めごとと食い違いを、人のレビューの前に片付けます。ドラフトのままでは CI は警告だけなので、気づかずにレビューへ進みがちです",
+        out.append(Todo(rank, "書き手", f"{where}{k['name']}の{'・'.join(parts)}",
+                        "点検で見つかった決めごとと問題を、人のレビューの前に片付けます。ドラフトのままでは CI は警告だけなので、気づかずにレビューへ進みがちです",
                         "\n".join(how)))
 
     props = review_record.pending_proposals(DESIGN) if catalog.design_files(DESIGN) else []
@@ -202,15 +203,28 @@ def review_todos(prs):
                         "単位は、共通の書類（方式・コード定義・データモデルなど）を先に、そのあと機能ごと（処理・画面・テスト仕様を1本）に、"
                         "ほかの機能から使われる機能から（harness/how-to-develop.md の「土台 → 不足を足す → 仕上げる」）。"
                         "業務として正しければ「（案）」を外す。違えば書き直す。決まっていなければ保留にして質問（issue）にする"))
+    has_design = bool(catalog.design_files(DESIGN))
     if prs is None:
-        fp_, rows = review_record.read_record(os.path.join(ROOT, rec))
-        if fp_ is not None and catalog.design_files(DESIGN) and fp_ != review_record.fingerprint(DESIGN):
-            out.append(Todo(49, "書き手", "設計書を点検し直す",
-                            "点検の記録の後に設計書が変わっています。記録は点検したときの設計書に対するものです",
-                            f"スキル base-design-review で点検し直し、記録（{rec}）を書き直して python3 scripts/design/review_record.py stamp"))
-        left = review_record.open_rows(rows)
-        if left:
-            todo("", left)
+        now = review_record.fingerprint(DESIGN) if has_design else None
+        seen = False
+        for kind, k in review_record.KINDS.items():
+            opt = " --kind 技術" if kind == "技術" else ""
+            fp_, rows = review_record.read_record(os.path.join(ROOT, k["record"]))
+            if fp_ is None:
+                if seen and has_design:  # 整合の点検はしたが、技術の点検がまだ
+                    out.append(Todo(49, "書き手", f"{k['name']}をして記録を付ける",
+                                    "処理・データの持ち方・方式が業務の決定を満たし、本番で動き続けるかを、書き手とは別の目で確かめます",
+                                    f"点検役 {k['agent']} に頼む（別のセッションで）。結果を {k['record']} に保存して python3 scripts/design/review_record.py stamp{opt}"))
+                continue
+            seen = True
+            if has_design and fp_ != now:
+                out.append(Todo(49, "書き手", "設計書を点検し直す" + ("（技術）" if kind == "技術" else ""),
+                                f"{k['name']}の記録の後に設計書が変わっています。記録は点検したときの設計書に対するものです",
+                                f"点検役 {k['agent']}（スキル {k['skill']}）で点検し直し、記録（{k['record']}）を書き直して "
+                                f"python3 scripts/design/review_record.py stamp{opt}"))
+            left = review_record.open_rows(rows, k["blocking"])
+            if left:
+                todo("", left, k)
         return out, blocked
     for p in prs:
         files = p.get("files") or []
@@ -218,23 +232,68 @@ def review_todos(prs):
         if not design:
             continue
         ref = p["ref"]
-        if rec not in files:
-            blocked.add(ref)
-            out.append(Todo(19, "書き手", f"{ref}: 設計書を点検して記録を付ける",
-                            "設計書を変えた PR に、点検の記録がありません。点検が済んでいることが、人のレビューを始める条件です",
-                            f"スキル base-design-review で点検し、結果を {rec} に保存して python3 scripts/design/review_record.py stamp。記録を PR にコミットする"))
-            continue
-        text = changes.read_file(ROOT, rec, p.get("sha", "")) if p.get("sha") else None
-        if text is None:
-            continue
-        left = review_record.open_rows(review_record.parse(text)[1])
-        if left:
-            blocked.add(ref)
-            todo(f"{ref}: ", left, rank=19)
+        for kind, k in review_record.KINDS.items():
+            rec, opt = k["record"], " --kind 技術" if kind == "技術" else ""
+            if rec not in files:
+                blocked.add(ref)
+                out.append(Todo(19, "書き手", f"{ref}: " + ("設計書を点検して記録を付ける" if kind == "整合" else "技術の点検をして記録を付ける"),
+                                f"設計書を変えた PR に、{k['name']}の記録がありません。点検が済んでいることが、人のレビューを始める条件です",
+                                f"点検役 {k['agent']}（スキル {k['skill']}）で点検し、結果を {rec} に保存して "
+                                f"python3 scripts/design/review_record.py stamp{opt}。記録を PR にコミットする"))
+                continue
+            text = changes.read_file(ROOT, rec, p.get("sha", "")) if p.get("sha") else None
+            if text is None:
+                continue
+            left = review_record.open_rows(review_record.parse(text)[1], k["blocking"])
+            if left:
+                blocked.add(ref)
+                todo(f"{ref}: ", left, k, rank=19)
     return out, blocked
 
 
 INST_RE_FILE = re.compile(r"^docs/design/(?:.*/)?S-\d{2}-\d{3}.*\.md$")
+
+
+GATE_FILE = "harness/design-gate.txt"
+
+
+def design_gate(root):
+    """(関門の単位, 出口の記録)。ファイルや行がなければ（一括, ""）"""
+    gate, exit_ = "一括", ""
+    try:
+        text = open(os.path.join(root, GATE_FILE), encoding="utf-8").read()
+    except OSError:
+        return gate, exit_
+    for line in text.splitlines():
+        m = re.match(r"^関門[:：]\s*(一括|機能ごと)\s*$", line)
+        if m:
+            gate = m.group(1)
+        m = re.match(r"^出口[:：]\s*(\S.*?)\s*$", line)
+        if m:
+            exit_ = m.group(1)
+    return gate, exit_
+
+
+def gate_todos(gate, exit_, states, stale):
+    """一括のとき、設計工程の出口を通るまで実装を止める。(案内, 実装を止めるか)"""
+    if gate != "一括" or exit_:
+        return [], False
+    left = {}
+    for _, s in states.values():
+        if s not in ("完了", "書かない", "廃止"):
+            left[s] = left.get(s, 0) + 1
+    why = (f"関門の単位が「一括」なので、設計工程の出口を通るまで実装の issue を勧めません（{GATE_FILE}）。"
+           "出口の条件は harness/quality.md の「設計工程の出口」")
+    if not states or left or stale:
+        shown = "・".join([f"{s} {n} 件" for s, n in sorted(left.items())] + ([f"転記待ち {len(stale)} 件"] if stale else []))
+        return [Todo(79, "社員", "設計工程の出口まで" + (f"：{shown}" if shown else "：設計書がまだありません"), why,
+                     "上の案内（（案）を確かめる・必須の見出しを埋める・転記する）を進める。業務の決定の issue（【業務の決定】）も"
+                     "すべて閉じる。全部そろうと「設計工程の出口を判定して記録する」に変わる")], True
+    return [Todo(79, "案件リーダー", "設計工程の出口を判定して記録する",
+                 "書類はすべて完了し、転記も済んでいます。" + why,
+                 "harness/quality.md の「設計工程の出口」の条件（業務の決定の issue がすべて閉じている・止める種別の点検結果（整合・技術）がない・"
+                 "転記の PR を確かめた・人のレビュー指摘密度・業務の担当者の承認）を確かめ、"
+                 f"{GATE_FILE} の「出口:」に日付と承認した人を書いて PR を出す。マージすると実装の issue を案内する")], True
 
 
 def local_state(busy=None, busy_prs=None):
@@ -355,12 +414,42 @@ def local_state(busy=None, busy_prs=None):
     # 完了条件・テスト仕様がまだ1行もない要件（未決だけ）は、実装の issue を勧めない
     # （案）の未決が残る機能（土台のあと）は、仕上げるまで実装の issue を勧めない（決まるたびに作り直しになる）
     waiting = report.undecided_reqs(ROOT) | report.proposal_reqs(ROOT)
+    # 関門の単位が一括なら、設計工程の出口を通るまで実装の issue を勧めない
+    gate, exit_ = design_gate(ROOT)
+    more, hold = gate_todos(gate, exit_, states, stale)
+    todos += more
+    if hold:
+        waiting = set(reqs)
     facts.update(reqs=reqs, untested=sorted(r for r in reqs if r not in refs and r not in waiting),
-                 docs=states, done=sum(1 for _, s in states.values() if s == "完了"))
+                 docs=states, done=sum(1 for _, s in states.values() if s == "完了"),
+                 proposed=sum(1 for _, s in states.values() if s == "（案）あり"))
     return todos, facts, cat
 
 
 # ---- GitHub ----
+
+TRANSCRIBE_FAILED = "設計書の変更は統合先に入ったのに、転記の{pr}が出ていません。転記しないと、要件（docs/requirements/）が設計書より古いままになります"
+
+
+def transcribe_failures_github(prs):
+    """統合先のブランチごとに、最後の「転記」のワークフローが失敗していれば案内する（PR を作る権限の設定漏れが多い）"""
+    since = (datetime.date.today() - datetime.timedelta(days=14)).isoformat()
+    got = gh(f"repos/{{owner}}/{{repo}}/actions/workflows/tazuna-transcribe.yml/runs?status=completed&created=%3E%3D{since}&per_page=100")
+    last = {}
+    for r in (got or {}).get("workflow_runs", []) if isinstance(got, dict) else []:
+        last.setdefault(r.get("head_branch"), r)  # 新しい順
+    opened = {(p.get("head") or {}).get("ref") for p in prs}
+    out = []
+    for br, r in sorted(last.items()):
+        if r.get("conclusion") != "failure" or f"tazuna/transcribe-{br.replace('/', '-')}" in opened:
+            continue
+        out.append(Todo(35, "案件リーダー", f"転記のワークフローが失敗している（{br}）", TRANSCRIBE_FAILED.format(pr=" PR "),
+                        f"ログ（{r.get('html_url', '')}）に「not permitted to create or approve pull requests」があれば、"
+                        "Settings → Actions → General の「Allow GitHub Actions to create and approve pull requests」をオンにして、"
+                        "失敗した「転記」を Re-run する（転記の結果はブランチ tazuna/transcribe-… に push 済みのことがある）。"
+                        "ほかの原因ならログを読む。急ぐなら手元で python3 scripts/design/transcribe.py を実行して PR を出す"))
+    return out
+
 
 def github_state(facts):
     todos, gfacts = [], {}
@@ -422,6 +511,7 @@ def github_state(facts):
             todos.append(Todo(25, "社員", f"issue #{i['number']} を Copilot に割り当てる",
                               f"要件 {', '.join(sorted(set(found)))} の issue が、まだ誰にも渡っていません",
                               f"issue #{i['number']} の Assignees で Copilot を選ぶ"))
+    todos += transcribe_failures_github(prs)
     gfacts["prs"], gfacts["issues"] = len(prs), len(issues)
     gfacts["unlinked"] = [r for r in facts.get("untested", []) if r not in linked]
     return todos, gfacts
@@ -429,6 +519,26 @@ def github_state(facts):
 
 # ---- GitLab ----
 # GitLab では、エージェントは手元（VS Code の Copilot）で動く。MR は作業する人が作り、CI の承認待ちはない。
+
+def transcribe_failures_gitlab(mrs):
+    """統合先のブランチごとに、最後の transcribe ジョブが失敗していれば案内する（トークンの設定漏れが多い）"""
+    jobs = gitlab.api("projects/:id/jobs?per_page=100", root=ROOT, first_page=True) or []
+    last = {}
+    for j in jobs:  # 新しい順
+        if j.get("name") == "transcribe" and j.get("status") in ("success", "failed"):
+            last.setdefault(j.get("ref"), j)
+    opened = {m.get("source_branch") for m in mrs}
+    out = []
+    for br, j in sorted(last.items()):
+        if j.get("status") != "failed" or f"tazuna/transcribe-{br.replace('/', '-')}" in opened:
+            continue
+        out.append(Todo(35, "案件リーダー", f"転記のジョブが失敗している（{br}）", TRANSCRIBE_FAILED.format(pr=" MR "),
+                        f"ログ（{j.get('web_url', '')}）に「コミットできませんでした」「MR を出せませんでした」があれば、"
+                        "Settings → CI/CD → Variables の TAZUNA_GITLAB_TOKEN（プロジェクトのアクセストークン。ロール Developer 以上・スコープ api・"
+                        "マスクする）を確かめて、ジョブを Retry する。ほかの原因ならログを読む。"
+                        "急ぐなら手元で python3 scripts/design/transcribe.py を実行して MR を出す"))
+    return out
+
 
 def gitlab_state(facts):
     todos, gfacts = [], {}
@@ -499,6 +609,7 @@ def gitlab_state(facts):
             todos.append(Todo(25, "案件リーダー", f"issue #{i['iid']} の担当者を決める",
                               f"要件 {', '.join(sorted(set(found)))} の issue が、まだ誰にも渡っていません",
                               f"issue #{i['iid']} の Assignee に作業する人を入れる。その人が手元の Copilot に issue の本文を渡して作業し、MR を出す"))
+    todos += transcribe_failures_gitlab(mrs)
     gfacts["prs"], gfacts["issues"] = len(mrs), len(issues)
     gfacts["unlinked"] = [r for r in facts.get("untested", []) if r not in linked]
     return todos, gfacts
@@ -594,7 +705,8 @@ def main():
         stage = "止まっているものはありません"
     out = [f"## 今の段階: {stage}", ""]
     if docs:
-        out.append(f"- 書類: {len(docs)} 件（完了 {facts.get('done', 0)}）")
+        out.append(f"- 書類: {len(docs)} 件（完了 {facts.get('done', 0)}"
+                   + (f"・（案）あり {facts['proposed']}" if facts.get("proposed") else "") + "）")
         if facts.get("busy"):
             out.append("- 開いている PR で書いている・レビュー中の書類: "
                        + "、".join(f"{i} {v}" for i, v in sorted(facts["busy"].items())))

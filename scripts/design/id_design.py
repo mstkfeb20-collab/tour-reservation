@@ -170,9 +170,10 @@ PROCESS = [  # (段階, 順, やること, 誰が, 使うもの, 次へ進む目
     ("", "9", "機能の書類を書く（処理・画面・ジョブ・IF・帳票・テスト仕様）。設計エージェント design-partner が上流（docs/upstream/）と決定からドラフトを一気に書き、"
      "AI が仮に置いた業務の判断は「（案）」になる。人は（案）を確かめて外す。CRUD にはテーブル一覧の名前を使う。画面などが増えたら機能一覧に足して 4 をやり直す",
      "社員・協力会社", "design-partner、処理設計書ほか", "必須の見出しが埋まり、業務の見出しに（案）が残っていない"),
-    ("", "10", "点検役のエージェント design-check（書いた人とは別の目）がスキル base-design-review で点検し（食い違い・未定義・抜け。質問は issue に）、"
-     "記録を残してから、設計の PR を人がレビューしてマージする。業務の正しさは人が見る",
-     "社員", "design-check、base-design-review、review_record.py", "承認してマージ。id_design.py progress か日次レポートで状態を確かめる"),
+    ("", "10", "点検役のエージェント design-check（書いた人とは別の目）がスキル base-design-review で整合を点検し（食い違い・未定義・抜け。質問は issue に）、"
+     "技術の点検役 tech-check がスキル base-tech-review で技術を点検し（業務の決定を満たすか・冗長化・容量・バックアップ・排他・エラー処理・境界値・セキュリティ）、"
+     "記録を残してから、設計の PR を人がレビューしてマージする。業務の正しさは社員、技術の正しさは案件リーダーが見る",
+     "社員・案件リーダー", "design-check、tech-check、base-design-review、base-tech-review、review_record.py", "承認してマージ。id_design.py progress か日次レポートで状態を確かめる"),
     ("転記", "11", "機能の書類がそろったら、要件・テスト仕様・作業一覧へ転記し、転記の PR で確かめてマージする", "社員",
      "transcribe.py", "進捗の転記が「済」になる"),
     ("実装", "12", "要件ごとに issue を作り（下書きは next.py --issue REQ-xxxxx）、Copilot か担当者に割り当てる", "案件リーダー",
@@ -364,7 +365,8 @@ def local_changed(base, rel):
 
 def cmd_progress(folder, cat, base=None):
     """書類ごとの状態。全員に同じく見えるよう、統合先のブランチの内容と開いている PR から決める。
-      完了・必須不足・未着手 … 統合先のブランチの内容
+      完了・（案）あり・必須不足・未着手 … 統合先のブランチの内容（（案）あり は、必須の見出しは埋まったが、
+                             業務の見出しに AI の仮置き「（案）」が残るもの。土台をマージしたあとの仕上げ前）
       レビュー中・執筆中     … その設計書を触っている、開いている PR（ドラフトなら執筆中）
       手元で変更中（PR なし） … 手元だけで変えている。他の人からは見えないので、ドラフトの PR を出す"""
     import transcribe
@@ -398,6 +400,8 @@ def cmd_progress(folder, cat, base=None):
         for _, _, _, under in live:
             written[under] = written.get(under, 0) + 1
         done_need = {i for i in need if i in written or i in na}
+        props = sum(1 for _, _, text, under in live
+                    if text.startswith("（案）") and (cat.items.get(under) or {}).get("業務承認") == "要")
         pr_state, pr_shown = changes.state_of(prs.get(inst))
         if r["作成"] in ("書かない", "廃止"):
             state = r["作成"]
@@ -408,11 +412,11 @@ def cmd_progress(folder, cat, base=None):
         elif not live:
             state = "未着手"
         else:
-            state = "完了" if done_need == need else "必須不足"
+            state = ("（案）あり" if props else "完了") if done_need == need else "必須不足"
         req = f"REQ-{doc[2:]}{inst[-3:]}"
         req = req if req in defined else ""
         prog.append({"書類実体ID": inst, "名前": r["名前"], "機能": r["機能"], "状態": state, "PR": pr_shown,
-                     "必須の見出し": f"{len(done_need)}/{len(need)}", "行": str(len(live)),
+                     "必須の見出し": f"{len(done_need)}/{len(need)}", "行": str(len(live)), "（案）": str(props) if props else "",
                      "転記": trans.get(inst, "—"),
                      "要件": req, "テスト": ("あり" if req in tests else "未実装") if req else ""})
         if r["作成"] in ("書かない", "廃止"):
@@ -423,7 +427,7 @@ def cmd_progress(folder, cat, base=None):
     return prog, cover
 
 
-PROGRESS_COLS = ["書類実体ID", "名前", "機能", "状態", "PR", "必須の見出し", "行", "転記", "要件", "テスト"]
+PROGRESS_COLS = ["書類実体ID", "名前", "機能", "状態", "PR", "必須の見出し", "行", "（案）", "転記", "要件", "テスト"]
 COVER_COLS = ["書類実体ID", "名前", "項番", "設計項目", "記載", "状況"]
 LOCAL_DIR = ".tazuna-local"
 
