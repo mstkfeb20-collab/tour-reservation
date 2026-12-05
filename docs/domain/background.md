@@ -2,7 +2,7 @@
 
 > ID 設計から転記した、判断の材料になる事実。守らせるルールではない。
 
-<!-- tazuna:design S-12-001 begin src=310edc2f4efe（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-12-001 begin src=2d1218c59e5a（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-12-001 画面共通設計書：画面共通設計書
 
 - 用語はdocs/upstream/01_要件定義書.md第7節に合わせ、「出発日」「旅行代金」「支払期限」「取消料」「返金額」を統一して使う。（S-12-001/D-02011/1・文言・ラベル）
@@ -85,63 +85,63 @@
 - 振込口座は銀行から払い出された番号を投入するマスタで、割り当て状態は本システムが更新する（上流04）。（S-16-011/D-05014/1・マスタとトランザクションの区別）
 <!-- tazuna:design S-16-011 end -->
 
-<!-- tazuna:design S-16-012 begin src=098e2fcce38e（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-16-012 begin src=f0662e9bfb71（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-16-012 テーブル設計書：reservation_hold
 
-- 【一部未決】同時仮押さえ数と履歴の増加量は未決。測定して見積もる。（S-16-012/D-05011/1・データ量・増加見込み）
+- 同時仮押さえ数は最大1,000件（根拠は同時ログイン会員1,000人で、会員につき有効な仮押さえは1件まで。同時リクエスト100件は件数の上限ではない。S-19-001/D-12002/1）とする。保持行数は「1日の取得件数×31日（終了後1か月の保持分を含む）」で見積もり、1日322件までは1万行未満、超えるときは容量を見直す。同時仮押さえの件数は #33 で確かめ、実測して見直す。（S-16-012/D-05011/1・データ量・増加見込み）
 - 仮押さえはトランザクションとする（S-20-001/D-05014/2）。（S-16-012/D-05014/1・マスタとトランザクションの区別）
 <!-- tazuna:design S-16-012 end -->
 
-<!-- tazuna:design S-16-013 begin src=89bfac0ee832（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-16-013 begin src=5ba74d8167b9（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-16-013 テーブル設計書：payment_order
 
-- 【一部未決】決済注文数と再試行数は未決。予約不成立分を含めて見積もる。（S-16-013/D-05011/1・データ量・増加見込み）
+- 決済注文は予約1件につき1注文を基本とし、決済失敗後のやり直しは1操作あたり最大3回（3注文分）と見積もる。予約不成立分を含め、保持7年分で容量を積算する。実測して見直す。（S-16-013/D-05011/1・データ量・増加見込み）
 - 決済注文はトランザクションとする（S-20-001/D-05014/2）。（S-16-013/D-05014/1・マスタとトランザクションの区別）
 <!-- tazuna:design S-16-013 end -->
 
-<!-- tazuna:design S-16-014 begin src=c8984dd4c090（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-16-014 begin src=247edde85313（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-16-014 テーブル設計書：outbound_request
 
-- 【一部未決】要求件数と再送の記録量は未決。対象種別と保持期間を確定して見積もる。（S-16-014/D-05011/1・データ量・増加見込み）
+- 対象はメール・返金・全額取消の3種別とし、完了（成功確認または運用担当の対応済み）から90日保持する。件数は予約件数と取消・返金件数に比例し、再送は1要求あたり最大4回（S-22-012/D-04004/4）の記録を同じ行の試行回数で持つため、行数は増えない。容量はS-20-001/D-05009/15で積算する。（S-16-014/D-05011/1・データ量・増加見込み）
 - 送信要求はトランザクションとする（S-20-001/D-05014/2）。（S-16-014/D-05014/1・マスタとトランザクションの区別）
 <!-- tazuna:design S-16-014 end -->
 
-<!-- tazuna:design S-16-015 begin src=4225404fae89（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-16-015 begin src=094f69747ea4（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-16-015 テーブル設計書：account_assignment
 
-- 【一部未決】割当回数と履歴の保持期間が未決のため、増加量は未決。（S-16-015/D-05011/1・データ量・増加見込み）
+- 履歴は予約1件につき1行（再割当は新しい行）で、保持は対応する出発日と同じ7年とする（人の承認済み）。行数は予約件数にほぼ等しく、直近30日の集計は口座ID・割当日の索引で行う。容量はS-20-001/D-05009/15で積算する。（S-16-015/D-05011/1・データ量・増加見込み）
 - 口座割当履歴はトランザクションとする（S-20-001/D-05014/2）。（S-16-015/D-05014/1・マスタとトランザクションの区別）
 <!-- tazuna:design S-16-015 end -->
 
-<!-- tazuna:design S-16-016 begin src=1ee72c70e0b3（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-16-016 begin src=7f5d74b8cc60（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-16-016 テーブル設計書：job_execution
 
-- 【一部未決】実行・再実行の記録数と保持期間は未決。（S-16-016/D-05011/1・データ量・増加見込み）
+- 記録は1起点につき1行（業務日付・実行回数）で、J140が30分ごと48回・J170が5分ごと288回で1日336行（年約12.3万行）、日次のJ110〜J150と月次J160・再実行を加えても年約12.5万行規模と見積もる（完了から1年保持。人の承認済み）。見送り（終了コード0）を実行記録に残すかは実装で決める。実行権の行はジョブIDにつき1行。（S-16-016/D-05011/1・データ量・増加見込み）
 - ジョブ実行状態はトランザクションとする（S-20-001/D-05014/2）。（S-16-016/D-05014/1・マスタとトランザクションの区別）
 <!-- tazuna:design S-16-016 end -->
 
-<!-- tazuna:design S-16-017 begin src=58d403132e21（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-16-017 begin src=d90eae404c40（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-16-017 テーブル設計書：report_output
 
-- 【一部未決】帳票ごとの出力回数・対象件数と保持期間は未決。（S-16-017/D-05011/1・データ量・増加見込み）
+- 帳票ごとの出力回数・対象件数に比例して増える。保持期間は1年とする（D-05012/1）。（S-16-017/D-05011/1・データ量・増加見込み）
 - 帳票出力履歴はトランザクションとする（S-20-001/D-05014/2）。（S-16-017/D-05014/1・マスタとトランザクションの区別）
 <!-- tazuna:design S-16-017 end -->
 
-<!-- tazuna:design S-16-018 begin src=ec1ce5e1146b（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-16-018 begin src=bd7183f1e11e（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-16-018 テーブル設計書：bank_holiday
 
-- 【一部未決】収録する年数・日数は未決。毎年まとめて投入する（上流04）。（S-16-018/D-05011/1・データ量・増加見込み）
+- 銀行休業日は削除しないため、毎年の投入で年数分が累積する（1年あたり高々数十行）。毎年まとめて投入する（上流04）。（S-16-018/D-05011/1・データ量・増加見込み）
 - 銀行休業日はマスタとする（S-20-001/D-05014/1）。（S-16-018/D-05014/1・マスタとトランザクションの区別）
 <!-- tazuna:design S-16-018 end -->
 
-<!-- tazuna:design S-16-019 begin src=c81e1d64e21c（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-16-019 begin src=57bc07a9653f（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-16-019 テーブル設計書：app_session
 
-- 【一部未決】同時セッション数と期限切れ後の保持量は未決。（S-16-019/D-05011/1・データ量・増加見込み）
+- 同時セッション数は同時ログイン会員1,000人（S-19-001/D-12002/1）を上限の目安とし、終了後は翌日以降の月次J160まで残るため最大約1か月分（1日の新規ログイン数×約31日）を保持する。1行は数百バイトで、容量は無視できる範囲と見積もる。（S-16-019/D-05011/1・データ量・増加見込み）
 - 共有セッションはトランザクションとする（S-20-001/D-05014/2）。（S-16-019/D-05014/1・マスタとトランザクションの区別）
 <!-- tazuna:design S-16-019 end -->
 
-<!-- tazuna:design S-17-001 begin src=fdfbcd5d5c91（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-17-001 begin src=251e8eaa1d7e（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-17-001 共通部品設計書：共通部品設計書
 
 - 共通部品と使う処理は次のとおりとする。「—」はこの表で使う処理を列挙していないことを示す。（S-17-001/D-14006/1・共通部品の一覧）
@@ -159,7 +159,7 @@
   | 認証 | — |
   | 日時（Clock） | — |
   | DB操作 | — |
-- メール・IF-21・IF-31の部品は永続化済みの識別子・結果・未完了状態を再開可能に扱う。業務更新と要求の同一トランザクション化、決済注文番号、結果不明時の扱いはS-11-001/D-06001/3・/4に従う。決済トークンは保持しない（S-14-001/D-11009/1）。メール送信は配信サービスが受け付けた時点で完了とし、送達・バウンスの確認は対象外とする。（S-17-001/D-14006/2・共通部品の一覧）
+- メール・IF-21・IF-31の部品は永続化済みの識別子・結果・未完了状態を再開可能に扱う。業務更新と要求の同一トランザクション化、決済注文番号、結果不明時の扱いはS-11-001/D-06001/3・/4に従う。決済トークンは保持しない（S-14-001/D-11009/1）。メール送信は配信サービスが受け付けた時点で完了とし、送達・バウンスの確認は対象外とする。どの種別の送信要求（会員登録など対象が決済・返金・決済注文でないメールを含む）も作れること。メール要求の対象の持ち方は実装で決める（S-16-014/D-05003/1）。（S-17-001/D-14006/2・共通部品の一覧）
 <!-- tazuna:design S-17-001 end -->
 
 <!-- tazuna:design S-18-001 begin src=0e962a0909c3（scripts/design/transcribe.py が作る。手で直さない） -->
@@ -172,33 +172,33 @@
 - J140は30分ごと、J170は5分ごとに日次ジョブ系列と独立して起動する。J170はセッション切れの仮押さえを片付ける（S-11-001/D-06003/13、上流03 J140・J170）。（S-18-001/D-08001/5・ジョブ一覧・ジョブネット）
 <!-- tazuna:design S-18-001 end -->
 
-<!-- tazuna:design S-19-001 begin src=9564fa11cf1b（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-19-001 begin src=45df963e8a9f（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-19-001 非機能設計書：非機能設計書
 
 - 性能測定は本番相当データ量・100同時リクエスト・通常時間帯と朝バッチ並行の2条件で行う。（S-19-001/D-12007/1・性能測定の条件）
 - 外部決済の待ち時間は画面処理の応答目標から除外し、別途外部応答時間を記録する。（S-19-001/D-12007/2・性能測定の条件）
 <!-- tazuna:design S-19-001 end -->
 
-<!-- tazuna:design S-20-001 begin src=20c1df51056e（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-20-001 begin src=51718030ba8b（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-20-001 データモデル設計書：データモデル設計書
 
 - マスタは tour（ツアー）、departure（出発日）、virtual_account（振込口座）、bank_holiday（銀行休業日）とする。（S-20-001/D-05014/1・マスタとトランザクションの区別）
 - トランザクションは member（会員）、reservation（予約）、participant（参加者）、payment（支払）、refund（返金）、claim（請求）、bank_deposit（入金明細）、arrangement（手配連携）、reservation_hold（仮押さえ）、payment_order（決済注文）、outbound_request（メール・返金等の送信要求）、account_assignment（口座割当履歴）、job_execution（ジョブ実行状態）、report_output（帳票出力履歴）、app_session（共有セッション）とする。（S-20-001/D-05014/2・マスタとトランザクションの区別）
 <!-- tazuna:design S-20-001 end -->
 
-<!-- tazuna:design S-21-001 begin src=f5a475e61282（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-21-001 begin src=c37bb8493be6（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-21-001 画面設計書：SC-04会員登録
 
 - 文言は「会員登録」「利用規約」「個人情報の取扱い」を使用し、上流01第7節の用語に合わせる。（S-21-001/D-02011/1・文言・ラベル）
 <!-- tazuna:design S-21-001 end -->
 
-<!-- tazuna:design S-21-002 begin src=fa2bf25549ad（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-21-002 begin src=dbb6033f1d34（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-21-002 画面設計書：SC-03ログイン
 
 - 認証失敗時はメールアドレスとパスワードのどちらが違うかを示さない（上流02 SC-03）。（S-21-002/D-02011/1・文言・ラベル）
 <!-- tazuna:design S-21-002 end -->
 
-<!-- tazuna:design S-21-003 begin src=5d3e37aee00b（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-21-003 begin src=00171b739cd8（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-21-003 画面設計書：SC-12会員情報変更
 
 - 既存予約の代表者連絡先が変わらない旨を表示する（上流02 SC-12）。（S-21-003/D-02011/1・文言・ラベル）
@@ -272,25 +272,25 @@
 - 取消料・返金額と返金方法（カード返金・返金対象リスト・請求対象リスト）を明示する（上流02 SC-11）。（S-21-013/D-02011/1・文言・ラベル）
 <!-- tazuna:design S-21-013 end -->
 
-<!-- tazuna:design S-22-001 begin src=70506dddaa07（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-22-001 begin src=929bf526829f（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-22-001 処理設計書：会員登録
 
 - 訪問者が会員情報を登録し、登録後ログイン可能な会員になる。（S-22-001/D-01002/1・処理の目的・利用者）
 <!-- tazuna:design S-22-001 end -->
 
-<!-- tazuna:design S-22-002 begin src=28a0c8346e26（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-22-002 begin src=fa503153f025（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-22-002 処理設計書：ログイン
 
 - 会員がメールアドレスとパスワードで認証し、ログイン・ログアウトする。（S-22-002/D-01002/1・処理の目的・利用者）
 <!-- tazuna:design S-22-002 end -->
 
-<!-- tazuna:design S-22-003 begin src=cc6619006b19（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-22-003 begin src=1949186021ce（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-22-003 処理設計書：会員情報変更
 
 - ログイン会員が自身の会員情報とパスワードを変更する。（S-22-003/D-01002/1・処理の目的・利用者）
 <!-- tazuna:design S-22-003 end -->
 
-<!-- tazuna:design S-22-004 begin src=03017986bcb7（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-22-004 begin src=44a93c99c58d（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-22-004 処理設計書：退会
 
 - 会員が本システムの会員登録を終了し、以後ログインできない状態にする。（S-22-004/D-01002/1・処理の目的・利用者）
@@ -302,7 +302,7 @@
 - 訪問者・会員が条件に合うツアーと出発日を検索し、詳細を参照する。（S-22-005/D-01002/1・処理の目的・利用者）
 <!-- tazuna:design S-22-005 end -->
 
-<!-- tazuna:design S-22-006 begin src=600ea80f3d3d（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-22-006 begin src=fa0bec8c275a（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-22-006 処理設計書：予約登録
 
 - 会員が出発日・参加者・支払方法を指定し、旅行契約を成立させる。（S-22-006/D-01002/1・処理の目的・利用者）
@@ -347,19 +347,19 @@
 - 催行確定時に全名簿、催行確定後の予約成立・取消時に都度連携する（上流01 5.6・5.8）。（S-22-012/D-07004/1・連携のタイミング・頻度）
 <!-- tazuna:design S-22-012 end -->
 
-<!-- tazuna:design S-22-013 begin src=cf38efdf8d5e（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-22-013 begin src=ecf3a2ac2d9f（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-22-013 処理設計書：社内向けリストの作成
 
 - J150が予約一覧表、返金対象リスト、請求対象リストを出力し、予約担当・経理・添乗員へ渡す。（S-22-013/D-01002/1・処理の目的・利用者）
 <!-- tazuna:design S-22-013 end -->
 
-<!-- tazuna:design S-22-014 begin src=de82dde53e02（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-22-014 begin src=a21434401117（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-22-014 処理設計書：保持期間切れの削除
 
 - J160は保持期間を過ぎたデータを削除し、削除件数を運用担当が確認できるよう記録する（上流01 6・上流03 J160）。（S-22-014/D-01002/1・処理の目的・利用者）
 <!-- tazuna:design S-22-014 end -->
 
-<!-- tazuna:design S-22-015 begin src=6b0d5746eab7（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-22-015 begin src=7cd0d67e2724（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-22-015 処理設計書：仮押さえの片付け
 
 - 終了したセッションに紐づく仮押さえを片付け、席を回復する（上流01 5.3.1、上流03 J170）。（S-22-015/D-01002/1・処理の目的・利用者）
@@ -377,13 +377,13 @@
 - J120:期限切れ抽出→状態/支払再確認→取消/残席回復→違約料/差額処理→取消メールの順に処理する。（S-23-002/D-08001/1・ジョブ一覧・ジョブネット）
 <!-- tazuna:design S-23-002 end -->
 
-<!-- tazuna:design S-23-003 begin src=29a655632315（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-23-003 begin src=758100f4a734（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-23-003 ジョブ設計書：J130催行判定
 
 - 対象日抽出→予約人数集計→催行確定/中止→通知・IF/返金記録の順で処理する。（S-23-003/D-08001/1・ジョブ一覧・ジョブネット）
 <!-- tazuna:design S-23-003 end -->
 
-<!-- tazuna:design S-23-004 begin src=527df4a12641（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-23-004 begin src=2590fbc5d569（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-23-004 ジョブ設計書：J140外への要求の送り直し
 
 - J140は永続化された未完了の手配連携要求を扱い、同一予約内の連携順序と連携番号を維持する（S-11-001/D-06001/3・S-22-012/D-04004/3）。（S-23-004/D-08001/1・ジョブ一覧・ジョブネット）

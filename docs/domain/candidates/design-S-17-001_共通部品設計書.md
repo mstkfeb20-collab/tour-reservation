@@ -2,7 +2,7 @@
 
 > ID 設計から転記した、システム共通の業務ルールの候補。正本ではない。
 
-<!-- tazuna:design S-17-001 begin src=fdfbcd5d5c91（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-17-001 begin src=251e8eaa1d7e（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-17-001 共通部品設計書：共通部品設計書
 
 社員が各行の判定（承認・却下・保留）を決め、承認したものを invariants.md に「防ぐ層」「担保」付きで移す。
