@@ -2,7 +2,7 @@
 
 > ID 設計から転記した、システム共通の業務ルールの候補。正本ではない。
 
-<!-- tazuna:design S-15-001 begin src=beee95b4be6e（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-15-001 begin src=c72cf6f5452c（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-15-001 コード定義書：コード定義書
 
 社員が各行の判定（承認・却下・保留）を決め、承認したものを invariants.md に「防ぐ層」「担保」付きで移す。
@@ -95,4 +95,29 @@
   | 性別 | 男性 | MALE |
   | 性別 | 女性 | FEMALE |
   | 性別 | 回答しない | NOT_DISCLOSED |
+- 内部の状態値は次のとおりとする。物理値は英字とし、DB制約とコードを同期する（D-05005/7）。（S-15-001/D-05005/12・コード値（区分値）の定義）　判定: 未
+  | 項目 | 業務値 | 物理値 |
+  |---|---|---|
+  | 仮押さえの状態 | 有効 | ACTIVE |
+  | 仮押さえの状態 | 解放 | RELEASED |
+  | 仮押さえの状態 | 予約へ移行 | CONVERTED |
+  | 決済注文の状態 | 決済中 | PENDING |
+  | 決済注文の状態 | 成功 | SUCCEEDED |
+  | 決済注文の状態 | 失敗 | FAILED |
+  | 決済注文の状態 | 結果不明 | UNKNOWN |
+  | 決済注文の状態 | 全額取消済 | CANCELLED |
+  | 送信要求の状態 | 未送信 | PENDING |
+  | 送信要求の状態 | 送信中 | SENDING |
+  | 送信要求の状態 | 結果不明 | UNKNOWN |
+  | 送信要求の状態 | 再送待ち | RETRY |
+  | 送信要求の状態 | 完了 | DONE |
+  | 送信要求の状態 | 上限到達で自動再送停止 | STOPPED |
+  | ジョブ実行の状態 | 実行中 | RUNNING |
+  | ジョブ実行の状態 | 正常終了 | SUCCEEDED |
+  | ジョブ実行の状態 | 業務データ要確認 | NEEDS_CHECK |
+  | ジョブ実行の状態 | 再実行可能な一時障害 | RETRYABLE |
+  | ジョブ実行の状態 | 要運用対応の異常 | ABNORMAL |
+  | 共有セッションの状態 | 有効 | ACTIVE |
+  | 共有セッションの状態 | 終了 | ENDED |
+  | 帳票出力対象の状態 | 出力済 | OUTPUT |
 <!-- tazuna:design S-15-001 end -->
