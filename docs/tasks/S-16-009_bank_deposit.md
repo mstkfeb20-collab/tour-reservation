@@ -2,11 +2,11 @@
 
 > ID 設計から転記した作業。実装の issue から参照する。
 
-<!-- tazuna:design S-16-009 begin src=c0bdd02eb268（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-16-009 begin src=f05f4b14c4f9（scripts/design/transcribe.py が作る。手で直さない） -->
 ## Lint を足す
 
 - [ ] 共通の監査項目はS-11-001/D-05010に従う。固有項目として取込ジョブIDを記録する。（S-16-009/D-05010/1・監査項目）
-- [ ] 照会番号の重複防止と突合結果コードをIF-11、S-15およびJ110設計で一致させる。DDL未作成。（S-16-009/D-05015/1・DB定義とコードの一致）
+- [ ] 列・型・桁・制約は db/schema/bank_deposit.sql が正（#37）。照会番号の重複防止と突合結果コードをIF-11、S-15およびJ110設計で一致させる。（S-16-009/D-05015/2・DB定義とコードの一致）
 
 ## 動かして測り、PR に結果を添える
 
