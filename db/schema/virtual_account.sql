@@ -21,6 +21,8 @@ CREATE TABLE virtual_account (
 );
 
 CREATE UNIQUE INDEX uq_virtual_account_assigned_reservation ON virtual_account (reservation_id) WHERE status = 'ASSIGNED';
+-- 予約の削除（月次J160）で外部キー（ON DELETE SET NULL）の検査が全件走査にならないよう、部分索引ではなく全行の索引を張る（S-16-011/D-05008/2）。
+CREATE INDEX ix_virtual_account_reservation ON virtual_account (reservation_id);
 CREATE INDEX ix_virtual_account_status ON virtual_account (status, released_on);
 
 COMMENT ON TABLE virtual_account IS '振込口座（仮想口座）。銀行との契約が続く間は削除しない（S-16-011/D-05012/1）';

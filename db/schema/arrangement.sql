@@ -31,6 +31,9 @@ CREATE UNIQUE INDEX uq_arrangement_roster ON arrangement (departure_id) WHERE op
 CREATE UNIQUE INDEX uq_arrangement_reservation_operation ON arrangement (reservation_id, operation) WHERE operation IN ('ADD', 'CANCEL');
 CREATE INDEX ix_arrangement_resend ON arrangement (status, next_attempt_at);
 CREATE INDEX ix_arrangement_departure ON arrangement (departure_id);
+-- 予約・手配連携の削除（月次J160）で外部キーの検査が全件走査にならないよう、部分索引ではなく全行の索引を張る（S-16-010/D-05008/2）。
+CREATE INDEX ix_arrangement_reservation ON arrangement (reservation_id);
+CREATE INDEX ix_arrangement_preceding ON arrangement (preceding_arrangement_id);
 
 COMMENT ON TABLE arrangement IS '手配連携（手配会社への名簿・追加・取消の送信）。出発日から7年で出発日とともに削除する（S-16-010/D-05012/1）';
 COMMENT ON COLUMN arrangement.arrangement_id IS '手配連携ID（システム採番）';

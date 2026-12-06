@@ -24,7 +24,7 @@ CREATE TABLE app_session (
 CREATE INDEX ix_app_session_active ON app_session (last_activity_at) WHERE status = 'ACTIVE';
 CREATE INDEX ix_app_session_ended ON app_session (ended_at) WHERE status = 'ENDED';
 
-COMMENT ON TABLE app_session IS '共有DBセッション（アプリ2台で共有）。終了翌日以降に月次J160で削除できる（S-20-001/D-05009/8）';
+COMMENT ON TABLE app_session IS '共有DBセッション（アプリ2台で共有）。終了翌日以降に月次J160で削除できる。次の要求が来ないまま失効（無操作30分・絶対12時間）した状態がACTIVEの行も、失効の翌日以降に同じく削除できる（S-16-019/D-05012/2、S-20-001/D-05009/8）';
 COMMENT ON COLUMN app_session.session_hash IS 'セッションIDのSHA-256（16進64文字の小文字）。ログに出さない（S-14-001/D-11011/5）';
 COMMENT ON COLUMN app_session.member_id IS 'ログイン中の会員ID。退会（会員の物理削除）で空になる（ON DELETE SET NULL）';
 COMMENT ON COLUMN app_session.status IS '共有セッションの状態。値の意味は S-15-001/D-05005/12';

@@ -35,7 +35,7 @@ CREATE UNIQUE INDEX uq_report_output_target ON report_output (report_id, target_
 CREATE INDEX ix_report_output_target_id ON report_output (target_type, target_id) WHERE row_kind = 'TARGET';
 CREATE INDEX ix_report_output_business_date ON report_output (business_date, report_id);
 
-COMMENT ON TABLE report_output IS '帳票出力履歴。出力対象の行は対象の返金・請求と同じ出発日から7年、出力の行は業務日付から7年で月次J160が削除する（S-16-017/D-05012/1）';
+COMMENT ON TABLE report_output IS '帳票出力履歴。出力対象の行は対象の返金・請求と同じ出発日から7年、出力の行は出発日を持たないため業務日付から7年で月次J160が削除する（S-16-017/D-05012/2）';
 COMMENT ON COLUMN report_output.report_output_id IS '出力履歴ID（システム採番）';
 COMMENT ON COLUMN report_output.row_kind IS '行の種別。RUN（1回の出力）・TARGET（出力対象）。値の意味は S-15-001/D-05005/16';
 COMMENT ON COLUMN report_output.report_id IS '帳票ID（R-03・R-04）';
