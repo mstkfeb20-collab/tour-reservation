@@ -2,7 +2,7 @@
 
 > ID 設計から転記した、システム共通の業務ルールの候補。正本ではない。
 
-<!-- tazuna:design S-16-019 begin src=57bc07a9653f（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-16-019 begin src=e63ca35e7fe3（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-16-019 テーブル設計書：app_session
 
 社員が各行の判定（承認・却下・保留）を決め、承認したものを invariants.md に「防ぐ層」「担保」付きで移す。
