@@ -1,0 +1,62 @@
+package com.example.infrastructure.persistence;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+@DisplayName("DDL からのデータベース作成（S-20-001/D-05020）")
+class SchemaMigrationTest extends PostgresTestBase {
+
+    private static final List<String> TABLES = List.of(
+        "member", "tour", "departure", "reservation", "participant", "payment", "refund", "claim",
+        "bank_deposit", "arrangement", "virtual_account", "reservation_hold", "payment_order",
+        "outbound_request", "account_assignment", "job_execution", "report_output", "bank_holiday",
+        "app_session");
+
+    @Test
+    @DisplayName("起動時に Flyway が db/schema の19テーブルをすべて作る")
+    void createsAllTables() {
+        List<String> created = jdbc.queryForList(
+            "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'", String.class);
+
+        assertThat(created).containsAll(TABLES);
+    }
+
+    @Test
+    @DisplayName("db/schema の全ファイルがマイグレーションに入り、中身は DDL と一致する")
+    void migrationsAreIdenticalToDdl() throws IOException {
+        List<Path> ddl;
+        try (Stream<Path> files = Files.list(Path.of("db/schema"))) {
+            ddl = files.filter(p -> p.toString().endsWith(".sql")).toList();
+        }
+        assertThat(ddl).hasSameSizeAs(TABLES);
+
+        List<String> versions = jdbc.queryForList("SELECT script FROM flyway_schema_history WHERE success ORDER BY installed_rank", String.class);
+        assertThat(versions).hasSameSizeAs(TABLES);
+
+        for (Path file : ddl) {
+            String table = file.getFileName().toString().replace(".sql", "");
+            Path migrated = Path.of("target/classes/db/migration").resolve(
+                versions.stream().filter(v -> v.endsWith("__" + table + ".sql")).findFirst().orElseThrow());
+            assertThat(Files.readString(migrated)).as(table).isEqualTo(Files.readString(file));
+        }
+    }
+
+    @Test
+    @DisplayName("全テーブルと全列に説明（COMMENT）が残っている")
+    void commentsArePreserved() {
+        Integer withoutComment = jdbc.queryForObject("""
+            SELECT count(*) FROM information_schema.columns c
+            WHERE c.table_schema = 'public' AND c.table_name <> 'flyway_schema_history'
+              AND col_description((c.table_schema || '.' || c.table_name)::regclass, c.ordinal_position) IS NULL
+            """, Integer.class);
+
+        assertThat(withoutComment).isZero();
+    }
+}

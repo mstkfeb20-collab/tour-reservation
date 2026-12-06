@@ -13,8 +13,11 @@
   <properties>
     <maven.compiler.release>17</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <junit.version>5.11.4</junit.version>
     <archunit.version>1.3.0</archunit.version>
+    <spring-boot.version>3.5.16</spring-boot.version>
+    <!-- Docker 29 の API に対応する版（Spring Boot 既定の版では接続できない） -->
+    <testcontainers.version>1.21.4</testcontainers.version>
+    <lombok.version>1.18.48</lombok.version>
 
     <!--
       単体のゲート（人がコードをレビューしない代わりに、テストの強さとセキュリティを機械で確かめる）。
@@ -28,11 +31,64 @@
     <tazuna.mutation.targets>com.example.domain.*,com.example.application.*</tazuna.mutation.targets>
   </properties>
 
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-dependencies</artifactId>
+        <version>${spring-boot.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+
   <dependencies>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-data-jpa</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.flywaydb</groupId>
+      <artifactId>flyway-core</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.flywaydb</groupId>
+      <artifactId>flyway-database-postgresql</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.postgresql</groupId>
+      <artifactId>postgresql</artifactId>
+      <scope>runtime</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.projectlombok</groupId>
+      <artifactId>lombok</artifactId>
+      <scope>provided</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-testcontainers</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>postgresql</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
     <dependency>
       <groupId>org.junit.jupiter</groupId>
       <artifactId>junit-jupiter</artifactId>
-      <version>${junit.version}</version>
       <scope>test</scope>
     </dependency>
     <dependency>
@@ -47,6 +103,63 @@
     <plugins>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <version>3.13.0</version>
+        <configuration>
+          <annotationProcessorPaths>
+            <path>
+              <groupId>org.projectlombok</groupId>
+              <artifactId>lombok</artifactId>
+              <version>${lombok.version}</version>
+            </path>
+          </annotationProcessorPaths>
+        </configuration>
+      </plugin>
+
+      <!--
+        db/schema/*.sql（DDL が正）を、中身を変えずに Flyway のマイグレーション（V<番号>__<テーブル名>.sql）として配る。
+        番号は外部キーの参照先を先に作る順（このファイルが適用順の正）。DDL を足したらここにも足す。
+      -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-antrun-plugin</artifactId>
+        <version>3.1.0</version>
+        <executions>
+          <execution>
+            <id>flyway-migrations</id>
+            <phase>generate-resources</phase>
+            <goals><goal>run</goal></goals>
+            <configuration>
+              <target>
+                <property name="dst" value="${project.build.outputDirectory}/db/migration"/>
+                <mkdir dir="${dst}"/>
+                <copy file="db/schema/member.sql" tofile="${dst}/V1__member.sql"/>
+                <copy file="db/schema/tour.sql" tofile="${dst}/V2__tour.sql"/>
+                <copy file="db/schema/departure.sql" tofile="${dst}/V3__departure.sql"/>
+                <copy file="db/schema/reservation.sql" tofile="${dst}/V4__reservation.sql"/>
+                <copy file="db/schema/virtual_account.sql" tofile="${dst}/V5__virtual_account.sql"/>
+                <copy file="db/schema/app_session.sql" tofile="${dst}/V6__app_session.sql"/>
+                <copy file="db/schema/reservation_hold.sql" tofile="${dst}/V7__reservation_hold.sql"/>
+                <copy file="db/schema/payment_order.sql" tofile="${dst}/V8__payment_order.sql"/>
+                <copy file="db/schema/payment.sql" tofile="${dst}/V9__payment.sql"/>
+                <copy file="db/schema/refund.sql" tofile="${dst}/V10__refund.sql"/>
+                <copy file="db/schema/claim.sql" tofile="${dst}/V11__claim.sql"/>
+                <copy file="db/schema/bank_deposit.sql" tofile="${dst}/V12__bank_deposit.sql"/>
+                <copy file="db/schema/arrangement.sql" tofile="${dst}/V13__arrangement.sql"/>
+                <copy file="db/schema/outbound_request.sql" tofile="${dst}/V14__outbound_request.sql"/>
+                <copy file="db/schema/account_assignment.sql" tofile="${dst}/V15__account_assignment.sql"/>
+                <copy file="db/schema/job_execution.sql" tofile="${dst}/V16__job_execution.sql"/>
+                <copy file="db/schema/report_output.sql" tofile="${dst}/V17__report_output.sql"/>
+                <copy file="db/schema/bank_holiday.sql" tofile="${dst}/V18__bank_holiday.sql"/>
+                <copy file="db/schema/participant.sql" tofile="${dst}/V19__participant.sql"/>
+              </target>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-surefire-plugin</artifactId>
         <version>3.5.2</version>
       </plugin>
@@ -55,7 +168,7 @@
       <plugin>
         <groupId>org.jacoco</groupId>
         <artifactId>jacoco-maven-plugin</artifactId>
-        <version>0.8.12</version>
+        <version>0.8.16</version>
         <executions>
           <execution>
             <id>prepare-agent</id>
