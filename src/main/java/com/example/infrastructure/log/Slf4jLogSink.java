@@ -12,11 +12,12 @@ public final class Slf4jLogSink implements LogSink {
 
     @Override
     public void write(LogLevel level, String line) {
+        String safe = line.replaceAll("[\r\n]", "_");
         switch (level) {
-            case ERROR -> LOG.error("{}", line);
-            case WARN -> LOG.warn("{}", line);
-            case INFO -> LOG.info("{}", line);
-            case DEBUG -> LOG.debug("{}", line);
+            case ERROR -> LOG.error("{}", safe);
+            case WARN -> LOG.warn("{}", safe);
+            case INFO -> LOG.info("{}", safe);
+            case DEBUG -> LOG.debug("{}", safe);
         }
     }
 }

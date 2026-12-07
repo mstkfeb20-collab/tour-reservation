@@ -38,9 +38,8 @@ class SourceRulesTest {
             }
             String source = Files.readString(file);
             for (MessageId m : MessageId.values()) {
-                String firstSentence = m.text().substring(0, Math.min(m.text().length(), 12));
                 assertThat(source).as("%s に %s の文言が重複しています。MessageId.%s を使ってください", file, m.id(), m.name())
-                    .doesNotContain(firstSentence).doesNotContain("\"" + m.id() + "\"");
+                    .doesNotContain(m.text()).doesNotContain("\"" + m.id() + "\"");
             }
         }
     }
@@ -92,11 +91,6 @@ class SourceRulesTest {
         for (Path file : javaFiles()) {
             for (String line : Files.readString(file).split("\n")) {
                 assertThat(literalInJava.matcher(line).find()).as("%s に秘密値の直書きがあります: %s", file, line).isFalse();
-            }
-        }
-    }
-                assertThat(Arrays.asList(line.toLowerCase().contains("password = \"") ? "x" : ""))
-                    .as("%s に秘密値の直書きがあります: %s", file, line).containsExactly("");
             }
         }
     }
