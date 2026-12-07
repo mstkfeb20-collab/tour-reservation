@@ -216,7 +216,7 @@ GitHub との違い: MR の説明を直してもパイプラインは動き直�
 | git・bash | すべて | Windows は Git Bash か WSL |
 | Python 3（CI は 3.12） | Lint・ID 設計・転記・案内役・レポート | |
 | `openpyxl`（`pip install openpyxl`） | Excel を読み書きするコマンド（`id_design.py`） | Lint と案内役は書き出し（`ID設計.md`）を読むので要らない |
-| Java 17・Maven | `mvn -B verify` | `pom.xml` の `maven.compiler.release` と合わせる |
+| Java 21・Maven | `mvn -B verify` | `pom.xml` の `maven.compiler.release` と合わせる |
 | `gh`（GitHub CLI）と `gh auth login` | 案内役が PR・issue・CI を見るとき（GitHub） | なければ `next.py --local` で、手元のファイルだけを見る |
 | `jq` | hooks（VS Code の Copilot で動かすとき） | GitHub 上の Copilot では用意されている |
 
