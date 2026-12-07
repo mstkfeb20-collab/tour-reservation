@@ -1,5 +1,7 @@
 package com.example.infrastructure.config;
 
+import com.example.application.auth.Authenticator;
+import com.example.application.log.AppLogger;
 import com.example.application.outbound.OutboundPolicy;
 import com.example.application.outbound.OutboundRequests;
 import com.example.application.session.SharedSessions;
@@ -8,8 +10,13 @@ import com.example.application.tx.RetryPolicy;
 import com.example.application.tx.Retrier;
 import com.example.application.tx.Sleeper;
 import com.example.application.tx.TransactionBoundary;
+import com.example.domain.auth.CredentialStore;
+import com.example.domain.auth.PasswordHasher;
 import com.example.domain.lock.RowLocker;
 import com.example.domain.outbound.OutboundRequestStore;
+import com.example.infrastructure.auth.BCryptPasswordHasher;
+import com.example.infrastructure.auth.JdbcCredentialStore;
+import com.example.infrastructure.log.Slf4jLogSink;
 import com.example.domain.outbound.OutboundSender;
 import com.example.domain.session.SessionStore;
 import com.example.domain.time.BusinessTime;
@@ -94,5 +101,26 @@ public class FoundationConfig {
     @Bean
     public SharedSessions sharedSessions(SessionStore store, TransactionBoundary tx) {
         return new SharedSessions(store, tx);
+    }
+
+    @Bean
+    public PasswordHasher passwordHasher() {
+        return new BCryptPasswordHasher();
+    }
+
+    @Bean
+    public CredentialStore credentialStore(JdbcTemplate jdbc) {
+        return new JdbcCredentialStore(jdbc);
+    }
+
+    @Bean
+    public Authenticator authenticator(CredentialStore store, PasswordHasher hasher, SharedSessions sessions,
+                                       TransactionBoundary tx) {
+        return new Authenticator(store, hasher, sessions, tx);
+    }
+
+    @Bean
+    public AppLogger appLogger(Clock clock) {
+        return new AppLogger(new Slf4jLogSink(), clock);
     }
 }

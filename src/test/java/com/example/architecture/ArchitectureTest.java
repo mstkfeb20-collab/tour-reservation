@@ -5,6 +5,7 @@ import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
@@ -100,6 +101,21 @@ class ArchitectureTest {
                 理由: 時刻を直接取ると、期限・境界値のテストができず、日本時間の扱いもばらつきます（D-14005/1・D-14011）。
                 修正: Clock を引数で受け取り、BusinessTime.today(clock) などを使ってください。
                 参照: docs/tasks/S-11-001_方式設計書.md""")
+            .check(classes);
+    }
+
+    @Test
+    @Tag("S-13-001/D-10009/1")
+    @DisplayName("ARCH-006 標準出力・標準エラーに出さない（共通ロガーを使う）")
+    void noStandardStreams() {
+        com.tngtech.archunit.library.GeneralCodingRules.NO_CLASSES_SHOULD_ACCESS_STANDARD_STREAMS
+            .because("""
+
+                理由: 標準出力への直接出力は、相関IDも個人情報のマスキングもなく、ログの保存・監視の対象になりません。
+                修正: AppLogger（application.log）を使ってください。例外は printStackTrace ではなく共通ロガーに相関ID付きで記録します。
+                参照: docs/tasks/S-13-001_メッセージ・ログ設計書.md（D-10009/1）""")
+            .check(classes);
+        com.tngtech.archunit.library.GeneralCodingRules.NO_CLASSES_SHOULD_THROW_GENERIC_EXCEPTIONS
             .check(classes);
     }
 }
