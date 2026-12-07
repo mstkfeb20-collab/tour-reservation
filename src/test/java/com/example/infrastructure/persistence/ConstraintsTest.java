@@ -579,7 +579,8 @@ class ConstraintsTest extends PostgresTestBase {
             jdbc.update("UPDATE account_assignment SET released_on = ? WHERE account_assignment_id = ?",
                 LocalDate.of(2027, 1, 1), current.getAccountAssignmentId());
             accountAssignments.saveAndFlush(assignment(accountId, second).build());
-            assertThat(accountAssignments.count()).isEqualTo(2);
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM account_assignment WHERE virtual_account_id = ?",
+                Long.class, accountId)).isEqualTo(2L);
         }
 
         @Test
@@ -627,7 +628,8 @@ class ConstraintsTest extends PostgresTestBase {
             jdbc.update("UPDATE reservation_hold SET status = 'RELEASED', ended_at = now() WHERE reservation_hold_id = ?",
                 first.getReservationHoldId());
             holds.saveAndFlush(hold(memberId, departureId).build());
-            assertThat(holds.count()).isEqualTo(2);
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM reservation_hold WHERE member_id = ?",
+                Long.class, memberId)).isEqualTo(2L);
         }
 
         @Test
@@ -868,7 +870,8 @@ class ConstraintsTest extends PostgresTestBase {
         void differentRunNo() {
             jobExecutions.saveAndFlush(run("J160", 1).build());
             jobExecutions.saveAndFlush(run("J160", 2).build());
-            assertThat(jobExecutions.count()).isEqualTo(2);
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM job_execution WHERE job_id = ?",
+                Long.class, "J160")).isEqualTo(2L);
         }
 
         @Test

@@ -1,0 +1,69 @@
+package com.example.infrastructure.config;
+
+import com.example.application.job.HeartbeatScheduler;
+import com.example.application.job.JobBody;
+import com.example.application.job.JobRunner;
+import com.example.application.job.LeasePolicy;
+import com.example.application.job.RetentionPurgeJob;
+import com.example.application.log.AppLogger;
+import com.example.application.tx.TransactionBoundary;
+import com.example.domain.job.LeaseStore;
+import com.example.domain.job.PurgeTarget;
+import com.example.domain.job.RunStore;
+import com.example.infrastructure.job.ExecutorHeartbeatScheduler;
+import com.example.infrastructure.job.JdbcLeaseStore;
+import com.example.infrastructure.job.JdbcRunStore;
+import com.example.infrastructure.job.JobCommandRunner;
+import com.example.infrastructure.job.JobExecutionPurgeTarget;
+import com.example.infrastructure.tx.RetryableErrors;
+import java.time.Clock;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Profile;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+/** ジョブの起動（S-18-001）の組み立て。起動口はバッチのプロファイルでだけ有効にする。個々のジョブの処理は JobBody の Bean で足す。 */
+@Configuration
+public class BatchConfig {
+
+    @Bean
+    public LeaseStore leaseStore(JdbcTemplate jdbc, TransactionBoundary tx) {
+        return new JdbcLeaseStore(jdbc, tx);
+    }
+
+    @Bean
+    public RunStore runStore(JdbcTemplate jdbc) {
+        return new JdbcRunStore(jdbc);
+    }
+
+    @Bean(destroyMethod = "close")
+    public ExecutorHeartbeatScheduler heartbeatScheduler() {
+        return new ExecutorHeartbeatScheduler();
+    }
+
+    @Bean
+    public PurgeTarget jobExecutionPurgeTarget(JdbcTemplate jdbc) {
+        return new JobExecutionPurgeTarget(jdbc);
+    }
+
+    @Bean
+    public JobBody retentionPurgeJob(List<PurgeTarget> targets, Clock clock) {
+        return new RetentionPurgeJob(targets, clock);
+    }
+
+    @Bean
+    public JobRunner jobRunner(LeaseStore leases, RunStore runs, TransactionBoundary tx, Clock clock, AppLogger log,
+                               HeartbeatScheduler scheduler, List<JobBody> bodies) {
+        return new JobRunner(leases, runs, tx, clock, log, LeasePolicy.STANDARD, scheduler,
+            RetryableErrors::isRetryable, () -> UUID.randomUUID().toString(), () -> UUID.randomUUID().toString(),
+            bodies);
+    }
+
+    @Bean
+    @Profile("batch")
+    public JobCommandRunner jobCommandRunner(JobRunner runner) {
+        return new JobCommandRunner(runner);
+    }
+}

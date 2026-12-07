@@ -1,0 +1,10 @@
+spring:
+  main:
+    web-application-type: none
+  datasource:
+    hikari:
+      # バッチの接続（S-19-001/D-12002/2）
+      maximum-pool-size: 5
+management:
+  endpoints:
+    enabled-by-default: false

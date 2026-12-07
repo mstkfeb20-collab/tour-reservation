@@ -7,6 +7,8 @@ spring:
       # 日本時間と READ COMMITTED をアプリ側の接続で固定する（S-11-001/D-14011・D-06009）
       connection-init-sql: SET TIME ZONE 'Asia/Tokyo'
       transaction-isolation: TRANSACTION_READ_COMMITTED
+      # Web 1台あたりの接続（S-19-001/D-12002/2。2台×20 + バッチ5 + 運用3 < DBの最大100）
+      maximum-pool-size: 20
   jpa:
     open-in-view: false
     properties:
@@ -21,3 +23,21 @@ app:
   security:
     # 秘密管理機構から環境変数で渡す（32バイト以上）。既定値は置かない
     csrf-secret: ${CSRF_SECRET}
+server:
+  # 手前のロードバランサーが TLS を終端する前提で、転送ヘッダー（X-Forwarded-Proto など）を信用する。
+  # 信用する手前の範囲は server.tomcat.remoteip.internal-proxies で環境ごとに絞る（証明書と終端は基盤の範囲）
+  forward-headers-strategy: native
+  servlet:
+    session:
+      cookie:
+        secure: true
+        http-only: true
+        same-site: lax
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
