@@ -204,6 +204,12 @@
             <artifactId>pitest-junit5-plugin</artifactId>
             <version>1.2.1</version>
           </dependency>
+          <!-- Spring Boot 3.5 の JUnit Platform（1.12）と揃える。揃えないと PIT の coverage が失敗する -->
+          <dependency>
+            <groupId>org.junit.platform</groupId>
+            <artifactId>junit-platform-launcher</artifactId>
+            <version>1.12.2</version>
+          </dependency>
         </dependencies>
         <configuration>
           <targetClasses>${tazuna.mutation.targets}</targetClasses>

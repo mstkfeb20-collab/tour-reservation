@@ -57,4 +57,49 @@ class ArchitectureTest {
                 参照: docs/architecture.md#レイヤー""")
             .check(classes);
     }
+
+    @Test
+    @DisplayName("ARCH-003 domain・application は Spring・JPA に依存しない")
+    void coreHasNoFramework() {
+        noClasses().that().resideInAnyPackage("com.example.domain..", "com.example.application..")
+            .should().dependOnClassesThat().resideInAnyPackage("org.springframework..", "jakarta.persistence..",
+                "org.hibernate..")
+            .because("""
+
+                理由: 方式の部品（トランザクション境界・再試行など）は interface で受け、フレームワークなしでテストできる形にします。
+                修正: Spring・JPA を使う実装は infrastructure に置き、FoundationConfig で組み立ててください。
+                参照: docs/architecture.md#レイヤー""")
+            .check(classes);
+    }
+
+    @Test
+    @DisplayName("ARCH-004 外部への HTTP 呼出しは infrastructure.client に集める")
+    void httpOnlyInClientPackage() {
+        noClasses().that().resideOutsideOfPackage("com.example.infrastructure.client..")
+            .should().dependOnClassesThat().resideInAnyPackage("java.net.http..", "org.springframework.web.client..",
+                "org.springframework.web.reactive.function.client..")
+            .because("""
+
+                理由: 外への要求は送信要求に記録してコミット後に送ります（S-11-001/D-06001/3）。呼出しが散ると境界を守れません。
+                修正: 呼出しは infrastructure.client に置き、OutboundSender として OutboundRequests から使ってください。
+                参照: docs/tasks/S-11-001_方式設計書.md""")
+            .check(classes);
+    }
+
+    @Test
+    @DisplayName("ARCH-005 システム時刻を直接参照しない（Clock を受け取る）")
+    void noDirectSystemTime() {
+        noClasses().that().resideInAnyPackage("com.example.domain..", "com.example.application..")
+            .should().callMethod(java.time.Instant.class, "now")
+            .orShould().callMethod(java.time.LocalDate.class, "now")
+            .orShould().callMethod(java.time.LocalDateTime.class, "now")
+            .orShould().callMethod(java.time.ZonedDateTime.class, "now")
+            .orShould().callMethod(System.class, "currentTimeMillis")
+            .because("""
+
+                理由: 時刻を直接取ると、期限・境界値のテストができず、日本時間の扱いもばらつきます（D-14005/1・D-14011）。
+                修正: Clock を引数で受け取り、BusinessTime.today(clock) などを使ってください。
+                参照: docs/tasks/S-11-001_方式設計書.md""")
+            .check(classes);
+    }
 }

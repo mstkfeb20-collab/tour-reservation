@@ -1,0 +1,140 @@
+package com.example.infrastructure.outbound;
+
+import com.example.domain.code.Codes;
+import com.example.domain.code.OutboundRequestStatus;
+import com.example.domain.code.OutboundRequestType;
+import com.example.domain.outbound.NewOutboundRequest;
+import com.example.domain.outbound.OutboundRequest;
+import com.example.domain.outbound.OutboundRequestStore;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
+
+/** 送信要求のJDBC実装。状態の更新は「いまの状態」を WHERE に入れ、競合した側は 0 件更新になる（S-11-001/D-05016/2）。 */
+public final class JdbcOutboundRequestStore implements OutboundRequestStore {
+
+    private static final String COLUMNS = "request_id, request_key, request_type, refund_id, payment_order_no, "
+        + "payload::text AS payload, status, attempt_count, next_attempt_at, result_code, completed_at";
+
+    private static final RowMapper<OutboundRequest> MAPPER = JdbcOutboundRequestStore::map;
+
+    private final JdbcTemplate jdbc;
+
+    public JdbcOutboundRequestStore(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    private static OutboundRequest map(ResultSet rs, int row) throws SQLException {
+        long refund = rs.getLong("refund_id");
+        Long refundId = rs.wasNull() ? null : refund;
+        return new OutboundRequest(
+            rs.getObject("request_id", UUID.class), rs.getString("request_key"),
+            Codes.of(OutboundRequestType.class, rs.getString("request_type")), refundId,
+            rs.getString("payment_order_no"), rs.getString("payload"),
+            Codes.of(OutboundRequestStatus.class, rs.getString("status")), rs.getInt("attempt_count"),
+            instant(rs.getTimestamp("next_attempt_at")), rs.getString("result_code"),
+            instant(rs.getTimestamp("completed_at")));
+    }
+
+    private static Instant instant(Timestamp ts) {
+        return ts == null ? null : ts.toInstant();
+    }
+
+    private static Timestamp ts(Instant instant) {
+        return Timestamp.from(instant);
+    }
+
+    @Override
+    public Registration register(NewOutboundRequest request, String actor) {
+        UUID id = UUID.randomUUID();
+        int inserted = jdbc.update(
+            "INSERT INTO outbound_request (request_id, request_key, request_type, refund_id, payment_order_no, "
+                + "payload, created_by, updated_by) VALUES (?, ?, ?, ?, ?, ?::jsonb, ?, ?) "
+                + "ON CONFLICT (request_key) DO NOTHING",
+            id, request.requestKey(), request.type().code(), request.refundId(), request.paymentOrderNo(),
+            request.payload(), actor, actor);
+        if (inserted == 1) {
+            return new Registration(id, true);
+        }
+        UUID existing = jdbc.queryForObject(
+            "SELECT request_id FROM outbound_request WHERE request_key = ?", UUID.class, request.requestKey());
+        return new Registration(existing, false);
+    }
+
+    @Override
+    public Optional<OutboundRequest> find(UUID requestId) {
+        return jdbc.query("SELECT " + COLUMNS + " FROM outbound_request WHERE request_id = ?", MAPPER, requestId)
+            .stream().findFirst();
+    }
+
+    @Override
+    public Optional<OutboundRequest> claim(UUID requestId, Instant now, String actor) {
+        return jdbc.query(
+            "UPDATE outbound_request SET status = 'SENDING', attempt_count = attempt_count + 1, "
+                + "updated_at = clock_timestamp(), updated_by = ? "
+                + "WHERE request_id = ? AND status IN ('PENDING', 'RETRY') "
+                + "AND (next_attempt_at IS NULL OR next_attempt_at <= ?) RETURNING " + COLUMNS,
+            MAPPER, actor, requestId, ts(now)).stream().findFirst();
+    }
+
+    @Override
+    public List<UUID> findDue(Instant now, int limit) {
+        return jdbc.queryForList(
+            "SELECT request_id FROM outbound_request WHERE status IN ('PENDING', 'RETRY') "
+                + "AND (next_attempt_at IS NULL OR next_attempt_at <= ?) ORDER BY created_at, request_id LIMIT ?",
+            UUID.class, ts(now), limit);
+    }
+
+    private static final String UPDATE_TAIL = ", updated_at = clock_timestamp(), updated_by = ? "
+        + "WHERE request_id = ? AND status = ?";
+
+    @Override
+    public boolean markDone(UUID requestId, Instant now, String resultCode, String actor) {
+        return jdbc.update("UPDATE outbound_request SET status = 'DONE', completed_at = ?, result_code = ?"
+            + UPDATE_TAIL, ts(now), resultCode, actor, requestId, "SENDING") == 1;
+    }
+
+    @Override
+    public boolean markRetry(UUID requestId, Instant nextAttemptAt, String resultCode, String actor) {
+        return jdbc.update("UPDATE outbound_request SET status = 'RETRY', next_attempt_at = ?, result_code = ?"
+            + UPDATE_TAIL, ts(nextAttemptAt), resultCode, actor, requestId, "SENDING") == 1;
+    }
+
+    @Override
+    public boolean markStopped(UUID requestId, String resultCode, String actor) {
+        return jdbc.update("UPDATE outbound_request SET status = 'STOPPED', result_code = ?" + UPDATE_TAIL,
+            resultCode, actor, requestId, "SENDING") == 1;
+    }
+
+    @Override
+    public boolean markUnknown(UUID requestId, String resultCode, String actor) {
+        return jdbc.update("UPDATE outbound_request SET status = 'UNKNOWN', result_code = ?" + UPDATE_TAIL,
+            resultCode, actor, requestId, "SENDING") == 1;
+    }
+
+    @Override
+    public boolean resolveUnknownAsDone(UUID requestId, Instant now, String actor) {
+        return jdbc.update("UPDATE outbound_request SET status = 'DONE', completed_at = ?" + UPDATE_TAIL,
+            ts(now), actor, requestId, "UNKNOWN") == 1;
+    }
+
+    @Override
+    public boolean resolveUnknownAsRetry(UUID requestId, Instant now, String actor) {
+        return jdbc.update("UPDATE outbound_request SET status = 'RETRY', next_attempt_at = ?" + UPDATE_TAIL,
+            ts(now), actor, requestId, "UNKNOWN") == 1;
+    }
+
+    @Override
+    public int markInterruptedAsUnknown(Instant threshold, Instant now, String actor) {
+        return jdbc.update(
+            "UPDATE outbound_request SET status = 'UNKNOWN', updated_at = clock_timestamp(), updated_by = ? "
+                + "WHERE status = 'SENDING' AND updated_at < ?",
+            actor, ts(threshold));
+    }
+}
