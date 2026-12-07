@@ -1,0 +1,98 @@
+package com.example.infrastructure.config;
+
+import com.example.application.outbound.OutboundPolicy;
+import com.example.application.outbound.OutboundRequests;
+import com.example.application.session.SharedSessions;
+import com.example.application.tx.LockedExecutor;
+import com.example.application.tx.RetryPolicy;
+import com.example.application.tx.Retrier;
+import com.example.application.tx.Sleeper;
+import com.example.application.tx.TransactionBoundary;
+import com.example.domain.lock.RowLocker;
+import com.example.domain.outbound.OutboundRequestStore;
+import com.example.domain.outbound.OutboundSender;
+import com.example.domain.session.SessionStore;
+import com.example.domain.time.BusinessTime;
+import com.example.infrastructure.outbound.JdbcOutboundRequestStore;
+import com.example.infrastructure.session.JdbcSessionStore;
+import com.example.infrastructure.tx.JdbcRowLocker;
+import com.example.infrastructure.tx.RetryableErrors;
+import com.example.infrastructure.tx.SpringTransactionBoundary;
+import com.example.infrastructure.tx.ThreadSleeper;
+import java.time.Clock;
+import java.time.Duration;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+
+/** 全機能で共通の方式部品の組み立て（S-11-001・S-17-001）。application の部品は Spring に依存しないので、ここで作る。 */
+@Configuration
+public class FoundationConfig {
+
+    private static final Logger LOG = LoggerFactory.getLogger(FoundationConfig.class);
+
+    @Bean
+    public Clock clock() {
+        return BusinessTime.systemClock();
+    }
+
+    @Bean
+    public TransactionBoundary transactionBoundary(
+        PlatformTransactionManager manager,
+        @Value("${app.tx.slow-threshold:PT1S}") Duration slowThreshold) {
+        return new SpringTransactionBoundary(manager, slowThreshold,
+            elapsed -> LOG.warn("トランザクションが目標を超えました: {} ms", elapsed.toMillis()), System::nanoTime);
+    }
+
+    @Bean
+    public Sleeper sleeper() {
+        return new ThreadSleeper();
+    }
+
+    @Bean
+    public Retrier retrier(Sleeper sleeper, TransactionBoundary tx,
+                           @Value("${app.retry.initial-delay:PT0.2S}") Duration initialDelay) {
+        return new Retrier(new RetryPolicy(RetryPolicy.MAX_RETRIES_LIMIT, initialDelay),
+            RetryableErrors::isRetryable, sleeper, tx);
+    }
+
+    @Bean
+    public RowLocker rowLocker(JdbcTemplate jdbc) {
+        return new JdbcRowLocker(jdbc);
+    }
+
+    @Bean
+    public LockedExecutor lockedExecutor(TransactionBoundary tx, RowLocker locker,
+                                         @Value("${app.lock.max-attempts:3}") int maxAttempts) {
+        return new LockedExecutor(tx, locker, maxAttempts);
+    }
+
+    @Bean
+    public OutboundRequestStore outboundRequestStore(JdbcTemplate jdbc) {
+        return new JdbcOutboundRequestStore(jdbc);
+    }
+
+    @Bean
+    public OutboundRequests outboundRequests(
+        OutboundRequestStore store, ObjectProvider<OutboundSender> senders, TransactionBoundary tx, Clock clock,
+        @Value("${app.outbound.max-resends:4}") int maxResends,
+        @Value("${app.outbound.interval:PT30M}") Duration interval) {
+        return new OutboundRequests(store, senders.orderedStream().toList(), tx, clock,
+            new OutboundPolicy(maxResends, interval), message -> LOG.error("{}", message.replaceAll("[\r\n]", "_")));
+    }
+
+    @Bean
+    public SessionStore sessionStore(JdbcTemplate jdbc) {
+        return new JdbcSessionStore(jdbc);
+    }
+
+    @Bean
+    public SharedSessions sharedSessions(SessionStore store, TransactionBoundary tx) {
+        return new SharedSessions(store, tx);
+    }
+}

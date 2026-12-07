@@ -3,8 +3,14 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/tour_reservation}
     username: ${DB_USER:tour}
     password: ${DB_PASSWORD:}
+    hikari:
+      # 日本時間と READ COMMITTED をアプリ側の接続で固定する（S-11-001/D-14011・D-06009）
+      connection-init-sql: SET TIME ZONE 'Asia/Tokyo'
+      transaction-isolation: TRANSACTION_READ_COMMITTED
   jpa:
     open-in-view: false
+    properties:
+      hibernate.jdbc.time_zone: Asia/Tokyo
     hibernate:
       # テーブルは Flyway が db/schema/*.sql から作る。Hibernate は作らず、起動時に DDL との一致だけ確かめる
       ddl-auto: validate
