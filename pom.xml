@@ -39,6 +39,15 @@
   <dependencies>
     <dependency>
       <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-web</artifactId>
+    </dependency>
+    <!-- 公開するのは死活（health）だけ。application.yml で絞る（S-32-001/D-16001） -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-actuator</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-data-jpa</artifactId>
     </dependency>
     <!-- BCrypt だけを使う（Web の認証基盤は入れない）。版は Spring Boot の BOM で固定される -->
