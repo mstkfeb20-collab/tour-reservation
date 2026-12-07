@@ -17,3 +17,7 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+app:
+  security:
+    # 秘密管理機構から環境変数で渡す（32バイト以上）。既定値は置かない
+    csrf-secret: ${CSRF_SECRET}
