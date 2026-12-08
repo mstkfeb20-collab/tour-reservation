@@ -61,18 +61,21 @@ class LoginScreenTest extends LoginWebTestSupport {
         String body = mvc.perform(get("/members/complete"))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 
-        assertThat(body).contains("href=\"/login?returnTo=/members/complete\"").contains("ログイン画面へ");
+        assertThat(body).contains("href=\"/login\"").contains("ログイン画面へ")
+            .doesNotContain("returnTo");
     }
 
     @Test
     @Tag("REQ-21002")
     @Tag("S-26-002/D-15008/1")
     @DisplayName("CSRFトークンのないログイン送信を拒否する")
-    void rejectsLoginWithoutCsrf() throws Exception {
+    void loginWithoutCsrfShowsRecoveryMessage() throws Exception {
         Visit visit = open(null);
 
-        mvc.perform(post("/login").cookie(visit.session())
+        String body = mvc.perform(post("/login").cookie(visit.session())
                 .param("email", "user@example.com").param("password", "Passw0rd!"))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(body).contains("この操作は現在実行できません。画面を更新してください。")
+            .doesNotContain("Passw0rd!");
     }
 }

@@ -27,6 +27,8 @@ import org.springframework.web.server.ResponseStatusException;
 public class MemberLoginController {
 
     static final String VIEW_INPUT = "member/login/input";
+    // Replace with SC-01 when its route exists.
+    private static final String DEFAULT_DESTINATION = "/login";
 
     private final Authenticator authenticator;
     private final SharedSessions sessions;
@@ -40,10 +42,12 @@ public class MemberLoginController {
 
     @GetMapping("/login")
     public String input(@RequestParam(name = "returnTo", required = false) String returnTo,
+                        @RequestParam(name = "retry", required = false) boolean retry,
                         HttpServletRequest request, HttpServletResponse response, Model model) {
         var visitor = visitors.resolve(request, response);
         noStore(response);
-        return showInput(model, visitor, LoginForm.blank(), ErrorSummary.none(), null, safeReturnTo(returnTo));
+        return showInput(model, visitor, LoginForm.blank(), ErrorSummary.none(),
+            retry ? MessageId.E_00004 : null, safeReturnTo(returnTo));
     }
 
     @PostMapping("/login")
@@ -52,11 +56,14 @@ public class MemberLoginController {
                         @RequestParam(name = VisitorSession.CSRF_PARAMETER, required = false) String csrf,
                         HttpServletRequest request, HttpServletResponse response, Model model) {
         var visitor = visitors.resolve(request, response);
-        visitors.requireCsrf(visitor, csrf);
         if (visitor.isLoggedIn()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
         String destination = safeReturnTo(returnTo);
+        if (!visitors.hasValidCsrf(visitor, csrf)) {
+            noStore(response);
+            return showInput(model, visitor, form, ErrorSummary.none(), MessageId.E_00004, destination);
+        }
         ErrorSummary errors = LoginInputRules.validate(form.email(), form.password());
         if (errors.hasErrors()) {
             noStore(response);
@@ -78,9 +85,9 @@ public class MemberLoginController {
     public String logout(@RequestParam(name = VisitorSession.CSRF_PARAMETER, required = false) String csrf,
                          HttpServletRequest request, HttpServletResponse response) {
         var visitor = visitors.resolve(request, response);
-        visitors.requireCsrf(visitor, csrf);
-        if (!visitor.isLoggedIn()) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        if (!visitors.hasValidCsrf(visitor, csrf) || !visitor.isLoggedIn()) {
+            noStore(response);
+            return "redirect:/login?retry=1";
         }
         sessions.end(visitor.sessionId(), SessionEndReason.LOGOUT, Long.toString(visitor.memberId()));
         visitors.clearSessionCookie(response);
@@ -106,7 +113,7 @@ public class MemberLoginController {
 
     private static String safeReturnTo(String candidate) {
         if (candidate == null || candidate.isBlank() || candidate.startsWith("//") || candidate.contains("\\")) {
-            return "/login";
+            return DEFAULT_DESTINATION;
         }
         try {
             URI uri = URI.create(candidate);
@@ -114,9 +121,9 @@ public class MemberLoginController {
                 return candidate;
             }
         } catch (IllegalArgumentException ignored) {
-            return "/login";
+            return DEFAULT_DESTINATION;
         }
-        return "/login";
+        return DEFAULT_DESTINATION;
     }
 
     private static String label(String field) {

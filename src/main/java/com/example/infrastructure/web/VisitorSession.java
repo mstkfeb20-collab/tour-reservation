@@ -72,9 +72,13 @@ public class VisitorSession {
     }
 
     public void requireCsrf(Current current, String token) {
-        if (!csrf.isValid(current.sessionId(), token)) {
+        if (!hasValidCsrf(current, token)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
+    }
+
+    public boolean hasValidCsrf(Current current, String token) {
+        return csrf.isValid(current.sessionId(), token);
     }
 
     private static String cookieValue(HttpServletRequest request) {

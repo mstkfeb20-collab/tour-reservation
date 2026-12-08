@@ -83,4 +83,9 @@ abstract class LoginWebTestSupport {
         return jdbc.queryForObject("SELECT end_reason FROM app_session WHERE session_hash = ?",
             String.class, SessionIds.hash(id));
     }
+
+    void expireSession(String id) {
+        jdbc.update("UPDATE app_session SET last_activity_at = clock_timestamp() - INTERVAL '31 minutes' "
+            + "WHERE session_hash = ?", SessionIds.hash(id));
+    }
 }

@@ -140,16 +140,89 @@ class LoginFlowTest extends LoginWebTestSupport {
 
     @Test
     @Tag("REQ-22002")
-    @Tag("S-26-002/D-15008/1")
     @DisplayName("ログアウト送信ではCSRFトークンを必須にする")
-    void rejectsLogoutWithoutCsrf() throws Exception {
+    void logoutWithInvalidCsrfReturnsToLoginWithRecoveryMessage() throws Exception {
         register("csrf-logout@example.com", PASSWORD);
         Visit visit = open(null);
         Cookie authenticated = mvc.perform(login(visit, "csrf-logout@example.com", PASSWORD))
             .andExpect(status().is3xxRedirection()).andReturn().getResponse().getCookie(VisitorSession.COOKIE_NAME);
 
-        mvc.perform(post("/logout").cookie(authenticated).param("_csrf", "invalid"))
-            .andExpect(status().isForbidden());
+        MvcResult logout = mvc.perform(post("/logout").cookie(authenticated).param("_csrf", "invalid"))
+            .andExpect(status().is3xxRedirection()).andReturn();
+        assertThat(logout.getResponse().getHeader("Location")).isEqualTo("/login?retry=1");
+        assertThat(sessionStatus(authenticated.getValue())).isEqualTo("ACTIVE");
+
+        String body = mvc.perform(get("/login").param("retry", "1").cookie(authenticated))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(body).contains("この操作は現在実行できません。画面を更新してください。")
+            .contains("action=\"/logout\"");
+    }
+
+    @Test
+    @Tag("REQ-22002")
+    @Tag("S-26-002/D-15008/1")
+    @DisplayName("ログイン送信時のCSRF不一致は再試行案内を表示し素の403にしない")
+    void loginWithInvalidCsrfShowsRecoveryMessage() throws Exception {
+        Visit visit = open(null);
+
+        String body = mvc.perform(post("/login").cookie(visit.session()).param("_csrf", "invalid")
+                .param("email", "retry@example.com").param("password", PASSWORD))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        assertThat(body).contains("この操作は現在実行できません。画面を更新してください。")
+            .doesNotContain(PASSWORD);
+    }
+
+    @Test
+    @Tag("REQ-22002")
+    @Tag("S-26-002/D-15008/1")
+    @DisplayName("失効したログイン前セッションで送信すると新しいログイン画面へ戻る")
+    void loginWithExpiredSessionShowsRecoveryMessageAndRefreshesSession() throws Exception {
+        Visit visit = open(null);
+        String oldId = visit.session().getValue();
+        expireSession(oldId);
+
+        MvcResult result = mvc.perform(login(visit, "retry@example.com", PASSWORD))
+            .andExpect(status().isOk()).andReturn();
+        String body = result.getResponse().getContentAsString();
+        Cookie refreshed = result.getResponse().getCookie(VisitorSession.COOKIE_NAME);
+
+        assertThat(body).contains("この操作は現在実行できません。画面を更新してください。")
+            .doesNotContain(PASSWORD);
+        assertThat(refreshed).isNotNull();
+        assertThat(refreshed.getValue()).isNotEqualTo(oldId);
+        assertThat(sessionStatus(oldId)).isEqualTo("ENDED");
+        assertThat(csrf(result)).isNotBlank();
+    }
+
+    @Test
+    @Tag("REQ-22002")
+    @Tag("S-26-002/D-15008/1")
+    @DisplayName("失効したログアウト送信は新しい未認証セッションでログイン画面へ戻る")
+    void logoutWithExpiredSessionReturnsToLoginWithRecoveryMessage() throws Exception {
+        register("expired-logout@example.com", PASSWORD);
+        Visit visit = open(null);
+        MvcResult login = mvc.perform(this.login(visit, "expired-logout@example.com", PASSWORD))
+            .andExpect(status().is3xxRedirection()).andReturn();
+        Cookie authenticated = login.getResponse().getCookie(VisitorSession.COOKIE_NAME);
+        String oldId = authenticated.getValue();
+        MvcResult logoutPage = mvc.perform(get("/login").cookie(authenticated))
+            .andExpect(status().isOk()).andReturn();
+        String csrfToken = csrf(logoutPage);
+        expireSession(oldId);
+
+        MvcResult result = mvc.perform(post("/logout").cookie(authenticated).param("_csrf", csrfToken))
+            .andExpect(status().is3xxRedirection()).andReturn();
+
+        assertThat(result.getResponse().getHeader("Location")).isEqualTo("/login?retry=1");
+        assertThat(sessionStatus(oldId)).isEqualTo("ENDED");
+        assertThat(sessionEndReason(oldId)).isEqualTo("IDLE_TIMEOUT");
+        Cookie refreshed = result.getResponse().getCookie(VisitorSession.COOKIE_NAME);
+        assertThat(refreshed).isNotNull().extracting(Cookie::getValue).isNotEqualTo(oldId);
+        String body = mvc.perform(get("/login").param("retry", "1").cookie(refreshed))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(body).contains("この操作は現在実行できません。画面を更新してください。")
+            .doesNotContain("action=\"/logout\"");
     }
 
     @Test
