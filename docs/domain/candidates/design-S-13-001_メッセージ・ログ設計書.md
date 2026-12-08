@@ -2,7 +2,7 @@
 
 > ID 設計から転記した、システム共通の業務ルールの候補。正本ではない。
 
-<!-- tazuna:design S-13-001 begin src=7b5c62cf327f（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-13-001 begin src=0f737878dbff（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-13-001 メッセージ・ログ設計書：メッセージ・ログ設計書
 
 社員が各行の判定（承認・却下・保留）を決め、承認したものを invariants.md に「防ぐ層」「担保」付きで移す。
