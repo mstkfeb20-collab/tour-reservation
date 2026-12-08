@@ -99,8 +99,12 @@ public class MemberRegistrationController {
     }
 
     @GetMapping("/members/complete")
-    public String complete(HttpServletRequest request, HttpServletResponse response) {
-        visitor(request, response);
+    public String complete(HttpServletRequest request, HttpServletResponse response, Model model) {
+        var current = visitors.resolve(request, response);
+        model.addAttribute("loggedIn", current.isLoggedIn());
+        if (current.isLoggedIn()) {
+            model.addAttribute("csrfToken", visitors.csrfToken(current));
+        }
         return VIEW_COMPLETE;
     }
 

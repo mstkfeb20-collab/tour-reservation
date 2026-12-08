@@ -44,13 +44,27 @@ public class VisitorSession {
             return new Current(sessionId, active.memberId());
         }
         String started = sessions.start(null, ACTOR);
-        Cookie cookie = new Cookie(COOKIE_NAME, started);
+        setSessionCookie(response, started);
+        return new Current(started, null);
+    }
+
+    public void setSessionCookie(HttpServletResponse response, String sessionId) {
+        Cookie cookie = new Cookie(COOKIE_NAME, sessionId);
         cookie.setPath("/");
         cookie.setSecure(true);
         cookie.setHttpOnly(true);
         cookie.setAttribute("SameSite", "Lax");
         response.addCookie(cookie);
-        return new Current(started, null);
+    }
+
+    public void clearSessionCookie(HttpServletResponse response) {
+        Cookie cookie = new Cookie(COOKIE_NAME, "");
+        cookie.setPath("/");
+        cookie.setSecure(true);
+        cookie.setHttpOnly(true);
+        cookie.setAttribute("SameSite", "Lax");
+        cookie.setMaxAge(0);
+        response.addCookie(cookie);
     }
 
     public String csrfToken(Current current) {

@@ -2,11 +2,13 @@
 <html lang="ja" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/common :: head('会員登録の完了')}"></head>
 <body>
+<header th:replace="~{fragments/common :: authenticated-header}"></header>
 <main>
   <h1>会員登録が完了しました</h1>
   <p>入力 → 確認 → 完了</p>
   <p>登録内容を確認するメールをお送りします。</p>
-  <p><a href="/login" th:href="@{/login}">ログイン画面へ</a></p>
+  <p><a href="/login?returnTo=/members/complete"
+        th:href="@{/login(returnTo='/members/complete')}">ログイン画面へ</a></p>
 </main>
 </body>
 </html>

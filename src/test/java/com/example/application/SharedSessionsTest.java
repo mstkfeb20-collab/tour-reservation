@@ -16,6 +16,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 class SharedSessionsTest {
@@ -91,6 +92,8 @@ class SharedSessionsTest {
     }
 
     @Test
+    @Tag("REQ-22002")
+    @Tag("S-26-002/D-15003/3")
     @DisplayName("無操作30分は、29分59秒は有効、ちょうど30分は失効")
     void idleBoundary() {
         String id = sessions.start(1L, "u");
@@ -102,6 +105,8 @@ class SharedSessionsTest {
     }
 
     @Test
+    @Tag("REQ-22002")
+    @Tag("S-26-002/D-15003/3")
     @DisplayName("失効を見つけたら ENDED に更新してコミットし、そのうえで拒否する（点検から S-16-019）")
     void expiryEndsRowThenRejects() {
         String id = sessions.start(1L, "u");

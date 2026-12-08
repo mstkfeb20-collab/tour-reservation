@@ -102,6 +102,7 @@ class AuthenticatorTest {
     }
 
     @Test
+    @Tag("REQ-22002")
     @Tag("S-26-002/D-15001/1")
     @DisplayName("正しい資格情報で認証するとセッションが確立する")
     void succeeds() {
@@ -115,6 +116,7 @@ class AuthenticatorTest {
     }
 
     @Test
+    @Tag("REQ-22002")
     @Tag("S-26-002/D-15001/2")
     @DisplayName("メール不明とパスワード不一致は同じエラー（E-00002）")
     void sameErrorForUnknownEmailAndWrongPassword() {
@@ -136,6 +138,7 @@ class AuthenticatorTest {
     }
 
     @Test
+    @Tag("REQ-22002")
     @Tag("S-26-002/D-15001/4")
     @DisplayName("ドメイン部の大小文字と前後空白は無視し、ローカル部の大小文字は区別する")
     void emailNormalization() {
@@ -144,6 +147,7 @@ class AuthenticatorTest {
     }
 
     @Test
+    @Tag("REQ-22002")
     @Tag("S-26-002/D-15001/5")
     @Tag("S-26-002/D-15003/4")
     @DisplayName("前後の空白・全角・65文字以上は入力エラーにせず認証エラー。65文字以上は BCrypt の先頭72バイトが同じでも通らない")
@@ -168,6 +172,8 @@ class AuthenticatorTest {
     }
 
     @Test
+    @Tag("REQ-22002")
+    @Tag("S-26-002/D-15003/1")
     @Tag("S-14-001/D-11009/2")
     @Tag("S-26-002/D-15003/1")
     @DisplayName("連続5回の失敗で15分ロックし、4回目まではロックしない")
@@ -182,6 +188,7 @@ class AuthenticatorTest {
     }
 
     @Test
+    @Tag("REQ-22002")
     @Tag("S-26-002/D-15001/3")
     @DisplayName("ロック中は正しいパスワードでも拒否し、失敗回数も増えない（E-00005）")
     void lockedRejectsEvenCorrectPassword() {
@@ -195,6 +202,7 @@ class AuthenticatorTest {
     }
 
     @Test
+    @Tag("REQ-22002")
     @Tag("S-26-002/D-15003/1")
     @DisplayName("ロック満了ちょうどで解除され、失敗回数が0に戻り、解除後は5回目の失敗で再ロックする")
     void unlocksAtExpiryAndRelocks() {
@@ -213,6 +221,7 @@ class AuthenticatorTest {
     }
 
     @Test
+    @Tag("REQ-22002")
     @Tag("S-26-002/D-15003/1")
     @DisplayName("ロック満了後に正しいパスワードで成功すると、失敗回数は0になる")
     void successAfterExpiryClears() {
@@ -225,6 +234,8 @@ class AuthenticatorTest {
     }
 
     @Test
+    @Tag("REQ-22002")
+    @Tag("S-26-002/D-15003/1")
     @Tag("S-22-002/D-04003/2")
     @DisplayName("成功すると、それまでの失敗回数は0に戻る")
     void successResetsFailureCount() {
@@ -234,6 +245,7 @@ class AuthenticatorTest {
     }
 
     @Test
+    @Tag("REQ-22002")
     @Tag("S-14-001/D-11001/2")
     @Tag("S-26-002/D-15008/1")
     @DisplayName("ログイン成功でセッションIDを作り直し、ログイン前のセッションは終了する")
@@ -253,6 +265,7 @@ class AuthenticatorTest {
     }
 
     @Test
+    @Tag("REQ-22002")
     @Tag("S-14-001/D-11009/2")
     @DisplayName("失敗の更新は戻り値で返すのでロールバックされず、会員行は毎回ロックして読む")
     void failureIsCommitted() {
