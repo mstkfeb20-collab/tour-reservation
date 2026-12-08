@@ -2,6 +2,7 @@ package com.example.infrastructure.config;
 
 import com.example.application.auth.Authenticator;
 import com.example.application.log.AppLogger;
+import com.example.application.member.MemberRegistration;
 import com.example.application.outbound.OutboundPolicy;
 import com.example.application.outbound.OutboundRequests;
 import com.example.application.session.SharedSessions;
@@ -13,6 +14,7 @@ import com.example.application.tx.TransactionBoundary;
 import com.example.domain.auth.CredentialStore;
 import com.example.domain.auth.PasswordHasher;
 import com.example.domain.lock.RowLocker;
+import com.example.domain.member.MemberStore;
 import com.example.domain.outbound.OutboundRequestStore;
 import com.example.infrastructure.auth.BCryptPasswordHasher;
 import com.example.infrastructure.auth.JdbcCredentialStore;
@@ -20,6 +22,7 @@ import com.example.infrastructure.log.Slf4jLogSink;
 import com.example.domain.outbound.OutboundSender;
 import com.example.domain.session.SessionStore;
 import com.example.domain.time.BusinessTime;
+import com.example.infrastructure.member.JdbcMemberStore;
 import com.example.infrastructure.outbound.JdbcOutboundRequestStore;
 import com.example.infrastructure.session.JdbcSessionStore;
 import com.example.infrastructure.tx.JdbcRowLocker;
@@ -117,6 +120,17 @@ public class FoundationConfig {
     public Authenticator authenticator(CredentialStore store, PasswordHasher hasher, SharedSessions sessions,
                                        TransactionBoundary tx) {
         return new Authenticator(store, hasher, sessions, tx);
+    }
+
+    @Bean
+    public MemberStore memberStore(JdbcTemplate jdbc) {
+        return new JdbcMemberStore(jdbc);
+    }
+
+    @Bean
+    public MemberRegistration memberRegistration(MemberStore store, PasswordHasher hasher, OutboundRequests outbound,
+                                                 TransactionBoundary tx) {
+        return new MemberRegistration(store, hasher, outbound, tx);
     }
 
     @Bean

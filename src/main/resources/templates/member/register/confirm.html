@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/common :: head('会員登録の確認')}"></head>
+<body>
+<main>
+  <h1>会員登録の確認</h1>
+  <p>入力 → 確認 → 完了</p>
+  <dl>
+    <dt>氏名（漢字）</dt><dd th:text="${member.lastName()} + ' ' + ${member.firstName()}">山田 太郎</dd>
+    <dt>氏名（カナ）</dt><dd th:text="${member.lastNameKana()} + ' ' + ${member.firstNameKana()}">ヤマダ タロウ</dd>
+    <dt>生年月日</dt><dd th:text="${member.birthDate()}">1980-01-01</dd>
+    <dt>性別</dt><dd th:text="${genderLabel}">男性</dd>
+    <dt>郵便番号</dt><dd th:text="${member.postalCode()}">1000001</dd>
+    <dt>住所</dt><dd th:text="${member.address()}">東京都千代田区</dd>
+    <dt>電話番号</dt><dd th:text="${member.phone()}">0312345678</dd>
+    <dt>メールアドレス</dt><dd th:text="${member.email()}">taro@example.com</dd>
+    <dt>パスワード</dt><dd>（表示しません）</dd>
+    <dt>利用規約</dt><dd>同意する</dd>
+    <dt>個人情報の取扱い</dt><dd>同意する</dd>
+  </dl>
+  <form method="post" action="/members" th:action="@{/members}"
+        onsubmit="var b=this.querySelector('button[type=submit]'); if (b.disabled) { return false; } b.disabled=true;">
+    <input type="hidden" name="_csrf" th:value="${csrfToken}">
+    <button type="submit">会員登録する</button>
+  </form>
+  <p><a href="/members/new" th:href="@{/members/new}">入力に戻る</a></p>
+</main>
+</body>
+</html>
