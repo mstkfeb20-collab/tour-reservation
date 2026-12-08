@@ -2,7 +2,7 @@
 
 > ID 設計から転記した、システム共通の業務ルールの候補。正本ではない。
 
-<!-- tazuna:design S-32-001 begin src=5cbd14cf6670（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-32-001 begin src=1f4d1e7805c2（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-32-001 運用設計書：運用設計書
 
 社員が各行の判定（承認・却下・保留）を決め、承認したものを invariants.md に「防ぐ層」「担保」付きで移す。
