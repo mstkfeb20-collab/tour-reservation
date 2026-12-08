@@ -19,7 +19,6 @@ import com.example.application.member.MemberRegistration;
 import com.example.application.member.RegistrationResult;
 import com.example.domain.code.Gender;
 import com.example.domain.input.ErrorSummary;
-import com.example.domain.member.MemberRegistrationRules;
 import com.example.infrastructure.web.VisitorSession;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -49,10 +48,13 @@ public class MemberRegistrationController {
 
     private final MemberRegistration registration;
     private final VisitorSession visitors;
+    private final PendingRegistrations pending;
 
-    public MemberRegistrationController(MemberRegistration registration, VisitorSession visitors) {
+    public MemberRegistrationController(MemberRegistration registration, VisitorSession visitors,
+                                        PendingRegistrations pending) {
         this.registration = registration;
         this.visitors = visitors;
+        this.pending = pending;
     }
 
     @GetMapping("/members/new")
@@ -67,26 +69,31 @@ public class MemberRegistrationController {
                           HttpServletRequest request, HttpServletResponse response, Model model) {
         var visitor = visitor(request, response);
         visitors.requireCsrf(visitor, csrf);
-        var checked = MemberRegistrationRules.validate(form.toInput());
-        if (!checked.isValid()) {
-            return showInput(model, visitor, form, checked.errors());
+        var prepared = registration.prepare(form.toInput());
+        if (prepared.pending() == null) {
+            return showInput(model, visitor, form, prepared.errors());
         }
+        pending.put(visitor.sessionId(), prepared.pending());
         noStore(response);
-        model.addAttribute("form", form);
-        model.addAttribute("genderLabel", Gender.valueOf(form.gender()).label());
+        model.addAttribute("member", prepared.pending().member());
+        model.addAttribute("genderLabel", prepared.pending().member().gender().label());
         model.addAttribute("csrfToken", visitors.csrfToken(visitor));
         return VIEW_CONFIRM;
     }
 
     @PostMapping("/members")
-    public String register(@ModelAttribute MemberRegistrationForm form,
-                           @RequestParam(name = VisitorSession.CSRF_PARAMETER, required = false) String csrf,
+    public String register(@RequestParam(name = VisitorSession.CSRF_PARAMETER, required = false) String csrf,
                            HttpServletRequest request, HttpServletResponse response, Model model) {
         var visitor = visitor(request, response);
         visitors.requireCsrf(visitor, csrf);
-        RegistrationResult result = registration.register(form.toInput());
+        var waiting = pending.take(visitor.sessionId());
+        if (waiting.isEmpty()) {
+            return "redirect:/members/new";
+        }
+        RegistrationResult result = registration.register(waiting.get());
         if (result instanceof RegistrationResult.Rejected rejected) {
-            return showInput(model, visitor, form, rejected.errors());
+            return showInput(model, visitor, MemberRegistrationForm.from(waiting.get().member()),
+                rejected.errors());
         }
         return "redirect:/members/complete";
     }

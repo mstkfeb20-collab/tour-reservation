@@ -6,14 +6,14 @@
   <h1>会員登録の確認</h1>
   <p>入力 → 確認 → 完了</p>
   <dl>
-    <dt>氏名（漢字）</dt><dd th:text="${form.lastName()} + ' ' + ${form.firstName()}">山田 太郎</dd>
-    <dt>氏名（カナ）</dt><dd th:text="${form.lastNameKana()} + ' ' + ${form.firstNameKana()}">ヤマダ タロウ</dd>
-    <dt>生年月日</dt><dd th:text="${form.birthDate()}">1980-01-01</dd>
+    <dt>氏名（漢字）</dt><dd th:text="${member.lastName()} + ' ' + ${member.firstName()}">山田 太郎</dd>
+    <dt>氏名（カナ）</dt><dd th:text="${member.lastNameKana()} + ' ' + ${member.firstNameKana()}">ヤマダ タロウ</dd>
+    <dt>生年月日</dt><dd th:text="${member.birthDate()}">1980-01-01</dd>
     <dt>性別</dt><dd th:text="${genderLabel}">男性</dd>
-    <dt>郵便番号</dt><dd th:text="${form.postalCode()}">1000001</dd>
-    <dt>住所</dt><dd th:text="${form.address()}">東京都千代田区</dd>
-    <dt>電話番号</dt><dd th:text="${form.phone()}">0312345678</dd>
-    <dt>メールアドレス</dt><dd th:text="${form.email()}">taro@example.com</dd>
+    <dt>郵便番号</dt><dd th:text="${member.postalCode()}">1000001</dd>
+    <dt>住所</dt><dd th:text="${member.address()}">東京都千代田区</dd>
+    <dt>電話番号</dt><dd th:text="${member.phone()}">0312345678</dd>
+    <dt>メールアドレス</dt><dd th:text="${member.email()}">taro@example.com</dd>
     <dt>パスワード</dt><dd>（表示しません）</dd>
     <dt>利用規約</dt><dd>同意する</dd>
     <dt>個人情報の取扱い</dt><dd>同意する</dd>
@@ -21,20 +21,6 @@
   <form method="post" action="/members" th:action="@{/members}"
         onsubmit="var b=this.querySelector('button[type=submit]'); if (b.disabled) { return false; } b.disabled=true;">
     <input type="hidden" name="_csrf" th:value="${csrfToken}">
-    <input type="hidden" name="lastName" th:value="${form.lastName()}">
-    <input type="hidden" name="firstName" th:value="${form.firstName()}">
-    <input type="hidden" name="lastNameKana" th:value="${form.lastNameKana()}">
-    <input type="hidden" name="firstNameKana" th:value="${form.firstNameKana()}">
-    <input type="hidden" name="birthDate" th:value="${form.birthDate()}">
-    <input type="hidden" name="gender" th:value="${form.gender()}">
-    <input type="hidden" name="postalCode" th:value="${form.postalCode()}">
-    <input type="hidden" name="address" th:value="${form.address()}">
-    <input type="hidden" name="phone" th:value="${form.phone()}">
-    <input type="hidden" name="email" th:value="${form.email()}">
-    <input type="hidden" name="password" th:value="${form.password()}">
-    <input type="hidden" name="passwordConfirm" th:value="${form.passwordConfirm()}">
-    <input type="hidden" name="agreeTerms" value="true">
-    <input type="hidden" name="agreePrivacy" value="true">
     <button type="submit">会員登録する</button>
   </form>
   <p><a href="/members/new" th:href="@{/members/new}">入力に戻る</a></p>

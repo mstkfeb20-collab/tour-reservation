@@ -78,6 +78,13 @@ class MemberRegistrationFlowTest {
             .param("agreeTerms", "true").param("agreePrivacy", "true");
     }
 
+    /** 確認画面を経て登録する。確認画面の応答を返し、登録の応答は register に渡す。 */
+    private MvcResult confirmAndRegister(Visit visit, String email) throws Exception {
+        MvcResult confirm = mvc.perform(form("/members/new/confirm", visit, email, "1000001", "Passw0rd!"))
+            .andExpect(status().isOk()).andReturn();
+        return mvc.perform(post("/members").cookie(visit.session()).param("_csrf", csrf(confirm))).andReturn();
+    }
+
     private int memberCount(String email) {
         return jdbc.queryForObject("SELECT count(*) FROM member WHERE email = ?", Integer.class, email);
     }
@@ -94,9 +101,10 @@ class MemberRegistrationFlowTest {
         MvcResult confirm = mvc.perform(form("/members/new/confirm", visit, "flow1@example.com", "１００－０００１",
             "Passw0rd!")).andExpect(status().isOk()).andReturn();
         assertThat(confirm.getResponse().getHeader("Cache-Control")).contains("no-store");
-        Visit next = new Visit(visit.session(), csrf(confirm));
+        String confirmBody = confirm.getResponse().getContentAsString();
+        assertThat(confirmBody).doesNotContain("Passw0rd!").doesNotContain("$2").doesNotContain("password");
 
-        mvc.perform(form("/members", next, "flow1@example.com", "１００－０００１", "Passw0rd!"))
+        mvc.perform(post("/members").cookie(visit.session()).param("_csrf", csrf(confirm)))
             .andExpect(status().is3xxRedirection());
         mvc.perform(get("/members/complete").cookie(visit.session())).andExpect(status().isOk());
 
@@ -112,11 +120,10 @@ class MemberRegistrationFlowTest {
     @Tag("S-26-001/D-15001/2")
     void 登録済みのメールアドレスは入力画面に戻し二重に作らない() throws Exception {
         Visit visit = open();
-        mvc.perform(form("/members", visit, "dup@example.com", "1000001", "Passw0rd!"))
-            .andExpect(status().is3xxRedirection());
+        assertThat(confirmAndRegister(visit, "dup@example.com").getResponse().getStatus()).isEqualTo(302);
 
-        MvcResult again = mvc.perform(form("/members", visit, "dup@example.com", "1000001", "Passw0rd!"))
-            .andExpect(status().isOk()).andReturn();
+        MvcResult again = confirmAndRegister(visit, "dup@example.com");
+        assertThat(again.getResponse().getStatus()).isEqualTo(200);
 
         assertThat(again.getResponse().getContentAsString()).contains("role=\"alert\"");
         assertThat(memberCount("dup@example.com")).isEqualTo(1);
@@ -136,10 +143,20 @@ class MemberRegistrationFlowTest {
 
     @Test
     @Tag("REQ-21001")
+    void 確認を経ない登録は会員を作らず入力へ戻す() throws Exception {
+        Visit visit = open();
+        mvc.perform(post("/members").cookie(visit.session()).param("_csrf", visit.csrf())
+            .param("email", "skip@example.com").param("password", "Passw0rd!"))
+            .andExpect(status().is3xxRedirection());
+        assertThat(memberCount("skip@example.com")).isZero();
+    }
+
+    @Test
+    @Tag("REQ-21001")
     void CSRFトークンがない送信は拒否する() throws Exception {
         Visit visit = open();
-        mvc.perform(form("/members", new Visit(visit.session(), "wrong"), "csrf@example.com", "1000001",
-            "Passw0rd!")).andExpect(status().isForbidden());
+        mvc.perform(post("/members").cookie(visit.session()).param("_csrf", "wrong"))
+            .andExpect(status().isForbidden());
         assertThat(memberCount("csrf@example.com")).isZero();
     }
 
@@ -155,8 +172,7 @@ class MemberRegistrationFlowTest {
             Visit visit = open();
             Callable<Integer> task = () -> {
                 start.await();
-                return mvc.perform(form("/members", visit, email, "1000001", "Passw0rd!")).andReturn()
-                    .getResponse().getStatus();
+                return confirmAndRegister(visit, email).getResponse().getStatus();
             };
             results.add(pool.submit(task));
         }

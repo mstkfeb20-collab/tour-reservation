@@ -2,6 +2,7 @@ package com.example.application.member;
 
 import com.example.application.outbound.OutboundRequests;
 import com.example.application.tx.TransactionBoundary;
+import com.example.domain.input.ErrorSummary;
 import com.example.domain.auth.PasswordHasher;
 import com.example.domain.member.MemberRegistrationRules;
 import com.example.domain.member.MemberStore;
@@ -33,15 +34,28 @@ public final class MemberRegistration {
         this.tx = tx;
     }
 
-    public RegistrationResult register(RegistrationInput input) {
+    /** 入力を検査し、通れば直ちにパスワードをハッシュ化する。平文は呼び出し側に残さない（確認画面を挟むため）。 */
+    public Preparation prepare(RegistrationInput input) {
         var checked = MemberRegistrationRules.validate(input);
         if (!checked.isValid()) {
-            return new RegistrationResult.Rejected(checked.errors());
+            return new Preparation(null, checked.errors());
         }
-        NewMember member = checked.member();
-        String passwordHash = hasher.hash(input.password());
+        return new Preparation(new PendingRegistration(checked.member(), hasher.hash(input.password())),
+            ErrorSummary.none());
+    }
+
+    public RegistrationResult register(RegistrationInput input) {
+        var prepared = prepare(input);
+        if (prepared.pending() == null) {
+            return new RegistrationResult.Rejected(prepared.errors());
+        }
+        return register(prepared.pending());
+    }
+
+    public RegistrationResult register(PendingRegistration pending) {
+        NewMember member = pending.member();
         return tx.required(() -> {
-            OptionalLong memberId = members.createIfEmailAbsent(member, passwordHash, ACTOR);
+            OptionalLong memberId = members.createIfEmailAbsent(member, pending.passwordHash(), ACTOR);
             if (memberId.isEmpty()) {
                 return new RegistrationResult.Rejected(MemberRegistrationRules.emailAlreadyRegistered());
             }
