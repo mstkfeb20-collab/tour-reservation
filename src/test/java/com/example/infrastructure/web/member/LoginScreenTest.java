@@ -68,14 +68,17 @@ class LoginScreenTest extends LoginWebTestSupport {
     @Test
     @Tag("REQ-21002")
     @Tag("S-26-002/D-15008/1")
-    @DisplayName("CSRFトークンのないログイン送信を拒否する")
+    @DisplayName("CSRFトークンのないログイン送信はログイン画面へ戻して再送信しない")
     void loginWithoutCsrfShowsRecoveryMessage() throws Exception {
         Visit visit = open(null);
 
-        String body = mvc.perform(post("/login").cookie(visit.session())
+        var result = mvc.perform(post("/login").cookie(visit.session())
                 .param("email", "user@example.com").param("password", "Passw0rd!"))
+            .andExpect(status().is3xxRedirection()).andReturn();
+        assertThat(result.getResponse().getHeader("Location")).isEqualTo("/login?retry=1");
+        String body = mvc.perform(get("/login").param("retry", "1").cookie(visit.session()))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertThat(body).contains("この操作は現在実行できません。画面を更新してください。")
-            .doesNotContain("Passw0rd!");
+            .contains("name=\"email\"").doesNotContain("user@example.com").doesNotContain("Passw0rd!");
     }
 }

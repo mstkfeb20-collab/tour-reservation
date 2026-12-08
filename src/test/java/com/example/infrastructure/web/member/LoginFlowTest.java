@@ -140,6 +140,7 @@ class LoginFlowTest extends LoginWebTestSupport {
 
     @Test
     @Tag("REQ-22002")
+    @Tag("S-26-002/D-15008/1")
     @DisplayName("ログアウト送信ではCSRFトークンを必須にする")
     void logoutWithInvalidCsrfReturnsToLoginWithRecoveryMessage() throws Exception {
         register("csrf-logout@example.com", PASSWORD);
@@ -161,38 +162,49 @@ class LoginFlowTest extends LoginWebTestSupport {
     @Test
     @Tag("REQ-22002")
     @Tag("S-26-002/D-15008/1")
-    @DisplayName("ログイン送信時のCSRF不一致は再試行案内を表示し素の403にしない")
+    @DisplayName("ログイン送信時のCSRF不一致は入力を破棄してログイン画面へ戻り再送信しない")
     void loginWithInvalidCsrfShowsRecoveryMessage() throws Exception {
+        register("retry@example.com", PASSWORD);
         Visit visit = open(null);
 
-        String body = mvc.perform(post("/login").cookie(visit.session()).param("_csrf", "invalid")
+        MvcResult result = mvc.perform(post("/login").cookie(visit.session()).param("_csrf", "invalid")
                 .param("email", "retry@example.com").param("password", PASSWORD))
-            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            .andExpect(status().is3xxRedirection()).andReturn();
 
+        assertThat(result.getResponse().getHeader("Location")).isEqualTo("/login?retry=1");
+        assertThat(jdbc.queryForObject("SELECT failed_login_count FROM member WHERE email = ?",
+            Integer.class, "retry@example.com")).isZero();
+        String body = mvc.perform(get("/login").param("retry", "1").cookie(visit.session()))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertThat(body).contains("この操作は現在実行できません。画面を更新してください。")
-            .doesNotContain(PASSWORD);
+            .contains("name=\"email\"").doesNotContain("retry@example.com").doesNotContain(PASSWORD);
     }
 
     @Test
     @Tag("REQ-22002")
     @Tag("S-26-002/D-15008/1")
-    @DisplayName("失効したログイン前セッションで送信すると新しいログイン画面へ戻る")
+    @DisplayName("失効したログイン前セッションで送信すると新しいログイン画面へ戻り再送信しない")
     void loginWithExpiredSessionShowsRecoveryMessageAndRefreshesSession() throws Exception {
+        register("expired-retry@example.com", PASSWORD);
         Visit visit = open(null);
         String oldId = visit.session().getValue();
         expireSession(oldId);
 
-        MvcResult result = mvc.perform(login(visit, "retry@example.com", PASSWORD))
-            .andExpect(status().isOk()).andReturn();
-        String body = result.getResponse().getContentAsString();
+        MvcResult result = mvc.perform(login(visit, "expired-retry@example.com", PASSWORD))
+            .andExpect(status().is3xxRedirection()).andReturn();
         Cookie refreshed = result.getResponse().getCookie(VisitorSession.COOKIE_NAME);
 
-        assertThat(body).contains("この操作は現在実行できません。画面を更新してください。")
-            .doesNotContain(PASSWORD);
+        assertThat(result.getResponse().getHeader("Location")).isEqualTo("/login?retry=1");
         assertThat(refreshed).isNotNull();
         assertThat(refreshed.getValue()).isNotEqualTo(oldId);
         assertThat(sessionStatus(oldId)).isEqualTo("ENDED");
-        assertThat(csrf(result)).isNotBlank();
+        assertThat(sessionEndReason(oldId)).isEqualTo("IDLE_TIMEOUT");
+        assertThat(jdbc.queryForObject("SELECT failed_login_count FROM member WHERE email = ?",
+            Integer.class, "expired-retry@example.com")).isZero();
+        String body = mvc.perform(get("/login").param("retry", "1").cookie(refreshed))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(body).contains("この操作は現在実行できません。画面を更新してください。")
+            .contains("name=\"email\"").doesNotContain("expired-retry@example.com").doesNotContain(PASSWORD);
     }
 
     @Test

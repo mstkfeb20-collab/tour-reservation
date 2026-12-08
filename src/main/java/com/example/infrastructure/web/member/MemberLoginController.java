@@ -62,7 +62,7 @@ public class MemberLoginController {
         String destination = safeReturnTo(returnTo);
         if (!visitors.hasValidCsrf(visitor, csrf)) {
             noStore(response);
-            return showInput(model, visitor, form, ErrorSummary.none(), MessageId.E_00004, destination);
+            return "redirect:/login?retry=1";
         }
         ErrorSummary errors = LoginInputRules.validate(form.email(), form.password());
         if (errors.hasErrors()) {
