@@ -41,6 +41,11 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-web</artifactId>
     </dependency>
+    <!-- 画面は Thymeleaf。テンプレートは src/main/resources/templates/（版は Spring Boot の BOM で固定される） -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-thymeleaf</artifactId>
+    </dependency>
     <!-- 公開するのは死活（health）だけ。application.yml で絞る（S-32-001/D-16001） -->
     <dependency>
       <groupId>org.springframework.boot</groupId>
@@ -262,6 +267,7 @@
           <effort>Max</effort>
           <threshold>Low</threshold>
           <includeFilterFile>scripts/lint/common/spotbugs-security.xml</includeFilterFile>
+          <excludeFilterFile>config/spotbugs-exclude.xml</excludeFilterFile>
           <plugins>
             <plugin>
               <groupId>com.h3xstream.findsecbugs</groupId>

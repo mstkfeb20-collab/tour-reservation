@@ -13,6 +13,10 @@ public record ErrorSummary(List<FieldError> errors) {
         errors = List.copyOf(errors);
     }
 
+    public static ErrorSummary none() {
+        return new ErrorSummary(List.of());
+    }
+
     public int count() {
         return errors.size();
     }

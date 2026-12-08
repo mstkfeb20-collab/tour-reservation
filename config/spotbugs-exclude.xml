@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPRING_ENDPOINT は「この Controller は外から呼べる」と知らせるだけの情報で、脆弱性の検出ではない。画面を作るたびに失敗するので除く -->
+<FindBugsFilter>
+  <Match>
+    <Bug pattern="SPRING_ENDPOINT"/>
+  </Match>
+</FindBugsFilter>

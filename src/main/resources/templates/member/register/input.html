@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/common :: head('会員登録')}"></head>
+<body>
+<main>
+  <h1>会員登録</h1>
+  <p>入力 → 確認 → 完了</p>
+  <div th:replace="~{fragments/common :: error-summary}"></div>
+  <form method="post" action="/members/new/confirm" th:action="@{/members/new/confirm}">
+    <input type="hidden" name="_csrf" th:value="${csrfToken}">
+
+    <div>
+      <label for="lastName">氏名（漢字）姓</label>
+      <input type="text" id="lastName" name="lastName" maxlength="50" required th:value="${form.lastName()}">
+      <span th:replace="~{fragments/common :: field-error('lastName')}"></span>
+    </div>
+    <div>
+      <label for="firstName">氏名（漢字）名</label>
+      <input type="text" id="firstName" name="firstName" maxlength="50" required th:value="${form.firstName()}">
+      <span th:replace="~{fragments/common :: field-error('firstName')}"></span>
+    </div>
+    <div>
+      <label for="lastNameKana">氏名（カナ）姓</label>
+      <input type="text" id="lastNameKana" name="lastNameKana" maxlength="50" required th:value="${form.lastNameKana()}">
+      <span th:replace="~{fragments/common :: field-error('lastNameKana')}"></span>
+    </div>
+    <div>
+      <label for="firstNameKana">氏名（カナ）名</label>
+      <input type="text" id="firstNameKana" name="firstNameKana" maxlength="50" required th:value="${form.firstNameKana()}">
+      <span th:replace="~{fragments/common :: field-error('firstNameKana')}"></span>
+    </div>
+    <div>
+      <label for="birthDate">生年月日</label>
+      <input type="date" id="birthDate" name="birthDate" required th:value="${form.birthDate()}">
+      <span th:replace="~{fragments/common :: field-error('birthDate')}"></span>
+    </div>
+    <div>
+      <label for="gender">性別</label>
+      <select id="gender" name="gender" required>
+        <option value="">選択してください</option>
+        <option th:each="g : ${genders}" th:value="${g.name()}" th:text="${g.label()}"
+                th:selected="${g.name() == form.gender()}">男性</option>
+      </select>
+      <span th:replace="~{fragments/common :: field-error('gender')}"></span>
+    </div>
+    <div>
+      <label for="postalCode">郵便番号</label>
+      <input type="text" id="postalCode" name="postalCode" maxlength="16" required th:value="${form.postalCode()}">
+      <span th:replace="~{fragments/common :: field-error('postalCode')}"></span>
+    </div>
+    <div>
+      <label for="address">住所</label>
+      <input type="text" id="address" name="address" maxlength="255" required th:value="${form.address()}">
+      <span th:replace="~{fragments/common :: field-error('address')}"></span>
+    </div>
+    <div>
+      <label for="phone">電話番号</label>
+      <input type="text" id="phone" name="phone" maxlength="20" required th:value="${form.phone()}">
+      <span th:replace="~{fragments/common :: field-error('phone')}"></span>
+    </div>
+    <div>
+      <label for="email">メールアドレス</label>
+      <input type="email" id="email" name="email" maxlength="254" required th:value="${form.email()}">
+      <span th:replace="~{fragments/common :: field-error('email')}"></span>
+    </div>
+    <div>
+      <label for="password">パスワード（半角英字と半角数字を含む8〜64文字）</label>
+      <input type="password" id="password" name="password" maxlength="64" required autocomplete="new-password">
+      <span th:replace="~{fragments/common :: field-error('password')}"></span>
+    </div>
+    <div>
+      <label for="passwordConfirm">パスワード（確認）</label>
+      <input type="password" id="passwordConfirm" name="passwordConfirm" maxlength="64" required autocomplete="new-password">
+      <span th:replace="~{fragments/common :: field-error('passwordConfirm')}"></span>
+    </div>
+    <div>
+      <input type="checkbox" id="agreeTerms" name="agreeTerms" value="true" th:checked="${form.agreeTerms()}">
+      <label for="agreeTerms">利用規約に同意する</label>
+      <span th:replace="~{fragments/common :: field-error('agreeTerms')}"></span>
+    </div>
+    <div>
+      <input type="checkbox" id="agreePrivacy" name="agreePrivacy" value="true" th:checked="${form.agreePrivacy()}">
+      <label for="agreePrivacy">個人情報の取扱いに同意する</label>
+      <span th:replace="~{fragments/common :: field-error('agreePrivacy')}"></span>
+    </div>
+
+    <button type="submit">確認へ進む</button>
+  </form>
+</main>
+</body>
+</html>
