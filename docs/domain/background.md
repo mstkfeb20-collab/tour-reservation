@@ -216,7 +216,7 @@
 - 文言は「会員登録」「利用規約」「個人情報の取扱い」を使用し、上流01第7節の用語に合わせる。（S-21-001/D-02011/1・文言・ラベル）
 <!-- tazuna:design S-21-001 end -->
 
-<!-- tazuna:design S-21-002 begin src=dbb6033f1d34（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-21-002 begin src=4cb10558cbbc（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-21-002 画面設計書：SC-03ログイン
 
 - 認証失敗時はメールアドレスとパスワードのどちらが違うかを示さない（上流02 SC-03）。（S-21-002/D-02011/1・文言・ラベル）
