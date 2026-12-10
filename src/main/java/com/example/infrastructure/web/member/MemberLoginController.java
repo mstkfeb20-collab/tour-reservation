@@ -56,14 +56,14 @@ public class MemberLoginController {
                         @RequestParam(name = VisitorSession.CSRF_PARAMETER, required = false) String csrf,
                         HttpServletRequest request, HttpServletResponse response, Model model) {
         var visitor = visitors.resolve(request, response);
-        if (visitor.isLoggedIn()) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
-        }
-        String destination = safeReturnTo(returnTo);
         if (!visitors.hasValidCsrf(visitor, csrf)) {
             noStore(response);
             return "redirect:/login?retry=1";
         }
+        if (visitor.isLoggedIn()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        String destination = safeReturnTo(returnTo);
         ErrorSummary errors = LoginInputRules.validate(form.email(), form.password());
         if (errors.hasErrors()) {
             noStore(response);
@@ -92,7 +92,7 @@ public class MemberLoginController {
         sessions.end(visitor.sessionId(), SessionEndReason.LOGOUT, Long.toString(visitor.memberId()));
         visitors.clearSessionCookie(response);
         noStore(response);
-        return "redirect:/login";
+        return "redirect:" + DEFAULT_DESTINATION;
     }
 
     private String showInput(Model model, VisitorSession.Current visitor, LoginForm form, ErrorSummary errors,

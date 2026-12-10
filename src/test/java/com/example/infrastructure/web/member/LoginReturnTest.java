@@ -21,6 +21,7 @@ class LoginReturnTest extends LoginWebTestSupport {
     @Test
     @Tag("REQ-21002")
     @Tag("S-26-002/D-15001/1")
+    @Tag("S-21-002/D-02001/2")
     @DisplayName("登録完了画面からログインし、指定なしでは現時点の既定先へ戻る")
     void registrationLinkHasNoReturnToAndDefaultDestinationRemainsLogin() throws Exception {
         register("return@example.com", "Passw0rd!");

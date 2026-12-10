@@ -25,6 +25,7 @@ class LoginFlowTest extends LoginWebTestSupport {
     @Tag("REQ-22002")
     @Tag("S-26-002/D-15001/1")
     @Tag("S-26-002/D-15008/1")
+    @Tag("S-21-002/D-02001/3")
     @DisplayName("認証成功で要求元へ戻りセッションIDを作り直し、共通ヘッダーからログアウトできる")
     void loginRegeneratesSessionAndLogoutEndsIt() throws Exception {
         long memberId = register("flow@example.com", PASSWORD);
@@ -141,6 +142,7 @@ class LoginFlowTest extends LoginWebTestSupport {
     @Test
     @Tag("REQ-22002")
     @Tag("S-26-002/D-15008/1")
+    @Tag("S-12-001/D-02015/1")
     @DisplayName("ログアウト送信ではCSRFトークンを必須にする")
     void logoutWithInvalidCsrfReturnsToLoginWithRecoveryMessage() throws Exception {
         register("csrf-logout@example.com", PASSWORD);
@@ -162,6 +164,7 @@ class LoginFlowTest extends LoginWebTestSupport {
     @Test
     @Tag("REQ-22002")
     @Tag("S-26-002/D-15008/1")
+    @Tag("S-12-001/D-02015/1")
     @DisplayName("ログイン送信時のCSRF不一致は入力を破棄してログイン画面へ戻り再送信しない")
     void loginWithInvalidCsrfShowsRecoveryMessage() throws Exception {
         register("retry@example.com", PASSWORD);
@@ -183,6 +186,31 @@ class LoginFlowTest extends LoginWebTestSupport {
     @Test
     @Tag("REQ-22002")
     @Tag("S-26-002/D-15008/1")
+    @Tag("S-12-001/D-02015/1")
+    @DisplayName("ログイン中のCSRF不一致は403画面を出さずログイン画面へ戻る")
+    void loginWithInvalidCsrfWhileLoggedInShowsRecoveryMessage() throws Exception {
+        register("logged-in-csrf@example.com", PASSWORD);
+        Visit visit = open(null);
+        MvcResult login = mvc.perform(login(visit, "logged-in-csrf@example.com", PASSWORD))
+            .andExpect(status().is3xxRedirection()).andReturn();
+        Cookie authenticated = login.getResponse().getCookie(VisitorSession.COOKIE_NAME);
+
+        MvcResult result = mvc.perform(post("/login").cookie(authenticated).param("_csrf", "invalid")
+                .param("email", "logged-in-csrf@example.com").param("password", PASSWORD))
+            .andExpect(status().is3xxRedirection()).andReturn();
+
+        assertThat(result.getResponse().getHeader("Location")).isEqualTo("/login?retry=1");
+        assertThat(sessionStatus(authenticated.getValue())).isEqualTo("ACTIVE");
+        String body = mvc.perform(get("/login").param("retry", "1").cookie(authenticated))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(body).contains("この操作は現在実行できません。画面を更新してください。")
+            .contains("action=\"/logout\"").doesNotContain(PASSWORD);
+    }
+
+    @Test
+    @Tag("REQ-22002")
+    @Tag("S-26-002/D-15008/1")
+    @Tag("S-12-001/D-02015/1")
     @DisplayName("失効したログイン前セッションで送信すると新しいログイン画面へ戻り再送信しない")
     void loginWithExpiredSessionShowsRecoveryMessageAndRefreshesSession() throws Exception {
         register("expired-retry@example.com", PASSWORD);
@@ -210,6 +238,7 @@ class LoginFlowTest extends LoginWebTestSupport {
     @Test
     @Tag("REQ-22002")
     @Tag("S-26-002/D-15008/1")
+    @Tag("S-12-001/D-02015/1")
     @DisplayName("失効したログアウト送信は新しい未認証セッションでログイン画面へ戻る")
     void logoutWithExpiredSessionReturnsToLoginWithRecoveryMessage() throws Exception {
         register("expired-logout@example.com", PASSWORD);
