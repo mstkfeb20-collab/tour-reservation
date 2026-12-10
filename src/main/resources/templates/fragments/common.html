@@ -6,6 +6,13 @@
   <title th:text="${title}">タイトル</title>
 </head>
 <body>
+<header th:fragment="authenticated-header" th:if="${loggedIn}">
+  <form method="post" action="/logout" th:action="@{/logout}"
+        onsubmit="var b=this.querySelector('button[type=submit]'); if (b.disabled) { return false; } b.disabled=true;">
+    <input type="hidden" name="_csrf" th:value="${csrfToken}">
+    <button type="submit">ログアウト</button>
+  </form>
+</header>
 <!-- 画面上部のエラー件数と要約（S-12-001/D-02012/1）。各項目のエラーは項目の近くにも出す -->
 <div th:fragment="error-summary" th:if="${errorHeadline != null}" class="error" role="alert">
   <p th:text="${errorHeadline}">入力内容にエラーが1件あります。</p>

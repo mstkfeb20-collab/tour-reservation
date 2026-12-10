@@ -45,6 +45,7 @@ class AuthenticationDbTest extends PostgresTestBase {
     }
 
     @Test
+    @Tag("REQ-22002")
     @Tag("S-26-002/D-15001/1")
     @Tag("S-14-001/D-11001/2")
     @DisplayName("正しい資格情報で認証すると有効なセッションができ、会員行にはハッシュだけが残る")
@@ -61,6 +62,7 @@ class AuthenticationDbTest extends PostgresTestBase {
     }
 
     @Test
+    @Tag("REQ-22002")
     @Tag("S-26-002/D-15003/1")
     @Tag("S-14-001/D-11009/2")
     @DisplayName("5回の失敗でロックされ、失敗は実DBに残る（ロールバックされない）。満了後は解除される")
@@ -87,6 +89,7 @@ class AuthenticationDbTest extends PostgresTestBase {
     }
 
     @Test
+    @Tag("REQ-22002")
     @Tag("S-26-002/D-15008/1")
     @DisplayName("同じ会員への同時の失敗を取りこぼさず、ちょうど失敗の回数だけ数える")
     void concurrentFailuresAreSerialized() throws Exception {
@@ -108,6 +111,8 @@ class AuthenticationDbTest extends PostgresTestBase {
     }
 
     @Test
+    @Tag("REQ-22002")
+    @Tag("S-26-002/D-15008/1")
     @Tag("S-14-001/D-11001/2")
     @DisplayName("ログイン前のセッションは、ログイン成功で終了し、新しいセッションIDになる")
     void sessionRegenerated() {
