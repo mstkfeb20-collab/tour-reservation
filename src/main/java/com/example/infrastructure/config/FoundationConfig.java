@@ -22,8 +22,10 @@ import com.example.infrastructure.log.Slf4jLogSink;
 import com.example.domain.outbound.OutboundSender;
 import com.example.domain.session.SessionStore;
 import com.example.domain.time.BusinessTime;
+import com.example.domain.time.BankCalendar;
 import com.example.infrastructure.member.JdbcMemberStore;
 import com.example.infrastructure.outbound.JdbcOutboundRequestStore;
+import com.example.infrastructure.persistence.BankHolidayRepository;
 import com.example.infrastructure.session.JdbcSessionStore;
 import com.example.infrastructure.tx.JdbcRowLocker;
 import com.example.infrastructure.tx.RetryableErrors;
@@ -49,6 +51,11 @@ public class FoundationConfig {
     @Bean
     public Clock clock() {
         return BusinessTime.systemClock();
+    }
+
+    @Bean
+    public BankCalendar bankCalendar(BankHolidayRepository holidays) {
+        return new BankCalendar(holidays::existsById);
     }
 
     @Bean
