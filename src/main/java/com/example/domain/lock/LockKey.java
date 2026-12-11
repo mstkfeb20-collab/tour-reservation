@@ -22,8 +22,9 @@ public record LockKey(LockTarget target, long id, String hash) implements Compar
         if (target == null) {
             throw new IllegalArgumentException("ロックする行の種類がありません");
         }
-        if (hash != null && (!hash.matches("[0-9a-f]{64}")
-            || (target != LockTarget.SESSION && target != LockTarget.RECEPTION_TOKEN))) {
+        if (hash != null && !(target == LockTarget.PAYMENT_ORDER && !hash.isBlank() && hash.length() <= 64)
+            && !((target == LockTarget.SESSION || target == LockTarget.RECEPTION_TOKEN)
+            && hash.matches("[0-9a-f]{64}"))) {
             throw new IllegalArgumentException("ロックする行のハッシュが正しくありません");
         }
     }

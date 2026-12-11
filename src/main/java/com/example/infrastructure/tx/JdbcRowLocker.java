@@ -22,7 +22,8 @@ public final class JdbcRowLocker implements RowLocker {
             throw new IllegalStateException("行ロックはトランザクションの中で取ってください");
         }
         Object id = key.hash() == null ? key.id() : key.hash();
-        if ((key.target() == LockTarget.SESSION || key.target() == LockTarget.RECEPTION_TOKEN)
+        if ((key.target() == LockTarget.SESSION || key.target() == LockTarget.RECEPTION_TOKEN
+            || key.target() == LockTarget.PAYMENT_ORDER)
             && key.hash() == null) {
             return false;
         }
@@ -36,6 +37,7 @@ public final class JdbcRowLocker implements RowLocker {
             case DEPARTURE -> "SELECT 1 FROM departure WHERE departure_id = ? FOR UPDATE";
             case SESSION -> "SELECT 1 FROM app_session WHERE session_hash = ? FOR UPDATE";
             case HOLD -> "SELECT 1 FROM reservation_hold WHERE reservation_hold_id = ? FOR UPDATE";
+            case PAYMENT_ORDER -> "SELECT 1 FROM payment_order WHERE payment_order_no = ? FOR UPDATE";
             case RESERVATION -> "SELECT 1 FROM reservation WHERE reservation_id = ? FOR UPDATE";
             case PAYMENT -> "SELECT 1 FROM payment WHERE payment_id = ? FOR UPDATE";
             case VIRTUAL_ACCOUNT -> "SELECT 1 FROM virtual_account WHERE virtual_account_id = ? FOR UPDATE";

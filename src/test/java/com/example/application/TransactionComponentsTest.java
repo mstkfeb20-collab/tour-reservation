@@ -31,18 +31,20 @@ class TransactionComponentsTest {
     }
 
     @Test
-    @DisplayName("ロックの順は会員→出発日→セッション→仮押さえ→予約→支払→振込口座→受付トークン（D-06007/6）")
+    @DisplayName("ロックの順は会員→出発日→セッション→仮押さえ→決済注文→予約→支払→振込口座→受付トークン（D-06007/7）")
     void lockOrder() {
         LockSession s = new LockSession(k -> locked.add(k));
         List<LockKey> failed = s.lockAll(List.of(key(LockTarget.PAYMENT, 2), key(LockTarget.MEMBER, 9),
             key(LockTarget.RESERVATION, 5), key(LockTarget.MEMBER, 3), key(LockTarget.MEMBER, 3),
             key(LockTarget.DEPARTURE, 1), key(LockTarget.HOLD, 1), key(LockTarget.VIRTUAL_ACCOUNT, 1),
+            new LockKey(LockTarget.PAYMENT_ORDER, "order-b"), new LockKey(LockTarget.PAYMENT_ORDER, "order-a"),
             new LockKey(LockTarget.RECEPTION_TOKEN, "b".repeat(64)),
             new LockKey(LockTarget.SESSION, "a".repeat(64))));
         assertThat(failed).isEmpty();
         assertThat(locked).containsExactly(key(LockTarget.MEMBER, 3), key(LockTarget.MEMBER, 9),
             key(LockTarget.DEPARTURE, 1), new LockKey(LockTarget.SESSION, "a".repeat(64)),
-            key(LockTarget.HOLD, 1), key(LockTarget.RESERVATION, 5), key(LockTarget.PAYMENT, 2),
+            key(LockTarget.HOLD, 1), new LockKey(LockTarget.PAYMENT_ORDER, "order-a"),
+            new LockKey(LockTarget.PAYMENT_ORDER, "order-b"), key(LockTarget.RESERVATION, 5), key(LockTarget.PAYMENT, 2),
             key(LockTarget.VIRTUAL_ACCOUNT, 1), new LockKey(LockTarget.RECEPTION_TOKEN, "b".repeat(64)));
         assertThat(new LockKey(LockTarget.SESSION, "a".repeat(64)).toString()).doesNotContain("a".repeat(64));
     }

@@ -131,10 +131,13 @@ class FoundationDbTest extends PostgresTestBase {
         long member = savedMember();
         long departure = savedDeparture();
         long reservation = savedReservation(member);
+        String orderNo = paymentOrders.saveAndFlush(paymentOrder().build()).getPaymentOrderNo();
         JdbcRowLocker locker = new JdbcRowLocker(jdbc);
         LockSession session = new LockSession(locker);
         assertThat(session.lockAll(List.of(new LockKey(LockTarget.RESERVATION, reservation),
-            new LockKey(LockTarget.MEMBER, member), new LockKey(LockTarget.DEPARTURE, departure)))).isEmpty();
+            new LockKey(LockTarget.MEMBER, member), new LockKey(LockTarget.DEPARTURE, departure),
+            new LockKey(LockTarget.PAYMENT_ORDER, orderNo)))).isEmpty();
+        assertThat(locker.lock(new LockKey(LockTarget.PAYMENT_ORDER, "not-found"))).isFalse();
         assertThat(locker.lock(new LockKey(LockTarget.PAYMENT, -1))).isFalse();
         for (LockTarget t : LockTarget.values()) {
             assertThat(locker.lock(new LockKey(t, -1))).isFalse();
