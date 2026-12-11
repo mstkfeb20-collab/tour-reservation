@@ -26,6 +26,7 @@ class LoginFlowTest extends LoginWebTestSupport {
     @Tag("S-26-002/D-15001/1")
     @Tag("S-26-002/D-15008/1")
     @Tag("S-21-002/D-02001/3")
+    @Tag("S-14-001/D-11011/1")
     @DisplayName("認証成功で要求元へ戻りセッションIDを作り直し、共通ヘッダーからログアウトできる")
     void loginRegeneratesSessionAndLogoutEndsIt() throws Exception {
         long memberId = register("flow@example.com", PASSWORD);
@@ -52,7 +53,8 @@ class LoginFlowTest extends LoginWebTestSupport {
         assertThat(pageBody).contains("ログインしています。").contains("action=\"/logout\"")
             .doesNotContain("name=\"password\"");
 
-        mvc.perform(post("/logout").cookie(authenticated).param("_csrf", csrf(page)))
+        mvc.perform(post("/logout").cookie(authenticated).param("_csrf", csrf(page))
+                .param("_receiptToken", receiptToken(page)))
             .andExpect(status().is3xxRedirection())
             .andExpect(result -> assertThat(result.getResponse().getHeader("Location")).isEqualTo("/login"))
             .andExpect(result -> assertThat(result.getResponse().getCookie(VisitorSession.COOKIE_NAME).getMaxAge())
@@ -71,6 +73,7 @@ class LoginFlowTest extends LoginWebTestSupport {
 
         String wrong = mvc.perform(login(visit, "known@example.com", "Wrongpass1!"))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        visit = refresh(visit);
         String unknown = mvc.perform(login(visit, "missing@example.com", PASSWORD))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 
@@ -91,6 +94,7 @@ class LoginFlowTest extends LoginWebTestSupport {
         for (int i = 0; i < 5; i++) {
             mvc.perform(login(visit, "locked@example.com", "Wrongpass1!"))
                 .andExpect(status().isOk());
+            visit = refresh(visit);
         }
 
         String body = mvc.perform(login(visit, "locked@example.com", PASSWORD))
@@ -211,6 +215,7 @@ class LoginFlowTest extends LoginWebTestSupport {
     @Tag("REQ-22002")
     @Tag("S-26-002/D-15008/1")
     @Tag("S-12-001/D-02015/1")
+    @Tag("S-14-001/D-11011/4")
     @DisplayName("失効したログイン前セッションで送信すると新しいログイン画面へ戻り再送信しない")
     void loginWithExpiredSessionShowsRecoveryMessageAndRefreshesSession() throws Exception {
         register("expired-retry@example.com", PASSWORD);
@@ -239,6 +244,7 @@ class LoginFlowTest extends LoginWebTestSupport {
     @Tag("REQ-22002")
     @Tag("S-26-002/D-15008/1")
     @Tag("S-12-001/D-02015/1")
+    @Tag("S-14-001/D-11011/4")
     @DisplayName("失効したログアウト送信は新しい未認証セッションでログイン画面へ戻る")
     void logoutWithExpiredSessionReturnsToLoginWithRecoveryMessage() throws Exception {
         register("expired-logout@example.com", PASSWORD);
@@ -252,7 +258,8 @@ class LoginFlowTest extends LoginWebTestSupport {
         String csrfToken = csrf(logoutPage);
         expireSession(oldId);
 
-        MvcResult result = mvc.perform(post("/logout").cookie(authenticated).param("_csrf", csrfToken))
+        MvcResult result = mvc.perform(post("/logout").cookie(authenticated).param("_csrf", csrfToken)
+                .param("_receiptToken", receiptToken(logoutPage)))
             .andExpect(status().is3xxRedirection()).andReturn();
 
         assertThat(result.getResponse().getHeader("Location")).isEqualTo("/login?retry=1");

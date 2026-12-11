@@ -6,8 +6,10 @@
   <h1>会員登録</h1>
   <p>入力 → 確認 → 完了</p>
   <div th:replace="~{fragments/common :: error-summary}"></div>
-  <form method="post" action="/members/new/confirm" th:action="@{/members/new/confirm}">
+  <form method="post" action="/members/new/confirm" th:action="@{/members/new/confirm}"
+        onsubmit="var b=this.querySelector('button[type=submit]'); if (b.disabled) { return false; } b.disabled=true;">
     <input type="hidden" name="_csrf" th:value="${csrfToken}">
+    <input type="hidden" name="_receiptToken" th:value="${receiptToken}">
 
     <div>
       <label for="lastName">氏名（漢字）姓</label>

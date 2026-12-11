@@ -20,6 +20,7 @@ public class VisitorSession {
 
     public static final String COOKIE_NAME = "TOUR_SESSION";
     public static final String CSRF_PARAMETER = "_csrf";
+    public static final String RECEIPT_PARAMETER = "_receiptToken";
     private static final String ACTOR = "visitor";
 
     private final SharedSessions sessions;

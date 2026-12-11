@@ -1,0 +1,37 @@
+package com.example.infrastructure.session;
+
+import com.example.domain.security.ReceptionTokenStore;
+import com.example.domain.session.SessionPolicy;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Repository;
+
+@Repository
+public class JdbcReceptionTokenStore implements ReceptionTokenStore {
+
+    private final JdbcTemplate jdbc;
+
+    public JdbcReceptionTokenStore(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    @Override
+    public void issue(String tokenHash, String sessionHash, String action) {
+        jdbc.update("DELETE FROM reception_token WHERE expires_at <= clock_timestamp()");
+        int created = jdbc.update("""
+            INSERT INTO reception_token (token_hash, session_hash, action, expires_at, created_by)
+            SELECT ?, ?, ?, clock_timestamp() + (? * INTERVAL '1 second'), 'visitor'
+            FROM app_session WHERE session_hash = ? AND status = 'ACTIVE'
+            """, tokenHash, sessionHash, action, SessionPolicy.ABSOLUTE_TIMEOUT.toSeconds(), sessionHash);
+        if (created != 1) {
+            throw new IllegalStateException("有効なセッションに受付トークンを発行できません");
+        }
+    }
+
+    @Override
+    public boolean consume(String tokenHash, String sessionHash, String action) {
+        return jdbc.update("""
+            DELETE FROM reception_token
+            WHERE token_hash = ? AND session_hash = ? AND action = ? AND expires_at > clock_timestamp()
+            """, tokenHash, sessionHash, action) == 1;
+    }
+}

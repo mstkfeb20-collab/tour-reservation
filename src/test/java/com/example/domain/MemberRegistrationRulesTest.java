@@ -84,6 +84,7 @@ class MemberRegistrationRulesTest {
     @Tag("REQ-21001")
     @Tag("REQ-22001")
     @Tag("S-26-001/D-15001/1")
+    @Tag("S-12-001/D-03012/1")
     @DisplayName("必須項目と同意が揃った入力は受け付け、保存する形に正規化する")
     void acceptsCompleteInput() {
         Result result = MemberRegistrationRules.validate(valid());
@@ -123,6 +124,7 @@ class MemberRegistrationRulesTest {
     @Test
     @Tag("REQ-21001")
     @Tag("S-26-001/D-15003/1")
+    @Tag("S-12-001/D-03005/1")
     @DisplayName("必須項目が空（空白だけを含む）なら項目ごとに拒否し、制御文字も拒否する")
     void rejectsBlankRequiredFields() {
         for (String field : List.of(MemberRegistrationRules.LAST_NAME, MemberRegistrationRules.FIRST_NAME,
@@ -137,6 +139,18 @@ class MemberRegistrationRulesTest {
     }
 
     @Test
+    @Tag("S-12-001/D-03005/1")
+    @DisplayName("形式・必須の項目エラーを相関チェックのエラーより先に項目単位で返す")
+    void reportsInputErrorsBeforeRelationErrors() {
+        Result result = validate(in -> new RegistrationInput(" ", in.firstName(), in.lastNameKana(),
+            in.firstNameKana(), in.birthDate(), in.gender(), in.postalCode(), in.address(), in.phone(), in.email(),
+            PASSWORD, "Other1234", true, true));
+
+        assertThat(errorFields(result)).containsExactly(MemberRegistrationRules.LAST_NAME,
+            MemberRegistrationRules.PW_CONFIRM_FIELD);
+    }
+
+    @Test
     @Tag("REQ-21001")
     @Tag("REQ-22001")
     @Tag("S-26-001/D-15001/4")
@@ -147,12 +161,30 @@ class MemberRegistrationRulesTest {
     }
 
     @Test
+    @Tag("S-12-001/D-03012/1")
+    @DisplayName("通常の文字列は前後空白を除いて保存する")
+    void stripsTextInput() {
+        RegistrationInput in = valid();
+        RegistrationInput padded = new RegistrationInput(" 山田　", " 太郎 ", " ヤマダ ", "タロウ ",
+            in.birthDate(), in.gender(), in.postalCode(), " 東京都千代田区 ", in.phone(), in.email(),
+            in.password(), in.passwordConfirm(), true, true);
+
+        var member = MemberRegistrationRules.validate(padded).member();
+
+        assertThat(member.lastName()).isEqualTo("山田");
+        assertThat(member.firstName()).isEqualTo("太郎");
+        assertThat(member.lastNameKana()).isEqualTo("ヤマダ");
+        assertThat(member.address()).isEqualTo("東京都千代田区");
+    }
+
+    @Test
     @Tag("REQ-21001")
     @Tag("S-26-001/D-15001/5")
+    @Tag("S-12-001/D-03012/3")
     @DisplayName("郵便番号・電話番号は全角数字とハイフンの混在を受け付け、ハイフンなしの半角数字で保存する")
     void normalizesPostalCodeAndPhone() {
-        Result result = validate(in -> withText(withText(in, MemberRegistrationRules.POSTAL_CODE, "１００－0001"),
-            MemberRegistrationRules.PHONE, "０３-１２３４－5678"));
+        Result result = validate(in -> withText(withText(in, MemberRegistrationRules.POSTAL_CODE, " １００－0001 "),
+            MemberRegistrationRules.PHONE, " ０３-１２３４－5678 "));
         assertThat(result.member().postalCode()).isEqualTo("1000001");
         assertThat(result.member().phone()).isEqualTo("0312345678");
     }

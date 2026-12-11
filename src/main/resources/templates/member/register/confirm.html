@@ -21,6 +21,7 @@
   <form method="post" action="/members" th:action="@{/members}"
         onsubmit="var b=this.querySelector('button[type=submit]'); if (b.disabled) { return false; } b.disabled=true;">
     <input type="hidden" name="_csrf" th:value="${csrfToken}">
+    <input type="hidden" name="_receiptToken" th:value="${receiptToken}">
     <button type="submit">会員登録する</button>
   </form>
   <p><a href="/members/new" th:href="@{/members/new}">入力に戻る</a></p>

@@ -5,7 +5,7 @@ import com.example.domain.code.Gender;
 import com.example.domain.input.ErrorSummary;
 import com.example.domain.input.ErrorSummary.FieldError;
 import com.example.domain.input.HyphenatedDigits;
-import com.example.domain.input.TextInput;
+import com.example.domain.input.InputNormalizer;
 import com.example.domain.message.MessageId;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
@@ -93,10 +93,11 @@ public final class MemberRegistrationRules {
     }
 
     private static Optional<String> stripped(String value) {
-        if (value == null || !TextInput.isValid(value)) {
+        Optional<String> normalized = InputNormalizer.strippedText(value);
+        if (normalized.isEmpty()) {
             return Optional.empty();
         }
-        String s = value.strip();
+        String s = normalized.get();
         return s.isEmpty() ? Optional.empty() : Optional.of(s);
     }
 
@@ -110,7 +111,8 @@ public final class MemberRegistrationRules {
     }
 
     private static String digits(String value, String field, int min, int max, List<FieldError> errors) {
-        Optional<String> normalized = HyphenatedDigits.normalize(value)
+        Optional<String> normalized = InputNormalizer.strippedText(value)
+            .flatMap(HyphenatedDigits::normalize)
             .filter(d -> d.length() >= min && d.length() <= max);
         if (normalized.isEmpty()) {
             errors.add(error(field));

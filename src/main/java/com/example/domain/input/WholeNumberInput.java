@@ -10,15 +10,16 @@ public final class WholeNumberInput {
 
     /** 半角数字だけの文字列を非負の整数にする。それ以外・long に収まらない値は空。 */
     public static OptionalLong parse(String input) {
-        if (input == null || input.isEmpty() || input.length() > 18) {
+        String normalized = InputNormalizer.wideDigits(input);
+        if (normalized == null || normalized.isEmpty() || normalized.length() > 18) {
             return OptionalLong.empty();
         }
-        for (int i = 0; i < input.length(); i++) {
-            char c = input.charAt(i);
+        for (int i = 0; i < normalized.length(); i++) {
+            char c = normalized.charAt(i);
             if (c < '0' || c > '9') {
                 return OptionalLong.empty();
             }
         }
-        return OptionalLong.of(Long.parseLong(input));
+        return OptionalLong.of(Long.parseLong(normalized));
     }
 }

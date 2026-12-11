@@ -48,16 +48,26 @@ class MemberRegistrationFlowTest {
     }
 
     private static final Pattern CSRF = Pattern.compile("name=\"_csrf\" value=\"([^\"]+)\"");
+    private static final Pattern RECEIPT = Pattern.compile("name=\"_receiptToken\" value=\"([^\"]+)\"");
 
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
 
-    private record Visit(Cookie session, String csrf) {
+    private record Visit(Cookie session, String csrf, String receiptToken) {
     }
 
     private Visit open() throws Exception {
-        MvcResult result = mvc.perform(get("/members/new")).andExpect(status().isOk()).andReturn();
-        return new Visit(result.getResponse().getCookie(VisitorSession.COOKIE_NAME), csrf(result));
+        return open(null);
+    }
+
+    private Visit open(Cookie session) throws Exception {
+        var request = get("/members/new");
+        if (session != null) {
+            request.cookie(session);
+        }
+        MvcResult result = mvc.perform(request).andExpect(status().isOk()).andReturn();
+        Cookie current = result.getResponse().getCookie(VisitorSession.COOKIE_NAME);
+        return new Visit(current == null ? session : current, csrf(result), receiptToken(result));
     }
 
     private static String csrf(MvcResult result) throws Exception {
@@ -66,9 +76,16 @@ class MemberRegistrationFlowTest {
         return m.group(1);
     }
 
+    private static String receiptToken(MvcResult result) throws Exception {
+        Matcher m = RECEIPT.matcher(result.getResponse().getContentAsString());
+        assertThat(m.find()).isTrue();
+        return m.group(1);
+    }
+
     private static org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder form(
         String path, Visit visit, String email, String postal, String passwordConfirm) {
         return post(path).cookie(visit.session()).param("_csrf", visit.csrf())
+            .param("_receiptToken", visit.receiptToken())
             .param("lastName", "山田").param("firstName", "太郎")
             .param("lastNameKana", "ヤマダ").param("firstNameKana", "タロウ")
             .param("birthDate", "1980-01-31").param("gender", "MALE")
@@ -82,7 +99,8 @@ class MemberRegistrationFlowTest {
     private MvcResult confirmAndRegister(Visit visit, String email) throws Exception {
         MvcResult confirm = mvc.perform(form("/members/new/confirm", visit, email, "1000001", "Passw0rd!"))
             .andExpect(status().isOk()).andReturn();
-        return mvc.perform(post("/members").cookie(visit.session()).param("_csrf", csrf(confirm))).andReturn();
+        return mvc.perform(post("/members").cookie(visit.session()).param("_csrf", csrf(confirm))
+            .param("_receiptToken", receiptToken(confirm))).andReturn();
     }
 
     private int memberCount(String email) {
@@ -102,9 +120,11 @@ class MemberRegistrationFlowTest {
             "Passw0rd!")).andExpect(status().isOk()).andReturn();
         assertThat(confirm.getResponse().getHeader("Cache-Control")).contains("no-store");
         String confirmBody = confirm.getResponse().getContentAsString();
-        assertThat(confirmBody).doesNotContain("Passw0rd!").doesNotContain("$2").doesNotContain("password");
+        assertThat(confirmBody).contains("b.disabled=true;")
+            .doesNotContain("Passw0rd!").doesNotContain("$2").doesNotContain("password");
 
-        mvc.perform(post("/members").cookie(visit.session()).param("_csrf", csrf(confirm)))
+        mvc.perform(post("/members").cookie(visit.session()).param("_csrf", csrf(confirm))
+                .param("_receiptToken", receiptToken(confirm)))
             .andExpect(status().is3xxRedirection());
         mvc.perform(get("/members/complete").cookie(visit.session())).andExpect(status().isOk());
 
@@ -122,7 +142,7 @@ class MemberRegistrationFlowTest {
         Visit visit = open();
         assertThat(confirmAndRegister(visit, "dup@example.com").getResponse().getStatus()).isEqualTo(302);
 
-        MvcResult again = confirmAndRegister(visit, "dup@example.com");
+        MvcResult again = confirmAndRegister(open(visit.session()), "dup@example.com");
         assertThat(again.getResponse().getStatus()).isEqualTo(200);
 
         assertThat(again.getResponse().getContentAsString()).contains("role=\"alert\"");
@@ -132,12 +152,14 @@ class MemberRegistrationFlowTest {
     @Test
     @Tag("REQ-21001")
     @Tag("S-26-001/D-15001/3")
+    @Tag("S-12-001/D-09003/1")
     void 入力の誤りはエラーを出し入力値を画面にエスケープして戻す() throws Exception {
         Visit visit = open();
         String body = mvc.perform(form("/members/new/confirm", visit, "<script>@example.com", "1000001", "Other1234"))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 
-        assertThat(body).contains("role=\"alert\"").doesNotContain("<script>@example.com");
+        assertThat(body).contains("role=\"alert\"", "&lt;script&gt;@example.com")
+            .doesNotContain("<script>@example.com");
         assertThat(body).doesNotContain("Passw0rd!");
     }
 
