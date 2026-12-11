@@ -17,4 +17,4 @@
 | 2026-12-11 | 入力時に確かめた振込の条件を、確定時に日付が変わったときに確かめ直していなかった（#84） | 技術の点検の「場面を当てる」に、入力から確定までに時刻・日付・在庫・状態が変わる場面がない | 文章 | tazuna v0.20.0：.github/skills/base-tech-review/SKILL.md（場面を当てる） | Claude（案内役） |
 | 2026-12-11 | 【土台の残り】#66 が大きすぎて、1回の作業で終わらなかった（PR #76） | issue の大きさを確かめずに Copilot に割り当てた | 文章 | tazuna v0.20.0：scripts/report/next.py（size_note） | Claude（案内役） |
 | 2026-12-11 | Copilot の続きの作業（@copilot のコメント）が PR 本文を更新できず、対応・未対応が記録から抜けた（PR #72・#81） | レポートが PR 本文だけを読む | 実行検証 | tazuna v0.20.0：scripts/report/report.py（with_comments）・.github/workflows/verify.yml | Claude（案内役） |
-| 2026-12-11 | 決済注文（payment_order）が仮押さえから連鎖するのに、ロックの順にない | COMMON-013 の警告で見つかった | 設計 | （予定）S-11-001/D-06007 に payment_order の位置を足す | Claude（案内役） |
+| 2026-12-11 | 決済注文（payment_order）が仮押さえから連鎖するのに、ロックの順にない | COMMON-013 の警告で見つかった | 設計 | docs/design/S-11-001_方式設計書.md（D-06007/7）・S-22-015（D-06007/2） | Claude（案内役） |
