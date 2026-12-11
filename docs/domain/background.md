@@ -384,7 +384,7 @@
 - J160は保持期間を過ぎたデータを削除し、削除件数を運用担当が確認できるよう記録する（上流01 6・上流03 J160）。（S-22-014/D-01002/1・処理の目的・利用者）
 <!-- tazuna:design S-22-014 end -->
 
-<!-- tazuna:design S-22-015 begin src=7cd0d67e2724（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-22-015 begin src=7aa667bab8ed（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-22-015 処理設計書：仮押さえの片付け
 
 - 終了したセッションに紐づく仮押さえを片付け、席を回復する（上流01 5.3.1、上流03 J170）。（S-22-015/D-01002/1・処理の目的・利用者）
