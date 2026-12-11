@@ -1,0 +1,101 @@
+package com.example.domain;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.example.domain.reservation.ReservationParameters;
+import com.example.domain.time.BankCalendar;
+import java.time.LocalDate;
+import java.util.Set;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+
+@Tag("REQ-22006")
+class ReservationParametersTest {
+
+    private final ReservationParameters parameters = new ReservationParameters(10, 21, 7, 15, 14);
+
+    @Test
+    @Tag("S-26-006/D-15003/2")
+    @DisplayName("予約受付・振込選択・催行判定の期限は出発日基準の暦日")
+    void calculatesDepartureBasedCutoffs() {
+        LocalDate departure = LocalDate.of(2026, 6, 30);
+
+        assertThat(parameters.bookingCutoff(departure)).isEqualTo(LocalDate.of(2026, 6, 20));
+        assertThat(parameters.bankTransferCutoff(departure)).isEqualTo(LocalDate.of(2026, 6, 9));
+        assertThat(parameters.departureDecisionDate(departure)).isEqualTo(LocalDate.of(2026, 6, 16));
+    }
+
+    @Test
+    @Tag("S-26-006/D-15003/3")
+    @DisplayName("支払期限は予約日+7日と出発日-15日の早い日")
+    void calculatesEarlierOrdinaryDeadline() {
+        LocalDate departure = LocalDate.of(2026, 6, 30);
+
+        assertThat(parameters.paymentDeadline(LocalDate.of(2026, 6, 1), departure,
+            new BankCalendar(date -> false))).isEqualTo(LocalDate.of(2026, 6, 8));
+        BankCalendar calendar = new BankCalendar(date -> false);
+        LocalDate deadline = parameters.paymentDeadline(LocalDate.of(2026, 6, 10), departure, calendar);
+
+        assertThat(deadline).isEqualTo(LocalDate.of(2026, 6, 15));
+        assertThat(calendar.next(deadline)).isEqualTo(parameters.departureDecisionDate(departure));
+    }
+
+    @Test
+    @Tag("S-26-006/D-15003/4")
+    @DisplayName("通常の支払期限が銀行休業日なら前の営業日にする")
+    void movesHolidayDeadlineToPreviousBusinessDay() {
+        LocalDate departure = LocalDate.of(2026, 6, 30);
+        BankCalendar calendar = new BankCalendar(date -> false);
+
+        assertThat(parameters.paymentDeadline(LocalDate.of(2026, 6, 6), departure, calendar))
+            .isEqualTo(LocalDate.of(2026, 6, 12));
+    }
+
+    @Test
+    @Tag("S-26-006/D-15003/4")
+    @DisplayName("休業日とJ110からJ130までの連休を考慮して支払期限を繰り上げる")
+    void advancesDeadlineForBankHolidaysAndDecisionDay() {
+        LocalDate departure = LocalDate.of(2026, 6, 30);
+        BankCalendar calendar = new BankCalendar(Set.of(
+            LocalDate.of(2026, 6, 15),
+            LocalDate.of(2026, 6, 16),
+            LocalDate.of(2026, 6, 17))::contains);
+
+        LocalDate deadline = parameters.paymentDeadline(LocalDate.of(2026, 6, 8), departure, calendar);
+
+        assertThat(deadline).isEqualTo(LocalDate.of(2026, 6, 11));
+        assertThat(calendar.next(deadline)).isEqualTo(LocalDate.of(2026, 6, 12));
+        assertThat(calendar.next(deadline)).isBefore(parameters.departureDecisionDate(departure));
+    }
+
+    @Test
+    @Tag("S-26-006/D-15003/4")
+    @DisplayName("催行判定日が休業日なら、その直前のJ110で取り込める日まで繰り上げる")
+    void advancesBeforeNonBusinessDecisionDate() {
+        LocalDate departure = LocalDate.of(2026, 6, 27);
+        BankCalendar calendar = new BankCalendar(date -> false);
+
+        LocalDate deadline = parameters.paymentDeadline(LocalDate.of(2026, 6, 5), departure, calendar);
+
+        assertThat(parameters.departureDecisionDate(departure)).isEqualTo(LocalDate.of(2026, 6, 13));
+        assertThat(deadline).isEqualTo(LocalDate.of(2026, 6, 11));
+        assertThat(calendar.next(deadline)).isBefore(parameters.departureDecisionDate(departure));
+    }
+
+    @Test
+    @DisplayName("期限パラメータに0以下の日数を設定できない")
+    void rejectsNonPositiveDayCounts() {
+        assertThatThrownBy(() -> new ReservationParameters(0, 21, 7, 15, 14))
+            .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new ReservationParameters(10, 0, 7, 15, 14))
+            .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new ReservationParameters(10, 21, 0, 15, 14))
+            .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new ReservationParameters(10, 21, 7, 0, 14))
+            .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new ReservationParameters(10, 21, 7, 15, -1))
+            .isInstanceOf(IllegalArgumentException.class);
+    }
+}
