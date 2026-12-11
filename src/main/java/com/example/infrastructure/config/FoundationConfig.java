@@ -2,6 +2,7 @@ package com.example.infrastructure.config;
 
 import com.example.application.auth.Authenticator;
 import com.example.application.log.AppLogger;
+import com.example.application.log.OperationLogger;
 import com.example.application.member.MemberRegistration;
 import com.example.application.outbound.OutboundPolicy;
 import com.example.application.outbound.OutboundRequests;
@@ -19,6 +20,8 @@ import com.example.domain.outbound.OutboundRequestStore;
 import com.example.infrastructure.auth.BCryptPasswordHasher;
 import com.example.infrastructure.auth.JdbcCredentialStore;
 import com.example.infrastructure.log.Slf4jLogSink;
+import com.example.infrastructure.log.LogStorageMonitor;
+import com.example.infrastructure.log.Slf4jOperationLogSink;
 import com.example.domain.outbound.OutboundSender;
 import com.example.domain.session.SessionStore;
 import com.example.domain.time.BusinessTime;
@@ -33,17 +36,22 @@ import com.example.infrastructure.tx.SpringTransactionBoundary;
 import com.example.infrastructure.tx.ThreadSleeper;
 import java.time.Clock;
 import java.time.Duration;
+import java.nio.file.Path;
+import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 
 /** 全機能で共通の方式部品の組み立て（S-11-001・S-17-001）。application の部品は Spring に依存しないので、ここで作る。 */
 @Configuration
+@EnableScheduling
 public class FoundationConfig {
 
     private static final Logger LOG = LoggerFactory.getLogger(FoundationConfig.class);
@@ -125,8 +133,8 @@ public class FoundationConfig {
 
     @Bean
     public Authenticator authenticator(CredentialStore store, PasswordHasher hasher, SharedSessions sessions,
-                                       TransactionBoundary tx) {
-        return new Authenticator(store, hasher, sessions, tx);
+                                       TransactionBoundary tx, OperationLogger operationLogger) {
+        return new Authenticator(store, hasher, sessions, tx, operationLogger);
     }
 
     @Bean
@@ -136,12 +144,24 @@ public class FoundationConfig {
 
     @Bean
     public MemberRegistration memberRegistration(MemberStore store, PasswordHasher hasher, OutboundRequests outbound,
-                                                 TransactionBoundary tx) {
-        return new MemberRegistration(store, hasher, outbound, tx);
+                                                 TransactionBoundary tx, OperationLogger operationLogger) {
+        return new MemberRegistration(store, hasher, outbound, tx, operationLogger);
     }
 
     @Bean
     public AppLogger appLogger(Clock clock) {
         return new AppLogger(new Slf4jLogSink(), clock);
+    }
+
+    @Bean
+    public OperationLogger operationLogger(Clock clock) {
+        return new OperationLogger(new Slf4jOperationLogSink(), clock,
+            () -> Optional.ofNullable(MDC.get("correlationId")).orElse("-"));
+    }
+
+    @Bean
+    public LogStorageMonitor logStorageMonitor(
+        AppLogger logger, Clock clock, @Value("${APP_LOG_DIR:./logs}") String directory) {
+        return new LogStorageMonitor(Path.of(directory), logger, clock);
     }
 }

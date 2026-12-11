@@ -1,0 +1,113 @@
+2026-12-11T17:36:59.479+09:00 INFO  correlationId= com.example.infrastructure.web.member.LoginFlowTest Starting LoginFlowTest using Java 21.0.13.1 with PID 12200 (started by runner in /home/runner/work/tour-reservation/tour-reservation)
+2026-12-11T17:36:59.480+09:00 INFO  correlationId= com.example.infrastructure.web.member.LoginFlowTest No active profile set, falling back to 1 default profile: "default"
+2026-12-11T17:37:00.350+09:00 INFO  correlationId= org.springframework.data.repository.config.RepositoryConfigurationDelegate Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2026-12-11T17:37:00.423+09:00 INFO  correlationId= org.springframework.data.repository.config.RepositoryConfigurationDelegate Finished Spring Data repository scanning in 65 ms. Found 19 JPA repository interfaces.
+2026-12-11T17:37:00.904+09:00 INFO  correlationId= com.zaxxer.hikari.HikariDataSource HikariPool-1 - Starting...
+2026-12-11T17:37:01.133+09:00 INFO  correlationId= com.zaxxer.hikari.pool.HikariPool HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@7220d10c
+2026-12-11T17:37:01.135+09:00 INFO  correlationId= com.zaxxer.hikari.HikariDataSource HikariPool-1 - Start completed.
+2026-12-11T17:37:01.174+09:00 INFO  correlationId= org.flywaydb.core.FlywayExecutor Database: jdbc:postgresql://localhost:32769/test?loggerLevel=OFF (PostgreSQL 16.16)
+2026-12-11T17:37:01.221+09:00 INFO  correlationId= org.flywaydb.core.internal.schemahistory.JdbcTableSchemaHistory Schema history table "public"."flyway_schema_history" does not exist yet
+2026-12-11T17:37:01.226+09:00 INFO  correlationId= org.flywaydb.core.internal.command.DbValidate Successfully validated 19 migrations (execution time 00:00.024s)
+2026-12-11T17:37:01.244+09:00 INFO  correlationId= org.flywaydb.core.internal.schemahistory.JdbcTableSchemaHistory Creating Schema History table "public"."flyway_schema_history" ...
+2026-12-11T17:37:01.293+09:00 INFO  correlationId= org.flywaydb.core.internal.command.DbMigrate Current version of schema "public": << Empty Schema >>
+2026-12-11T17:37:01.313+09:00 INFO  correlationId= org.flywaydb.core.internal.command.DbMigrate Migrating schema "public" to version "1 - member"
+2026-12-11T17:37:01.358+09:00 INFO  correlationId= org.flywaydb.core.internal.command.DbMigrate Migrating schema "public" to version "2 - tour"
+2026-12-11T17:37:01.384+09:00 INFO  correlationId= org.flywaydb.core.internal.command.DbMigrate Migrating schema "public" to version "3 - departure"
+2026-12-11T17:37:01.411+09:00 INFO  correlationId= org.flywaydb.core.internal.command.DbMigrate Migrating schema "public" to version "4 - reservation"
+2026-12-11T17:37:01.448+09:00 INFO  correlationId= org.flywaydb.core.internal.command.DbMigrate Migrating schema "public" to version "5 - virtual account"
+2026-12-11T17:37:01.474+09:00 INFO  correlationId= org.flywaydb.core.internal.command.DbMigrate Migrating schema "public" to version "6 - app session"
+2026-12-11T17:37:01.502+09:00 INFO  correlationId= org.flywaydb.core.internal.command.DbMigrate Migrating schema "public" to version "7 - reservation hold"
+2026-12-11T17:37:01.525+09:00 INFO  correlationId= org.flywaydb.core.internal.command.DbMigrate Migrating schema "public" to version "8 - payment order"
+2026-12-11T17:37:01.549+09:00 INFO  correlationId= org.flywaydb.core.internal.command.DbMigrate Migrating schema "public" to version "9 - payment"
+2026-12-11T17:37:01.566+09:00 INFO  correlationId= org.flywaydb.core.internal.command.DbMigrate Migrating schema "public" to version "10 - refund"
+2026-12-11T17:37:01.581+09:00 INFO  correlationId= org.flywaydb.core.internal.command.DbMigrate Migrating schema "public" to version "11 - claim"
+2026-12-11T17:37:01.594+09:00 INFO  correlationId= org.flywaydb.core.internal.command.DbMigrate Migrating schema "public" to version "12 - bank deposit"
+2026-12-11T17:37:01.616+09:00 INFO  correlationId= org.flywaydb.core.internal.command.DbMigrate Migrating schema "public" to version "13 - arrangement"
+2026-12-11T17:37:01.638+09:00 INFO  correlationId= org.flywaydb.core.internal.command.DbMigrate Migrating schema "public" to version "14 - outbound request"
+2026-12-11T17:37:01.666+09:00 INFO  correlationId= org.flywaydb.core.internal.command.DbMigrate Migrating schema "public" to version "15 - account assignment"
+2026-12-11T17:37:01.683+09:00 INFO  correlationId= org.flywaydb.core.internal.command.DbMigrate Migrating schema "public" to version "16 - job execution"
+2026-12-11T17:37:01.701+09:00 INFO  correlationId= org.flywaydb.core.internal.command.DbMigrate Migrating schema "public" to version "17 - report output"
+2026-12-11T17:37:01.718+09:00 INFO  correlationId= org.flywaydb.core.internal.command.DbMigrate Migrating schema "public" to version "18 - bank holiday"
+2026-12-11T17:37:01.727+09:00 INFO  correlationId= org.flywaydb.core.internal.command.DbMigrate Migrating schema "public" to version "19 - participant"
+2026-12-11T17:37:01.743+09:00 INFO  correlationId= org.flywaydb.core.internal.command.DbMigrate Successfully applied 19 migrations to schema "public", now at version v19 (execution time 00:00.270s)
+2026-12-11T17:37:01.912+09:00 INFO  correlationId= org.hibernate.jpa.internal.util.LogHelper HHH000204: Processing PersistenceUnitInfo [name: default]
+2026-12-11T17:37:01.965+09:00 INFO  correlationId= org.hibernate.Version HHH000412: Hibernate ORM core version 6.6.53.Final
+2026-12-11T17:37:02.003+09:00 INFO  correlationId= org.hibernate.cache.internal.RegionFactoryInitiator HHH000026: Second-level cache disabled
+2026-12-11T17:37:02.291+09:00 INFO  correlationId= org.springframework.orm.jpa.persistenceunit.SpringPersistenceUnitInfo No LoadTimeWeaver setup: ignoring JPA class transformer
+2026-12-11T17:37:02.382+09:00 INFO  correlationId= org.hibernate.orm.connections.pooling HHH10001005: Database info:
+	Database JDBC URL [Connecting through datasource 'HikariDataSource (HikariPool-1)']
+	Database driver: undefined/unknown
+	Database version: 16.16
+	Autocommit mode: undefined/unknown
+	Isolation level: undefined/unknown
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+2026-12-11T17:37:03.340+09:00 INFO  correlationId= org.hibernate.engine.transaction.jta.platform.internal.JtaPlatformInitiator HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2026-12-11T17:37:03.382+09:00 INFO  correlationId= org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean Initialized JPA EntityManagerFactory for persistence unit 'default'
+2026-12-11T17:37:04.480+09:00 INFO  correlationId= org.springframework.boot.test.mock.web.SpringBootMockServletContext Initializing Spring TestDispatcherServlet ''
+2026-12-11T17:37:04.480+09:00 INFO  correlationId= org.springframework.test.web.servlet.TestDispatcherServlet Initializing Servlet ''
+2026-12-11T17:37:04.484+09:00 INFO  correlationId= org.springframework.boot.actuate.endpoint.web.EndpointLinksResolver Exposing 1 endpoint beneath base path '/actuator'
+2026-12-11T17:37:04.490+09:00 INFO  correlationId= org.springframework.test.web.servlet.TestDispatcherServlet Completed initialization in 10 ms
+2026-12-11T17:37:04.542+09:00 INFO  correlationId= com.example.infrastructure.web.member.LoginFlowTest Started LoginFlowTest in 5.54 seconds (process running for 15.364)
+2026-12-11T17:37:07.441+09:00 INFO  correlationId= org.springframework.test.context.support.AnnotationConfigContextLoaderUtils Could not detect default configuration classes for test class [com.example.infrastructure.web.member.MemberRegistrationFlowTest]: MemberRegistrationFlowTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-11T17:37:07.446+09:00 INFO  correlationId= org.springframework.boot.test.context.SpringBootTestContextBootstrapper Found @SpringBootConfiguration com.example.Application for test class com.example.infrastructure.web.member.MemberRegistrationFlowTest
+2026-12-11T17:37:07.448+09:00 INFO  correlationId= tc.postgres:16-alpine Creating container for image: postgres:16-alpine
+2026-12-11T17:37:07.569+09:00 INFO  correlationId= tc.postgres:16-alpine Container postgres:16-alpine is starting: db6fcdbd113b6d5b00cf18504db917e35f01217fb798686d601d79f51c559d37
+2026-12-11T17:37:08.869+09:00 INFO  correlationId= tc.postgres:16-alpine Container postgres:16-alpine started in PT1.420623169S
+2026-12-11T17:37:08.869+09:00 INFO  correlationId= tc.postgres:16-alpine Container is started (JDBC URL: jdbc:postgresql://localhost:32770/test?loggerLevel=OFF)
+2026-12-11T17:37:08.889+09:00 INFO  correlationId= com.example.infrastructure.web.member.MemberRegistrationFlowTest Starting MemberRegistrationFlowTest using Java 21.0.13.1 with PID 12200 (started by runner in /home/runner/work/tour-reservation/tour-reservation)
+2026-12-11T17:37:08.889+09:00 INFO  correlationId= com.example.infrastructure.web.member.MemberRegistrationFlowTest No active profile set, falling back to 1 default profile: "default"
+2026-12-11T17:37:09.049+09:00 INFO  correlationId= org.springframework.data.repository.config.RepositoryConfigurationDelegate Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2026-12-11T17:37:09.066+09:00 INFO  correlationId= org.springframework.data.repository.config.RepositoryConfigurationDelegate Finished Spring Data repository scanning in 15 ms. Found 19 JPA repository interfaces.
+2026-12-11T17:37:09.129+09:00 INFO  correlationId= com.zaxxer.hikari.HikariDataSource HikariPool-2 - Starting...
+2026-12-11T17:37:09.145+09:00 INFO  correlationId= com.zaxxer.hikari.pool.HikariPool HikariPool-2 - Added connection org.postgresql.jdbc.PgConnection@50e78b20
+2026-12-11T17:37:09.145+09:00 INFO  correlationId= com.zaxxer.hikari.HikariDataSource HikariPool-2 - Start completed.
+2026-12-11T17:37:09.146+09:00 INFO  correlationId= org.flywaydb.core.FlywayExecutor Database: jdbc:postgresql://localhost:32770/test?loggerLevel=OFF (PostgreSQL 16.16)
+2026-12-11T17:37:09.160+09:00 INFO  correlationId= org.flywaydb.core.internal.schemahistory.JdbcTableSchemaHistory Schema history table "public"."flyway_schema_history" does not exist yet
+2026-12-11T17:37:09.161+09:00 INFO  correlationId= org.flywaydb.core.internal.command.DbValidate Successfully validated 19 migrations (execution time 00:00.006s)
+2026-12-11T17:37:09.167+09:00 INFO  correlationId= org.flywaydb.core.internal.schemahistory.JdbcTableSchemaHistory Creating Schema History table "public"."flyway_schema_history" ...
+2026-12-11T17:37:09.188+09:00 INFO  correlationId= org.flywaydb.core.internal.command.DbMigrate Current version of schema "public": << Empty Schema >>
+2026-12-11T17:37:09.192+09:00 INFO  correlationId= org.flywaydb.core.internal.command.DbMigrate Migrating schema "public" to version "1 - member"
+2026-12-11T17:37:09.212+09:00 INFO  correlationId= org.flywaydb.core.internal.command.DbMigrate Migrating schema "public" to version "2 - tour"
+2026-12-11T17:37:09.225+09:00 INFO  correlationId= org.flywaydb.core.internal.command.DbMigrate Migrating schema "public" to version "3 - departure"
+2026-12-11T17:37:09.241+09:00 INFO  correlationId= org.flywaydb.core.internal.command.DbMigrate Migrating schema "public" to version "4 - reservation"
+2026-12-11T17:37:09.261+09:00 INFO  correlationId= org.flywaydb.core.internal.command.DbMigrate Migrating schema "public" to version "5 - virtual account"
+2026-12-11T17:37:09.273+09:00 INFO  correlationId= org.flywaydb.core.internal.command.DbMigrate Migrating schema "public" to version "6 - app session"
+2026-12-11T17:37:09.289+09:00 INFO  correlationId= org.flywaydb.core.internal.command.DbMigrate Migrating schema "public" to version "7 - reservation hold"
+2026-12-11T17:37:09.306+09:00 INFO  correlationId= org.flywaydb.core.internal.command.DbMigrate Migrating schema "public" to version "8 - payment order"
+2026-12-11T17:37:09.320+09:00 INFO  correlationId= org.flywaydb.core.internal.command.DbMigrate Migrating schema "public" to version "9 - payment"
+2026-12-11T17:37:09.336+09:00 INFO  correlationId= org.flywaydb.core.internal.command.DbMigrate Migrating schema "public" to version "10 - refund"
+2026-12-11T17:37:09.353+09:00 INFO  correlationId= org.flywaydb.core.internal.command.DbMigrate Migrating schema "public" to version "11 - claim"
+2026-12-11T17:37:09.372+09:00 INFO  correlationId= org.flywaydb.core.internal.command.DbMigrate Migrating schema "public" to version "12 - bank deposit"
+2026-12-11T17:37:09.388+09:00 INFO  correlationId= org.flywaydb.core.internal.command.DbMigrate Migrating schema "public" to version "13 - arrangement"
+2026-12-11T17:37:09.411+09:00 INFO  correlationId= org.flywaydb.core.internal.command.DbMigrate Migrating schema "public" to version "14 - outbound request"
+2026-12-11T17:37:09.432+09:00 INFO  correlationId= org.flywaydb.core.internal.command.DbMigrate Migrating schema "public" to version "15 - account assignment"
+2026-12-11T17:37:09.449+09:00 INFO  correlationId= org.flywaydb.core.internal.command.DbMigrate Migrating schema "public" to version "16 - job execution"
+2026-12-11T17:37:09.466+09:00 INFO  correlationId= org.flywaydb.core.internal.command.DbMigrate Migrating schema "public" to version "17 - report output"
+2026-12-11T17:37:09.482+09:00 INFO  correlationId= org.flywaydb.core.internal.command.DbMigrate Migrating schema "public" to version "18 - bank holiday"
+2026-12-11T17:37:09.494+09:00 INFO  correlationId= org.flywaydb.core.internal.command.DbMigrate Migrating schema "public" to version "19 - participant"
+2026-12-11T17:37:09.505+09:00 INFO  correlationId= org.flywaydb.core.internal.command.DbMigrate Successfully applied 19 migrations to schema "public", now at version v19 (execution time 00:00.213s)
+2026-12-11T17:37:09.523+09:00 INFO  correlationId= org.hibernate.jpa.internal.util.LogHelper HHH000204: Processing PersistenceUnitInfo [name: default]
+2026-12-11T17:37:09.524+09:00 INFO  correlationId= org.hibernate.cache.internal.RegionFactoryInitiator HHH000026: Second-level cache disabled
+2026-12-11T17:37:09.529+09:00 INFO  correlationId= org.springframework.orm.jpa.persistenceunit.SpringPersistenceUnitInfo No LoadTimeWeaver setup: ignoring JPA class transformer
+2026-12-11T17:37:09.533+09:00 INFO  correlationId= org.hibernate.orm.connections.pooling HHH10001005: Database info:
+	Database JDBC URL [Connecting through datasource 'HikariDataSource (HikariPool-2)']
+	Database driver: undefined/unknown
+	Database version: 16.16
+	Autocommit mode: undefined/unknown
+	Isolation level: undefined/unknown
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+2026-12-11T17:37:09.649+09:00 INFO  correlationId= org.hibernate.engine.transaction.jta.platform.internal.JtaPlatformInitiator HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2026-12-11T17:37:09.674+09:00 INFO  correlationId= org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean Initialized JPA EntityManagerFactory for persistence unit 'default'
+2026-12-11T17:37:09.973+09:00 INFO  correlationId= org.springframework.boot.test.mock.web.SpringBootMockServletContext Initializing Spring TestDispatcherServlet ''
+2026-12-11T17:37:09.973+09:00 INFO  correlationId= org.springframework.test.web.servlet.TestDispatcherServlet Initializing Servlet ''
+2026-12-11T17:37:09.975+09:00 INFO  correlationId= org.springframework.boot.actuate.endpoint.web.EndpointLinksResolver Exposing 1 endpoint beneath base path '/actuator'
+2026-12-11T17:37:09.978+09:00 INFO  correlationId= org.springframework.test.web.servlet.TestDispatcherServlet Completed initialization in 5 ms
+2026-12-11T17:37:09.993+09:00 INFO  correlationId= com.example.infrastructure.web.member.MemberRegistrationFlowTest Started MemberRegistrationFlowTest in 1.123 seconds (process running for 20.815)
+2026-12-11T17:37:10.519+09:00 INFO  correlationId= org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean Closing JPA EntityManagerFactory for persistence unit 'default'
+2026-12-11T17:37:10.522+09:00 INFO  correlationId= com.zaxxer.hikari.HikariDataSource HikariPool-1 - Shutdown initiated...
+2026-12-11T17:37:10.524+09:00 INFO  correlationId= com.zaxxer.hikari.HikariDataSource HikariPool-1 - Shutdown completed.
+2026-12-11T17:37:10.533+09:00 INFO  correlationId= org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean Closing JPA EntityManagerFactory for persistence unit 'default'
+2026-12-11T17:37:10.534+09:00 INFO  correlationId= com.zaxxer.hikari.HikariDataSource HikariPool-2 - Shutdown initiated...
+2026-12-11T17:37:10.542+09:00 INFO  correlationId= com.zaxxer.hikari.HikariDataSource HikariPool-2 - Shutdown completed.

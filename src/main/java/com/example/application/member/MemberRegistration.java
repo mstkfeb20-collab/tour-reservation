@@ -1,6 +1,7 @@
 package com.example.application.member;
 
 import com.example.application.outbound.OutboundRequests;
+import com.example.application.log.OperationLogger;
 import com.example.application.tx.TransactionBoundary;
 import com.example.domain.input.ErrorSummary;
 import com.example.domain.auth.PasswordHasher;
@@ -25,13 +26,15 @@ public final class MemberRegistration {
     private final PasswordHasher hasher;
     private final OutboundRequests outbound;
     private final TransactionBoundary tx;
+    private final OperationLogger operationLog;
 
     public MemberRegistration(MemberStore members, PasswordHasher hasher, OutboundRequests outbound,
-                              TransactionBoundary tx) {
+                              TransactionBoundary tx, OperationLogger operationLog) {
         this.members = members;
         this.hasher = hasher;
         this.outbound = outbound;
         this.tx = tx;
+        this.operationLog = operationLog;
     }
 
     /** 入力を検査し、通れば直ちにパスワードをハッシュ化する。平文は呼び出し側に残さない（確認画面を挟むため）。 */
@@ -54,7 +57,7 @@ public final class MemberRegistration {
 
     public RegistrationResult register(PendingRegistration pending) {
         NewMember member = pending.member();
-        return tx.required(() -> {
+        RegistrationResult result = tx.required(() -> {
             OptionalLong memberId = members.createIfEmailAbsent(member, pending.passwordHash(), ACTOR);
             if (memberId.isEmpty()) {
                 return new RegistrationResult.Rejected(MemberRegistrationRules.emailAlreadyRegistered());
@@ -62,6 +65,14 @@ public final class MemberRegistration {
             UUID mailRequestId = outbound.record(registrationMail(memberId.getAsLong()), ACTOR);
             return new RegistrationResult.Registered(memberId.getAsLong(), mailRequestId);
         });
+        if (result instanceof RegistrationResult.Registered registered) {
+            operationLog.recordBestEffort("visitor", "MEMBER_REGISTER", "member",
+                Long.toString(registered.memberId()), "ABSENT", "ACTIVE", "SUCCESS");
+        } else {
+            operationLog.recordBestEffort("visitor", "MEMBER_REGISTER", "member", "-",
+                "UNKNOWN", "UNCHANGED", "REJECTED");
+        }
+        return result;
     }
 
     private static NewOutboundRequest registrationMail(long memberId) {
