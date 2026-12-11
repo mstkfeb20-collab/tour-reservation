@@ -92,7 +92,7 @@ class ReservationParametersTest {
     @Tag("S-26-006/D-15003/7")
     @DisplayName("年末年始の休業日で期限が予約日当日なら振込可、前日なら不可")
     void transferAvailabilityHandlesYearEndHolidayBoundary() {
-        LocalDate departure = LocalDate.of(2027, 1, 19);
+        LocalDate departure = LocalDate.of(2027, 1, 18);
         BankCalendar calendar = new BankCalendar(Set.of(
             LocalDate.of(2026, 12, 28),
             LocalDate.of(2026, 12, 29),
@@ -102,13 +102,16 @@ class ReservationParametersTest {
             LocalDate.of(2027, 1, 4))::contains);
 
         BankTransferTerms deadlineToday = parameters.bankTransferTerms(
-            Clock.fixed(Instant.parse("2026-12-25T03:00:00Z"), ZoneOffset.UTC), departure, calendar);
+            Clock.fixed(Instant.parse("2026-12-24T03:00:00Z"), ZoneOffset.UTC), departure, calendar);
         BankTransferTerms deadlinePreviousDay = parameters.bankTransferTerms(
-            Clock.fixed(Instant.parse("2026-12-25T15:00:00Z"), ZoneOffset.UTC), departure, calendar);
+            Clock.fixed(Instant.parse("2026-12-24T15:00:00Z"), ZoneOffset.UTC), departure, calendar);
 
-        assertThat(deadlineToday.paymentDeadline()).isEqualTo(LocalDate.of(2026, 12, 25));
+        assertThat(parameters.departureDecisionDate(departure)).isEqualTo(LocalDate.of(2027, 1, 4));
+        assertThat(calendar.isBusinessDay(parameters.departureDecisionDate(departure))).isFalse();
+        assertThat(deadlineToday.paymentDeadline()).isEqualTo(LocalDate.of(2026, 12, 24));
         assertThat(deadlineToday.available()).isTrue();
-        assertThat(deadlinePreviousDay.paymentDeadline()).isEqualTo(LocalDate.of(2026, 12, 25));
+        assertThat(calendar.next(deadlineToday.paymentDeadline())).isEqualTo(LocalDate.of(2026, 12, 25));
+        assertThat(deadlinePreviousDay.paymentDeadline()).isEqualTo(LocalDate.of(2026, 12, 24));
         assertThat(deadlinePreviousDay.available()).isFalse();
     }
 
