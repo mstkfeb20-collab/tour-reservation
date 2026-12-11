@@ -1,5 +1,6 @@
 package com.example.application.auth;
 
+import com.example.application.log.OperationLogger;
 import com.example.application.session.SharedSessions;
 import com.example.application.tx.TransactionBoundary;
 import com.example.domain.auth.CredentialStore;
@@ -24,23 +25,27 @@ public final class Authenticator {
     private final SharedSessions sessions;
     private final TransactionBoundary tx;
     private final String absentMemberHash;
+    private final OperationLogger operationLog;
 
     public Authenticator(CredentialStore store, PasswordHasher hasher, SharedSessions sessions,
-                         TransactionBoundary tx) {
+                         TransactionBoundary tx, OperationLogger operationLog) {
         this.store = store;
         this.hasher = hasher;
         this.sessions = sessions;
         this.tx = tx;
+        this.operationLog = operationLog;
         this.absentMemberHash = hasher.hash("absent-member-timing-guard");
     }
 
     /** oldSessionId はログイン前のセッションID（なければ null）。 */
     public LoginResult login(String email, String rawPassword, String oldSessionId) {
         if (email == null) {
-            return failure();
+            LoginResult result = failure();
+            logOperation(result);
+            return result;
         }
         EmailAddress normalized = EmailAddress.normalize(email);
-        return tx.required(() -> {
+        LoginResult result = tx.required(() -> {
             Optional<Credential> found = store.lockByEmail(normalized.value());
             if (found.isEmpty()) {
                 // 会員の有無を応答時間で見分けられないよう、同じ照合の仕事をする
@@ -49,6 +54,19 @@ public final class Authenticator {
             }
             return authenticate(found.get(), rawPassword, oldSessionId);
         });
+        logOperation(result);
+        return result;
+    }
+
+    private void logOperation(LoginResult result) {
+        if (result instanceof LoginResult.Success success) {
+            operationLog.recordBestEffort("anonymous", "LOGIN", "member", Long.toString(success.memberId()),
+                "ANONYMOUS", "AUTHENTICATED", "SUCCESS");
+        } else {
+            LoginResult.Failure failure = (LoginResult.Failure) result;
+            operationLog.recordBestEffort("anonymous", "LOGIN", "member", "-",
+                "ANONYMOUS", "ANONYMOUS", failure.message().id());
+        }
     }
 
     private LoginResult authenticate(Credential member, String rawPassword, String oldSessionId) {

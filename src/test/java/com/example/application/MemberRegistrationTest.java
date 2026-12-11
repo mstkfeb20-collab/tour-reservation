@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.example.application.member.MemberRegistration;
 import com.example.application.member.RegistrationResult;
+import com.example.application.log.OperationLogWriteException;
+import com.example.application.log.OperationLogger;
 import com.example.application.outbound.OutboundRequests;
 import com.example.application.outbound.OutboundPolicy;
 import com.example.domain.auth.PasswordHasher;
@@ -29,6 +31,9 @@ class MemberRegistrationTest {
     private final Set<String> emails = new HashSet<>();
     private final List<NewMember> created = new ArrayList<>();
     private final List<String> hashed = new ArrayList<>();
+    private final List<String> auditLines = new ArrayList<>();
+    private final OperationLogger operationLog = new OperationLogger(auditLines::add,
+        new MutableClock(Instant.parse("2025-01-01T00:00:00Z")), () -> "correlation-1");
 
     private final MemberStore members = (member, hash, actor) -> {
         if (!emails.add(member.email())) {
@@ -52,7 +57,8 @@ class MemberRegistrationTest {
     private final OutboundRequests outbound = new OutboundRequests(outboundStore, List.of(), tx,
         new MutableClock(Instant.parse("2025-01-01T00:00:00Z")), new OutboundPolicy(4, Duration.ofMinutes(30)),
         message -> { });
-    private final MemberRegistration registration = new MemberRegistration(members, hasher, outbound, tx);
+    private final MemberRegistration registration = new MemberRegistration(members, hasher, outbound, tx,
+        operationLog);
 
     private static RegistrationInput input(String email, String passwordConfirm) {
         return new RegistrationInput("山田", "太郎", "ヤマダ", "タロウ", "1980-01-31", "MALE", "100-0001",
@@ -74,6 +80,11 @@ class MemberRegistrationTest {
         assertThat(row.paymentOrderNo()).isNull();
         assertThat(row.requestKey()).isEqualTo("member-registered:1");
         assertThat(tx.committed).isPositive();
+        assertThat(auditLines).singleElement().satisfies(line -> {
+            assertThat(line).contains("action=MEMBER_REGISTER", "targetId=1", "beforeState=ABSENT",
+                "afterState=ACTIVE", "result=SUCCESS", "correlationId=correlation-1");
+            assertThat(line).doesNotContain("taro@example.com", "東京都", "03-1234-5678");
+        });
     }
 
     @Test
@@ -86,6 +97,7 @@ class MemberRegistrationTest {
         assertThat(again).isInstanceOf(RegistrationResult.Rejected.class);
         assertThat(created).hasSize(1);
         assertThat(outboundStore.rows).hasSize(1);
+        assertThat(auditLines).hasSize(2);
     }
 
     @Test
@@ -110,5 +122,18 @@ class MemberRegistrationTest {
 
         assertThat(again).isInstanceOf(RegistrationResult.Rejected.class);
         assertThat(other).isInstanceOf(RegistrationResult.Registered.class);
+    }
+
+    @Test
+    @Tag("REQ-22001")
+    void 操作ログの障害で会員登録結果を誤って失敗にしない() {
+        OperationLogger unavailable = new OperationLogger(line -> {
+            throw new OperationLogWriteException();
+        }, new MutableClock(Instant.parse("2025-01-01T00:00:00Z")), () -> "correlation-1");
+        MemberRegistration withUnavailableLog = new MemberRegistration(members, hasher, outbound, tx, unavailable);
+
+        assertThat(withUnavailableLog.register(input("next@example.com", "Passw0rd!")))
+            .isInstanceOf(RegistrationResult.Registered.class);
+        assertThat(tx.committed).isPositive();
     }
 }
