@@ -90,6 +90,39 @@ class MemberSessionInterceptorTest {
     }
 
     @Test
+    @Tag("S-12-001/D-02015/1")
+    @DisplayName("同一オリジンのASCII大小文字と省略した既定ポートを同じものとして扱う")
+    void acceptsCaseInsensitiveSameOrigin() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/reservations/42/cancel");
+        request.setScheme("https");
+        request.setServerName("example.com");
+        request.setServerPort(443);
+        request.addHeader("Referer", "HTTPS://EXAMPLE.COM:443/reservations/42");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        interceptor.preHandle(request, response, protectedHandler());
+
+        assertThat(response.getRedirectedUrl()).isEqualTo("/login?returnTo=%2Freservations%2F42");
+    }
+
+    @Test
+    @Tag("S-12-001/D-02015/1")
+    @DisplayName("同一ホストでも異なるポートの参照元は使わない")
+    void ignoresDifferentPort() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/reservations/42/cancel");
+        request.setScheme("https");
+        request.setServerName("example.com");
+        request.setServerPort(443);
+        request.addHeader("Referer", "https://example.com:8443/other");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        interceptor.preHandle(request, response, protectedHandler());
+
+        assertThat(response.getRedirectedUrl()).isEqualTo(
+            "/login?returnTo=%2Freservations%2F42%2Fcancel");
+    }
+
+    @Test
     @Tag("S-14-001/D-11003/1")
     @DisplayName("本人以外の会員所有データは存在を漏らさず拒否する")
     void rejectsDifferentMemberOwner() {

@@ -42,7 +42,7 @@ public class MemberSessionInterceptor implements HandlerInterceptor {
     }
 
     private static String returnDestination(HttpServletRequest request) {
-        if (!"GET".equalsIgnoreCase(request.getMethod())) {
+        if (!"GET".equals(request.getMethod())) {
             String referer = request.getHeader("Referer");
             if (referer != null) {
                 try {
@@ -60,8 +60,8 @@ public class MemberSessionInterceptor implements HandlerInterceptor {
     }
 
     private static boolean sameOrigin(URI left, URI right) {
-        return left.getScheme().equalsIgnoreCase(right.getScheme())
-            && left.getHost() != null && left.getHost().equalsIgnoreCase(right.getHost())
+        return asciiEqualsIgnoreCase(left.getScheme(), right.getScheme())
+            && asciiEqualsIgnoreCase(left.getHost(), right.getHost())
             && effectivePort(left) == effectivePort(right);
     }
 
@@ -69,7 +69,30 @@ public class MemberSessionInterceptor implements HandlerInterceptor {
         if (uri.getPort() >= 0) {
             return uri.getPort();
         }
-        return "https".equalsIgnoreCase(uri.getScheme()) ? 443 : 80;
+        return asciiEqualsIgnoreCase("https", uri.getScheme()) ? 443 : 80;
+    }
+
+    private static boolean asciiEqualsIgnoreCase(String left, String right) {
+        if (left == null || right == null || left.length() != right.length()) {
+            return false;
+        }
+        for (int i = 0; i < left.length(); i++) {
+            char a = left.charAt(i);
+            char b = right.charAt(i);
+            if (a > 127 || b > 127) {
+                return false;
+            }
+            if (a >= 'A' && a <= 'Z') {
+                a += 'a' - 'A';
+            }
+            if (b >= 'A' && b <= 'Z') {
+                b += 'a' - 'A';
+            }
+            if (a != b) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static boolean safePath(String path) {
