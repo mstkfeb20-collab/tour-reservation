@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.example.application.auth.Authenticator;
 import com.example.application.auth.LoginResult;
+import com.example.application.log.OperationLogger;
 import com.example.domain.auth.CredentialStore;
 import com.example.domain.auth.PasswordHasher;
 import com.example.domain.code.SessionEndReason;
@@ -76,10 +77,13 @@ class AuthenticatorTest {
     private final FakeTransactionBoundary tx = new FakeTransactionBoundary();
     private final FakeCredentials creds = new FakeCredentials();
     private final FakeHasher hasher = new FakeHasher();
+    private final java.util.List<String> auditLines = new java.util.ArrayList<>();
+    private final OperationLogger operationLog = new OperationLogger(auditLines::add,
+        java.time.Clock.fixed(T0, java.time.ZoneId.of("Asia/Tokyo")), () -> "correlation-1");
     private final SharedSessionsTest.FakeStore sessionStore = new SharedSessionsTest.FakeStore();
     private final com.example.application.session.SharedSessions sessions =
         new com.example.application.session.SharedSessions(sessionStore, tx);
-    private final Authenticator auth = new Authenticator(creds, hasher, sessions, tx);
+    private final Authenticator auth = new Authenticator(creds, hasher, sessions, tx, operationLog);
 
     AuthenticatorTest() {
         creds.byEmail.put("user@example.com", new Member());
@@ -113,6 +117,11 @@ class AuthenticatorTest {
         assertThat(sessionStore.rows).hasSize(1);
         assertThat(sessionStore.rows.values().iterator().next().member).isEqualTo(1L);
         assertThat(ok.sessionId()).isNotBlank();
+        assertThat(auditLines).singleElement().satisfies(line -> {
+            assertThat(line).contains("action=LOGIN", "targetId=1", "afterState=AUTHENTICATED",
+                "result=SUCCESS", "correlationId=correlation-1");
+            assertThat(line).doesNotContain("user@example.com", PASSWORD);
+        });
     }
 
     @Test

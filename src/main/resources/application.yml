@@ -26,6 +26,8 @@ app:
     payment-due-days-after-reservation: ${RESERVATION_PAYMENT_DUE_DAYS_AFTER_RESERVATION:7}
     payment-due-days-before-departure: ${RESERVATION_PAYMENT_DUE_DAYS_BEFORE_DEPARTURE:15}
     departure-decision-days-before-departure: ${RESERVATION_DEPARTURE_DECISION_DAYS_BEFORE_DEPARTURE:14}
+  logging:
+    capacity-check-interval: PT5M
   security:
     # 秘密管理機構から環境変数で渡す（32バイト以上）。既定値は置かない
     csrf-secret: ${CSRF_SECRET}
