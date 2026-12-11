@@ -13,7 +13,7 @@ public final class Slf4jOperationLogSink implements OperationLogSink {
     @Override
     public void write(String line) {
         try (var write = LogbackStatusListener.beginOperationWrite()) {
-            LOG.info("{}", line);
+            LOG.info("{}", line.replaceAll("[\r\n]", "_"));
             if (write.failed()) {
                 throw new OperationLogWriteException();
             }

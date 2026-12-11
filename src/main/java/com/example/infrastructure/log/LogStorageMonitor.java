@@ -14,8 +14,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 /** Periodically warns when the combined local application and operation logs reach 80% of 10 GB. */
 public final class LogStorageMonitor {
 
-    static final long WARNING_BYTES = 8L * 1024 * 1024 * 1024;
-    static final long MAXIMUM_BYTES = 10L * 1024 * 1024 * 1024;
+    static final long WARNING_BYTES = 8_000_000_000L;
+    static final long MAXIMUM_BYTES = 10_000_000_000L;
     private static final ZoneId JST = ZoneId.of("Asia/Tokyo");
 
     private final Path directory;

@@ -41,7 +41,7 @@ class LogStorageMonitorTest {
         monitor.check();
         monitor.check();
         assertThat(lines).hasSize(1).allSatisfy(line -> assertThat(line)
-            .contains("WARN", "LOG_STORAGE_80_PERCENT", "usedBytes=8589934592"));
+            .contains("WARN", "LOG_STORAGE_80_PERCENT", "usedBytes=8000000000"));
 
         clock.advance(Duration.ofDays(1));
         monitor.check();

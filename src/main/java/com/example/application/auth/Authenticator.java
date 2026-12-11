@@ -1,7 +1,7 @@
 package com.example.application.auth;
 
-import com.example.application.session.SharedSessions;
 import com.example.application.log.OperationLogger;
+import com.example.application.session.SharedSessions;
 import com.example.application.tx.TransactionBoundary;
 import com.example.domain.auth.CredentialStore;
 import com.example.domain.auth.CredentialStore.Credential;

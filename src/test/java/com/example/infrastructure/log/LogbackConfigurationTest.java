@@ -9,6 +9,7 @@ import ch.qos.logback.classic.util.LogbackMDCAdapter;
 import ch.qos.logback.core.Appender;
 import ch.qos.logback.core.FileAppender;
 import ch.qos.logback.core.joran.spi.JoranException;
+import ch.qos.logback.core.status.Status;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -52,8 +53,7 @@ class LogbackConfigurationTest {
             app.info("application event");
             operation.info("operation event");
             assertThat(context.getStatusManager().getCopyOfStatusList())
-                .withFailMessage("Logback statuses: %s", context.getStatusManager().getCopyOfStatusList())
-                .noneMatch(status -> status.getLevel() >= ch.qos.logback.core.status.Status.ERROR);
+                .noneMatch(status -> status.getLevel() >= Status.ERROR);
             context.stop();
 
             assertThat(Files.readString(directory.resolve("application.log"))).contains("application event")
