@@ -1,6 +1,8 @@
 package com.example.domain.reservation;
 
 import com.example.domain.time.BankCalendar;
+import com.example.domain.time.BusinessTime;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Objects;
 
@@ -46,6 +48,13 @@ public record ReservationParameters(
             deadline = latestReceiptDate;
         }
         return calendar.previousOrSame(deadline);
+    }
+
+    public BankTransferTerms bankTransferTerms(Clock clock, LocalDate departureDate, BankCalendar calendar) {
+        LocalDate reservationDate = BusinessTime.today(Objects.requireNonNull(clock));
+        LocalDate deadline = paymentDeadline(reservationDate, departureDate, calendar);
+        boolean withinSelectionPeriod = !reservationDate.isAfter(bankTransferCutoff(departureDate));
+        return new BankTransferTerms(deadline, withinSelectionPeriod && !deadline.isBefore(reservationDate));
     }
 
     private static LocalDate daysBefore(LocalDate date, int days) {

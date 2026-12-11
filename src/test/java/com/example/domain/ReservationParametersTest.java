@@ -3,9 +3,13 @@ package com.example.domain;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.example.domain.reservation.BankTransferTerms;
 import com.example.domain.reservation.ReservationParameters;
 import com.example.domain.time.BankCalendar;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
@@ -82,6 +86,46 @@ class ReservationParametersTest {
         assertThat(parameters.departureDecisionDate(departure)).isEqualTo(LocalDate.of(2026, 6, 13));
         assertThat(deadline).isEqualTo(LocalDate.of(2026, 6, 11));
         assertThat(calendar.next(deadline)).isBefore(parameters.departureDecisionDate(departure));
+    }
+
+    @Test
+    @Tag("S-26-006/D-15003/7")
+    @DisplayName("年末年始の休業日で期限が予約日当日なら振込可、前日なら不可")
+    void transferAvailabilityHandlesYearEndHolidayBoundary() {
+        LocalDate departure = LocalDate.of(2027, 1, 19);
+        BankCalendar calendar = new BankCalendar(Set.of(
+            LocalDate.of(2026, 12, 28),
+            LocalDate.of(2026, 12, 29),
+            LocalDate.of(2026, 12, 30),
+            LocalDate.of(2026, 12, 31),
+            LocalDate.of(2027, 1, 1),
+            LocalDate.of(2027, 1, 4))::contains);
+
+        BankTransferTerms deadlineToday = parameters.bankTransferTerms(
+            Clock.fixed(Instant.parse("2026-12-25T03:00:00Z"), ZoneOffset.UTC), departure, calendar);
+        BankTransferTerms deadlinePreviousDay = parameters.bankTransferTerms(
+            Clock.fixed(Instant.parse("2026-12-25T15:00:00Z"), ZoneOffset.UTC), departure, calendar);
+
+        assertThat(deadlineToday.paymentDeadline()).isEqualTo(LocalDate.of(2026, 12, 25));
+        assertThat(deadlineToday.available()).isTrue();
+        assertThat(deadlinePreviousDay.paymentDeadline()).isEqualTo(LocalDate.of(2026, 12, 25));
+        assertThat(deadlinePreviousDay.available()).isFalse();
+    }
+
+    @Test
+    @Tag("S-26-006/D-15001/14")
+    @DisplayName("振込確定時の日付をオンラインClockのJST日付で判定する")
+    void usesJstClockDateForTransferAvailability() {
+        LocalDate departure = LocalDate.of(2027, 1, 20);
+        BankCalendar calendar = new BankCalendar(date -> false);
+
+        BankTransferTerms beforeCutoff = parameters.bankTransferTerms(
+            Clock.fixed(Instant.parse("2026-12-30T14:59:00Z"), ZoneOffset.UTC), departure, calendar);
+        BankTransferTerms afterCutoff = parameters.bankTransferTerms(
+            Clock.fixed(Instant.parse("2026-12-30T15:01:00Z"), ZoneOffset.UTC), departure, calendar);
+
+        assertThat(beforeCutoff.available()).isTrue();
+        assertThat(afterCutoff.available()).isFalse();
     }
 
     @Test
