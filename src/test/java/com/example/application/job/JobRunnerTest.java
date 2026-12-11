@@ -41,6 +41,7 @@ class JobRunnerTest {
     final List<String> lines = new ArrayList<>();
     final List<Runnable> heartbeats = new ArrayList<>();
     boolean heartbeatCancelled;
+    Runnable onCorrelation = () -> { };
     Function<JobContext, JobExecutionStatus> work = c -> JobExecutionStatus.SUCCEEDED;
     final List<JobContext> seen = new ArrayList<>();
 
@@ -70,7 +71,10 @@ class JobRunnerTest {
         AtomicInteger ids = new AtomicInteger();
         return new JobRunner(leases, runs, tx, clock,
             new AppLogger((level, line) -> lines.add(level + "|" + line), clock), LeasePolicy.STANDARD, scheduler,
-            e -> e instanceof TransientFailure, () -> "owner-" + ids.incrementAndGet(), () -> "corr", List.of(body));
+            e -> e instanceof TransientFailure, () -> "owner-" + ids.incrementAndGet(), () -> {
+                onCorrelation.run();
+                return "corr";
+            }, List.of(body));
     }
 
     void clearRuns() {
@@ -99,6 +103,19 @@ class JobRunnerTest {
         assertThat(leases.releaseCalls).isEqualTo(1);
         assertThat(heartbeatCancelled).isTrue();
         assertThat(notified()).isFalse();
+    }
+
+    @Test
+    @Tag("S-18-001/D-08014/1")
+    void 起動後に日付が変わっても起動時の業務日付を使う() {
+        clock.advance(Duration.ofHours(13).plusMinutes(59));
+        onCorrelation = () -> clock.advance(Duration.ofMinutes(2));
+        work = context -> {
+            assertThat(context.businessDate()).isEqualTo(TODAY);
+            return JobExecutionStatus.SUCCEEDED;
+        };
+        assertThat(runner(JobId.J110).run(JobRequest.scheduled(JobId.J110))).isEqualTo(JobExitCode.NORMAL);
+        assertThat(runs.rows).singleElement().satisfies(r -> assertThat(r.businessDate()).isEqualTo(TODAY));
     }
 
     @Test

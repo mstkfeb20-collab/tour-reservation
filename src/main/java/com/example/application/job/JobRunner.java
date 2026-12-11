@@ -83,7 +83,7 @@ public final class JobRunner {
             return report.abnormal(null, "LEASE_UNCONFIRMED");
         }
         return switch (acquisition.outcome()) {
-            case ACQUIRED -> runWithLease(request, body, acquisition.lease(), report);
+            case ACQUIRED -> runWithLease(request, body, acquisition.lease(), report, started);
             case HELD -> request.trigger() == JobRequest.Trigger.SCHEDULED
                 ? report.skipped(null, "LEASE_HELD")
                 : report.abnormal(request.rerunBusinessDate(), "LEASE_HELD_ON_RERUN");
@@ -107,12 +107,13 @@ public final class JobRunner {
         return last;
     }
 
-    private JobExitCode runWithLease(JobRequest request, JobBody body, JobLease lease, Reporter report) {
+    private JobExitCode runWithLease(JobRequest request, JobBody body, JobLease lease, Reporter report,
+                                    Instant started) {
         String actor = ACTOR_PREFIX + request.jobId();
         LeaseGuard guard = new LeaseGuard(leases, tx, lease);
         Begin begin;
         try {
-            begin = guard.run(() -> begin(request, actor));
+            begin = guard.run(() -> begin(request, actor, started.atZone(BusinessTime.JST).toLocalDate()));
         } catch (LeaseLostException | LeaseUnconfirmedException e) {
             return report.stopped(request.rerunBusinessDate(), e);
         }
@@ -161,7 +162,7 @@ public final class JobRunner {
     }
 
     /** 実行権を持った tx の中で、今回の実行（業務日付・実行回数・引き継ぐ再開点）を決めて記録する（S-18-001/D-08014/2）。 */
-    private Begin begin(JobRequest request, String actor) {
+    private Begin begin(JobRequest request, String actor, LocalDate startDate) {
         JobId job = request.jobId();
         boolean rerun = request.trigger() == JobRequest.Trigger.MANUAL_RERUN;
         LocalDate date;
@@ -180,7 +181,7 @@ public final class JobRunner {
             if (latest.isPresent()) {
                 date = latest.get().businessDate();
             } else {
-                date = BusinessTime.today(clock);
+                date = startDate;
                 latest = runs.latest(job, date);
                 if (!job.periodic() && latest.isPresent()) {
                     return latest.get().status() == JobExecutionStatus.SUCCEEDED
