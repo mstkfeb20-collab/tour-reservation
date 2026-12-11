@@ -10,6 +10,8 @@ import com.example.domain.auth.CredentialStore;
 import com.example.domain.auth.PasswordHasher;
 import com.example.domain.message.MessageId;
 import com.example.infrastructure.config.FoundationConfig;
+import com.example.infrastructure.session.JdbcSessionStore;
+import com.example.infrastructure.session.JdbcReceptionTokenStore;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
@@ -21,7 +23,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-@Import(FoundationConfig.class)
+@Import({FoundationConfig.class, JdbcReceptionTokenStore.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @DisplayName("認証（実DB・BCrypt）")
 class AuthenticationDbTest extends PostgresTestBase {
@@ -48,6 +50,8 @@ class AuthenticationDbTest extends PostgresTestBase {
     @Tag("REQ-22002")
     @Tag("S-26-002/D-15001/1")
     @Tag("S-14-001/D-11001/2")
+    @Tag("S-14-001/D-11011/2")
+    @Tag("S-14-001/D-11011/3")
     @DisplayName("正しい資格情報で認証すると有効なセッションができ、会員行にはハッシュだけが残る")
     void loginAndSession() {
         String email = registered();
@@ -57,6 +61,13 @@ class AuthenticationDbTest extends PostgresTestBase {
         assertThat(result).isInstanceOf(LoginResult.Success.class);
         String sessionId = ((LoginResult.Success) result).sessionId();
         assertThat(sessions.check(sessionId, "t")).isInstanceOf(com.example.application.session.SessionCheck.Active.class);
+        String sessionHash = com.example.domain.session.SessionIds.hash(sessionId);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM app_session WHERE session_hash = ?",
+            Integer.class, sessionId)).isZero();
+        assertThat(jdbc.queryForObject("SELECT session_hash FROM app_session WHERE session_hash = ?",
+            String.class, sessionHash)).isEqualTo(sessionHash);
+        assertThat(new SharedSessions(new JdbcSessionStore(jdbc), tx).check(sessionId, "second-app"))
+            .isInstanceOf(com.example.application.session.SessionCheck.Active.class);
         String stored = jdbc.queryForObject("SELECT password_hash FROM member WHERE email = ?", String.class, email);
         assertThat(stored).startsWith("$2").doesNotContain(PASSWORD);
     }

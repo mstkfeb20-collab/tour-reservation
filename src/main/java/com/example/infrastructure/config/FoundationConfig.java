@@ -7,6 +7,7 @@ import com.example.application.member.MemberRegistration;
 import com.example.application.outbound.OutboundPolicy;
 import com.example.application.outbound.OutboundRequests;
 import com.example.application.session.SharedSessions;
+import com.example.application.session.ReceptionTokens;
 import com.example.application.tx.LockedExecutor;
 import com.example.application.tx.RetryPolicy;
 import com.example.application.tx.Retrier;
@@ -24,6 +25,7 @@ import com.example.infrastructure.log.Slf4jLogSink;
 import com.example.infrastructure.log.Slf4jOperationLogSink;
 import com.example.domain.outbound.OutboundSender;
 import com.example.domain.session.SessionStore;
+import com.example.domain.security.ReceptionTokenStore;
 import com.example.domain.time.BusinessTime;
 import com.example.domain.time.BankCalendar;
 import com.example.infrastructure.member.JdbcMemberStore;
@@ -119,6 +121,11 @@ public class FoundationConfig {
     @Bean
     public SharedSessions sharedSessions(SessionStore store, TransactionBoundary tx) {
         return new SharedSessions(store, tx);
+    }
+
+    @Bean
+    public ReceptionTokens receptionTokens(ReceptionTokenStore store, TransactionBoundary tx) {
+        return new ReceptionTokens(store, tx);
     }
 
     @Bean

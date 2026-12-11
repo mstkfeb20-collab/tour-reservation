@@ -23,6 +23,7 @@ import com.example.domain.outbound.OutboundRequestStore;
 import com.example.domain.session.SessionStore;
 import com.example.infrastructure.config.FoundationConfig;
 import com.example.infrastructure.outbound.JdbcOutboundRequestStore;
+import com.example.infrastructure.session.JdbcReceptionTokenStore;
 import com.example.infrastructure.tx.JdbcRowLocker;
 import java.time.Instant;
 import java.util.Arrays;
@@ -43,7 +44,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-@Import(FoundationConfig.class)
+@Import({FoundationConfig.class, JdbcReceptionTokenStore.class})
 class FoundationDbTest extends PostgresTestBase {
 
     @Autowired TransactionBoundary tx;
@@ -130,10 +131,13 @@ class FoundationDbTest extends PostgresTestBase {
         long member = savedMember();
         long departure = savedDeparture();
         long reservation = savedReservation(member);
+        String orderNo = paymentOrders.saveAndFlush(paymentOrder().build()).getPaymentOrderNo();
         JdbcRowLocker locker = new JdbcRowLocker(jdbc);
         LockSession session = new LockSession(locker);
         assertThat(session.lockAll(List.of(new LockKey(LockTarget.RESERVATION, reservation),
-            new LockKey(LockTarget.MEMBER, member), new LockKey(LockTarget.DEPARTURE, departure)))).isEmpty();
+            new LockKey(LockTarget.MEMBER, member), new LockKey(LockTarget.DEPARTURE, departure),
+            new LockKey(LockTarget.PAYMENT_ORDER, orderNo)))).isEmpty();
+        assertThat(locker.lock(new LockKey(LockTarget.PAYMENT_ORDER, "not-found"))).isFalse();
         assertThat(locker.lock(new LockKey(LockTarget.PAYMENT, -1))).isFalse();
         for (LockTarget t : LockTarget.values()) {
             assertThat(locker.lock(new LockKey(t, -1))).isFalse();

@@ -29,6 +29,7 @@ class LoginInputRulesTest {
     @Test
     @Tag("REQ-21002")
     @Tag("S-26-002/D-15003/2")
+    @Tag("S-12-001/D-03012/1")
     @DisplayName("形式が正しいメールと空白を含むパスワードを入力エラーにしない")
     void acceptsEmailAndPassesPasswordForAuthentication() {
         assertThat(LoginInputRules.validate(" user+tag@EXAMPLE.com ", " Passw0rd! ").hasErrors()).isFalse();

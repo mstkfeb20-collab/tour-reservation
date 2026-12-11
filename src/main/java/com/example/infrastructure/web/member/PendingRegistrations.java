@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * 確認画面を待つ登録を、セッションIDごとにサーバー側へ置く。パスワードはハッシュだけで、画面には載せない。
- * 取り出すと消える（二重登録を防ぐ）。置き場所はこのアプリのメモリなので、2台構成では同じ台に続く必要がある。
+ * 置き場所はこのアプリのメモリなので、2台構成では同じ台に続く必要がある。
  */
 @Component
 public class PendingRegistrations {
@@ -40,5 +40,17 @@ public class PendingRegistrations {
             return Optional.empty();
         }
         return Optional.of(entry.pending());
+    }
+
+    public Optional<PendingRegistration> get(String sessionId) {
+        Entry entry = entries.get(sessionId);
+        if (entry == null || entry.expiresAt().isBefore(clock.instant())) {
+            return Optional.empty();
+        }
+        return Optional.of(entry.pending());
+    }
+
+    public void remove(String sessionId, PendingRegistration pending) {
+        entries.computeIfPresent(sessionId, (key, entry) -> entry.pending() == pending ? null : entry);
     }
 }

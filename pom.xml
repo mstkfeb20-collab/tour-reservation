@@ -159,6 +159,7 @@
                 <copy file="db/schema/report_output.sql" tofile="${dst}/V17__report_output.sql"/>
                 <copy file="db/schema/bank_holiday.sql" tofile="${dst}/V18__bank_holiday.sql"/>
                 <copy file="db/schema/participant.sql" tofile="${dst}/V19__participant.sql"/>
+                <copy file="db/schema/reception_token.sql" tofile="${dst}/V20__reception_token.sql"/>
               </target>
             </configuration>
           </execution>

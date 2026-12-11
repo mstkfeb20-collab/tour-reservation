@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -135,10 +136,18 @@ class ConstraintsTest extends PostgresTestBase {
         }
 
         @Test
-        @DisplayName("予約番号で予約を引ける")
+        @Tag("S-14-001/D-11003/1")
+        @DisplayName("予約番号を知っていても本人以外と未認証では参照できない")
         void findByNo() {
-            reservations.saveAndFlush(reservation(null, savedDeparture()).reservationNo("ABCDEFGH3333").build());
-            assertThat(reservations.findByReservationNo("ABCDEFGH3333")).isPresent();
+            long owner = savedMember();
+            long other = savedMember();
+            long departure = savedDeparture();
+            reservations.saveAndFlush(reservation(owner, departure).reservationNo("ABCDEFGH3333").build());
+            reservations.saveAndFlush(reservation(null, departure).reservationNo("ABCDEFGH4444").build());
+            assertThat(reservations.findByReservationNoAndMemberId("ABCDEFGH3333", owner)).isPresent();
+            assertThat(reservations.findByReservationNoAndMemberId("ABCDEFGH3333", other)).isEmpty();
+            assertThat(reservations.findByReservationNoAndMemberId("ABCDEFGH3333", null)).isEmpty();
+            assertThat(reservations.findByReservationNoAndMemberId("ABCDEFGH4444", null)).isEmpty();
         }
 
         @Test

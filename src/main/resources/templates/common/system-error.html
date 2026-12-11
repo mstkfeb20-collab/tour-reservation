@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/common :: head('システムエラー')}"></head>
+<body>
+<main>
+  <h1>システムエラー</h1>
+  <p th:text="${errorMessage}">処理を完了できませんでした。お問い合わせの際は相関IDをお伝えください。</p>
+  <p>相関ID: <span th:text="${correlationId}">00000000-0000-0000-0000-000000000000</span></p>
+</main>
+</body>
+</html>

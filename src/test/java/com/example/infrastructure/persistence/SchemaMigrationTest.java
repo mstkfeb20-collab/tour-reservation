@@ -17,10 +17,10 @@ class SchemaMigrationTest extends PostgresTestBase {
         "member", "tour", "departure", "reservation", "participant", "payment", "refund", "claim",
         "bank_deposit", "arrangement", "virtual_account", "reservation_hold", "payment_order",
         "outbound_request", "account_assignment", "job_execution", "report_output", "bank_holiday",
-        "app_session");
+        "app_session", "reception_token");
 
     @Test
-    @DisplayName("起動時に Flyway が db/schema の19テーブルをすべて作る")
+    @DisplayName("起動時に Flyway が db/schema の20テーブルをすべて作る")
     void createsAllTables() {
         List<String> created = jdbc.queryForList(
             "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'", String.class);
