@@ -1,0 +1,4 @@
+<configuration>
+  <property name="APP_LOG_DIR" value="${java.io.tmpdir}/tour-reservation-test-logs"/>
+  <include resource="logback-spring.xml"/>
+</configuration>
