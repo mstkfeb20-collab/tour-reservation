@@ -7,8 +7,10 @@ import ch.qos.logback.classic.LoggerContext;
 import ch.qos.logback.classic.joran.JoranConfigurator;
 import ch.qos.logback.classic.util.LogbackMDCAdapter;
 import ch.qos.logback.core.Appender;
-import ch.qos.logback.core.FileAppender;
 import ch.qos.logback.core.joran.spi.JoranException;
+import ch.qos.logback.core.rolling.RollingFileAppender;
+import ch.qos.logback.core.rolling.SizeAndTimeBasedFileNamingAndTriggeringPolicy;
+import ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy;
 import ch.qos.logback.core.status.Status;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -41,10 +43,12 @@ class LogbackConfigurationTest {
 
             Logger app = context.getLogger("app");
             Logger operation = context.getLogger("operation");
-            FileAppender<?> appender = (FileAppender<?>) app.getAppender("APP_LOG");
-            FileAppender<?> operationAppender = (FileAppender<?>) operation.getAppender("OPERATION_LOG");
+            RollingFileAppender<?> appender = (RollingFileAppender<?>) app.getAppender("APP_LOG");
+            RollingFileAppender<?> operationAppender = (RollingFileAppender<?>) operation.getAppender("OPERATION_LOG");
             assertThat(appender.getFile()).isEqualTo(directory.resolve("application.log").toString());
             assertThat(operationAppender.getFile()).isEqualTo(directory.resolve("operation.log").toString());
+            assertRetentionPolicy(appender);
+            assertRetentionPolicy(operationAppender);
             assertThat(appender.isStarted()).isTrue();
             assertThat(operationAppender.isStarted()).isTrue();
             assertThat(appenders(context.getLogger(Logger.ROOT_LOGGER_NAME)))
@@ -74,5 +78,17 @@ class LogbackConfigurationTest {
         List<Appender<?>> result = new ArrayList<>();
         logger.iteratorForAppenders().forEachRemaining(result::add);
         return result;
+    }
+
+    private static void assertRetentionPolicy(RollingFileAppender<?> appender) {
+        SizeAndTimeBasedRollingPolicy<?> policy =
+            (SizeAndTimeBasedRollingPolicy<?>) appender.getRollingPolicy();
+        assertThat(policy.getMaxHistory()).isEqualTo(90);
+        assertThat(policy.getFileNamePattern()).contains("yyyy-MM-dd,Asia/Tokyo", ".%i.log.gz");
+        assertThat(policy.getTimeBasedFileNamingAndTriggeringPolicy())
+            .isInstanceOf(SizeAndTimeBasedFileNamingAndTriggeringPolicy.class);
+        assertThat(policy.getContext().getStatusManager().getCopyOfStatusList())
+            .extracting(Status::getMessage)
+            .contains("Archive files will be limited to [1 GB] each.", "Roll-over at midnight.");
     }
 }
