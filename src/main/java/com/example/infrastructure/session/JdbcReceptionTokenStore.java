@@ -18,8 +18,9 @@ public class JdbcReceptionTokenStore implements ReceptionTokenStore {
     public void issue(String tokenHash, String sessionHash, String action) {
         jdbc.update("DELETE FROM reception_token WHERE expires_at <= clock_timestamp()");
         int created = jdbc.update("""
-            INSERT INTO reception_token (token_hash, session_hash, action, expires_at, created_by)
-            SELECT ?, ?, ?, clock_timestamp() + (? * INTERVAL '1 second'), 'visitor'
+            INSERT INTO reception_token (
+                token_hash, session_hash, action, expires_at, created_by, updated_by)
+            SELECT ?, ?, ?, clock_timestamp() + (? * INTERVAL '1 second'), 'visitor', 'visitor'
             FROM app_session WHERE session_hash = ? AND status = 'ACTIVE'
             """, tokenHash, sessionHash, action, SessionPolicy.ABSOLUTE_TIMEOUT.toSeconds(), sessionHash);
         if (created != 1) {

@@ -14,6 +14,7 @@ import com.example.infrastructure.config.FoundationConfig;
 import com.example.infrastructure.job.JdbcLeaseStore;
 import com.example.infrastructure.job.JdbcRunStore;
 import com.example.infrastructure.job.JobExecutionPurgeTarget;
+import com.example.infrastructure.session.JdbcReceptionTokenStore;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -32,7 +33,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /** 実行権・実行記録・保持期間切れの削除を実際の PostgreSQL で確かめる（期限の判定はDB時刻）。 */
-@Import(FoundationConfig.class)
+@Import({FoundationConfig.class, JdbcReceptionTokenStore.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class JobDbTest extends PostgresTestBase {
 

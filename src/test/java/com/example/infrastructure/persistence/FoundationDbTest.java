@@ -23,6 +23,7 @@ import com.example.domain.outbound.OutboundRequestStore;
 import com.example.domain.session.SessionStore;
 import com.example.infrastructure.config.FoundationConfig;
 import com.example.infrastructure.outbound.JdbcOutboundRequestStore;
+import com.example.infrastructure.session.JdbcReceptionTokenStore;
 import com.example.infrastructure.tx.JdbcRowLocker;
 import java.time.Instant;
 import java.util.Arrays;
@@ -43,7 +44,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-@Import(FoundationConfig.class)
+@Import({FoundationConfig.class, JdbcReceptionTokenStore.class})
 class FoundationDbTest extends PostgresTestBase {
 
     @Autowired TransactionBoundary tx;
