@@ -254,13 +254,13 @@
 - 別の出発日で予約を始める際の仮押さえの選択にはS-13-001/D-10001/10（E-00008）を参照する（上流02 画面遷移）。（S-21-006/D-02011/3・文言・ラベル）
 <!-- tazuna:design S-21-006 end -->
 
-<!-- tazuna:design S-21-007 begin src=354cb0368c10（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-21-007 begin src=3145fc6c627a（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-21-007 画面設計書：SC-07予約入力
 
 - 幼児が料金・席数・最少催行人数に含まれないことを人数入力の近くに表示する（上流01 5.2）。（S-21-007/D-02011/1・文言・ラベル）
 <!-- tazuna:design S-21-007 end -->
 
-<!-- tazuna:design S-21-008 begin src=1d8c72524f38（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-21-008 begin src=b9ac1864d5a7（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-21-008 画面設計書：SC-08予約確認
 
 - 「旅行条件書を確かめ、同意する」の文言と契約条件は上流02 SC-08に合わせる。（S-21-008/D-02011/1・文言・ラベル）
@@ -327,7 +327,7 @@
 - 訪問者・会員が条件に合うツアーと出発日を検索し、詳細を参照する。（S-22-005/D-01002/1・処理の目的・利用者）
 <!-- tazuna:design S-22-005 end -->
 
-<!-- tazuna:design S-22-006 begin src=c5d4336ea18d（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-22-006 begin src=94ac9c109a34（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-22-006 処理設計書：予約登録
 
 - 会員が出発日・参加者・支払方法を指定し、旅行契約を成立させる。（S-22-006/D-01002/1・処理の目的・利用者）
