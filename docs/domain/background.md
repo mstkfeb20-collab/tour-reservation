@@ -203,11 +203,12 @@
 - 外部決済の待ち時間は画面処理の応答目標から除外し、別途外部応答時間を記録する。（S-19-001/D-12007/2・性能測定の条件）
 <!-- tazuna:design S-19-001 end -->
 
-<!-- tazuna:design S-20-001 begin src=68006402e95a（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-20-001 begin src=4ad1667e4569（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-20-001 データモデル設計書：データモデル設計書
 
 - マスタは tour（ツアー）、departure（出発日）、virtual_account（振込口座）、bank_holiday（銀行休業日）とする。（S-20-001/D-05014/1・マスタとトランザクションの区別）
 - トランザクションは member（会員）、reservation（予約）、participant（参加者）、payment（支払）、refund（返金）、claim（請求）、bank_deposit（入金明細）、arrangement（手配連携）、reservation_hold（仮押さえ）、payment_order（決済注文）、outbound_request（メール・返金等の送信要求）、account_assignment（口座割当履歴）、job_execution（ジョブ実行状態）、report_output（帳票出力履歴）、app_session（共有セッション）とする。（S-20-001/D-05014/2・マスタとトランザクションの区別）
+- reception_token（受付トークン）もトランザクションとする。セッション・操作に紐づく一回限りの受付トークンを保存する。（S-20-001/D-05014/3・マスタとトランザクションの区別）
 <!-- tazuna:design S-20-001 end -->
 
 <!-- tazuna:design S-21-001 begin src=c37bb8493be6（scripts/design/transcribe.py が作る。手で直さない） -->
@@ -253,13 +254,13 @@
 - 別の出発日で予約を始める際の仮押さえの選択にはS-13-001/D-10001/10（E-00008）を参照する（上流02 画面遷移）。（S-21-006/D-02011/3・文言・ラベル）
 <!-- tazuna:design S-21-006 end -->
 
-<!-- tazuna:design S-21-007 begin src=354cb0368c10（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-21-007 begin src=3145fc6c627a（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-21-007 画面設計書：SC-07予約入力
 
 - 幼児が料金・席数・最少催行人数に含まれないことを人数入力の近くに表示する（上流01 5.2）。（S-21-007/D-02011/1・文言・ラベル）
 <!-- tazuna:design S-21-007 end -->
 
-<!-- tazuna:design S-21-008 begin src=1d8c72524f38（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-21-008 begin src=b9ac1864d5a7（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-21-008 画面設計書：SC-08予約確認
 
 - 「旅行条件書を確かめ、同意する」の文言と契約条件は上流02 SC-08に合わせる。（S-21-008/D-02011/1・文言・ラベル）
@@ -326,7 +327,7 @@
 - 訪問者・会員が条件に合うツアーと出発日を検索し、詳細を参照する。（S-22-005/D-01002/1・処理の目的・利用者）
 <!-- tazuna:design S-22-005 end -->
 
-<!-- tazuna:design S-22-006 begin src=c5d4336ea18d（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-22-006 begin src=94ac9c109a34（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-22-006 処理設計書：予約登録
 
 - 会員が出発日・参加者・支払方法を指定し、旅行契約を成立させる。（S-22-006/D-01002/1・処理の目的・利用者）
@@ -460,3 +461,10 @@
 
 - 実装パターンは既存コード・`AGENTS.md`・`docs/architecture.md`・`docs/conventions.md`に従い、業務仕様の根拠にはしない。（S-34-001/D-18007/1・手本とするコード）
 <!-- tazuna:design S-34-001 end -->
+
+<!-- tazuna:design S-16-020 begin src=6092588543b5（scripts/design/transcribe.py が作る。手で直さない） -->
+## S-16-020 テーブル設計書：reception_token
+
+- 行数は画面表示による発行数と消費・期限切れ削除に依存する。運用時の発行数と残存行数を測定し、容量を見直す。（S-16-020/D-05011/1・データ量・増加見込み）
+- トランザクションとする（S-20-001/D-05014/3）。（S-16-020/D-05014/1・マスタとトランザクションの区別）
+<!-- tazuna:design S-16-020 end -->
