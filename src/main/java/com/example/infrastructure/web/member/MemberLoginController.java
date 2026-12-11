@@ -69,10 +69,6 @@ public class MemberLoginController {
             noStore(response);
             return "redirect:/login?retry=1";
         }
-        if (!receptionTokens.consume(visitor.sessionId(), LOGIN_ACTION, receiptToken)) {
-            noStore(response);
-            return "redirect:/login?retry=1";
-        }
         String destination = safeReturnTo(returnTo);
         ErrorSummary errors = LoginInputRules.validate(form.email(), form.password());
         if (errors.hasErrors()) {
@@ -83,7 +79,13 @@ public class MemberLoginController {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
 
-        LoginResult result = authenticator.login(form.email(), form.password(), visitor.sessionId());
+        var accepted = receptionTokens.execute(visitor.sessionId(), LOGIN_ACTION, receiptToken,
+            () -> authenticator.login(form.email(), form.password(), visitor.sessionId()));
+        if (accepted.isEmpty()) {
+            noStore(response);
+            return "redirect:/login?retry=1";
+        }
+        LoginResult result = accepted.get();
         if (result instanceof LoginResult.Failure failure) {
             noStore(response);
             return showInput(model, visitor, form, ErrorSummary.none(), failure.message(), destination);
@@ -99,12 +101,16 @@ public class MemberLoginController {
                          @RequestParam(name = VisitorSession.RECEIPT_PARAMETER, required = false) String receiptToken,
                          HttpServletRequest request, HttpServletResponse response) {
         var visitor = visitors.resolve(request, response);
-        if (!visitors.hasValidCsrf(visitor, csrf) || !visitor.isLoggedIn()
-            || !receptionTokens.consume(visitor.sessionId(), LOGOUT_ACTION, receiptToken)) {
+        if (!visitors.hasValidCsrf(visitor, csrf) || !visitor.isLoggedIn()) {
             noStore(response);
             return "redirect:/login?retry=1";
         }
-        sessions.end(visitor.sessionId(), SessionEndReason.LOGOUT, Long.toString(visitor.memberId()));
+        var accepted = receptionTokens.execute(visitor.sessionId(), LOGOUT_ACTION, receiptToken,
+            () -> sessions.end(visitor.sessionId(), SessionEndReason.LOGOUT, Long.toString(visitor.memberId())));
+        if (accepted.isEmpty()) {
+            noStore(response);
+            return "redirect:/login?retry=1";
+        }
         visitors.clearSessionCookie(response);
         noStore(response);
         return "redirect:" + DEFAULT_DESTINATION;

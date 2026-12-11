@@ -102,14 +102,17 @@ public class MemberRegistrationController {
                            HttpServletRequest request, HttpServletResponse response, Model model) {
         var visitor = visitor(request, response);
         visitors.requireCsrf(visitor, csrf);
-        if (!receptionTokens.consume(visitor.sessionId(), REGISTER_ACTION, receiptToken)) {
-            return "redirect:/members/new";
-        }
-        var waiting = pending.take(visitor.sessionId());
+        var waiting = pending.get(visitor.sessionId());
         if (waiting.isEmpty()) {
             return "redirect:/members/new";
         }
-        RegistrationResult result = registration.register(waiting.get());
+        var accepted = receptionTokens.execute(visitor.sessionId(), REGISTER_ACTION, receiptToken,
+            () -> registration.register(waiting.get()));
+        if (accepted.isEmpty()) {
+            return "redirect:/members/new";
+        }
+        pending.remove(visitor.sessionId(), waiting.get());
+        RegistrationResult result = accepted.get();
         if (result instanceof RegistrationResult.Rejected rejected) {
             return showInput(model, visitor, MemberRegistrationForm.from(waiting.get().member()),
                 rejected.errors());

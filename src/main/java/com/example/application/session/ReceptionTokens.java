@@ -9,6 +9,8 @@ import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.Optional;
+import java.util.function.Supplier;
 
 /** Issues session- and action-bound, single-use request tokens. */
 public final class ReceptionTokens {
@@ -47,6 +49,25 @@ public final class ReceptionTokens {
         String sessionHash = SessionIds.hash(sessionId);
         String tokenHash = hash(token);
         return tx.required(() -> store.consume(tokenHash, sessionHash, action));
+    }
+
+    /** 業務更新の最後にトークンを消費し、使えなければ更新をロールバックする。 */
+    public <T> Optional<T> execute(String sessionId, String action, String token, Supplier<T> work) {
+        tx.requireNoTransaction();
+        try {
+            return Optional.of(tx.required(() -> {
+                T result = work.get();
+                if (!consume(sessionId, action, token)) {
+                    throw new TokenAlreadyUsed();
+                }
+                return result;
+            }));
+        } catch (TokenAlreadyUsed e) {
+            return Optional.empty();
+        }
+    }
+
+    private static final class TokenAlreadyUsed extends RuntimeException {
     }
 
     private static void requireAction(String action) {

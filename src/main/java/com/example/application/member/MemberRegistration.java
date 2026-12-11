@@ -57,14 +57,21 @@ public final class MemberRegistration {
 
     public RegistrationResult register(PendingRegistration pending) {
         NewMember member = pending.member();
-        RegistrationResult result = tx.required(() -> {
+        return tx.required(() -> {
             OptionalLong memberId = members.createIfEmailAbsent(member, pending.passwordHash(), ACTOR);
+            RegistrationResult result;
             if (memberId.isEmpty()) {
-                return new RegistrationResult.Rejected(MemberRegistrationRules.emailAlreadyRegistered());
+                result = new RegistrationResult.Rejected(MemberRegistrationRules.emailAlreadyRegistered());
+            } else {
+                UUID mailRequestId = outbound.record(registrationMail(memberId.getAsLong()), ACTOR);
+                result = new RegistrationResult.Registered(memberId.getAsLong(), mailRequestId);
             }
-            UUID mailRequestId = outbound.record(registrationMail(memberId.getAsLong()), ACTOR);
-            return new RegistrationResult.Registered(memberId.getAsLong(), mailRequestId);
+            tx.afterCommit(() -> logOperation(result));
+            return result;
         });
+    }
+
+    private void logOperation(RegistrationResult result) {
         if (result instanceof RegistrationResult.Registered registered) {
             operationLog.recordBestEffort("visitor", "MEMBER_REGISTER", "member",
                 Long.toString(registered.memberId()), "ABSENT", "ACTIVE", "SUCCESS");
@@ -72,7 +79,6 @@ public final class MemberRegistration {
             operationLog.recordBestEffort("visitor", "MEMBER_REGISTER", "member", "-",
                 "UNKNOWN", "UNCHANGED", "REJECTED");
         }
-        return result;
     }
 
     private static NewOutboundRequest registrationMail(long memberId) {

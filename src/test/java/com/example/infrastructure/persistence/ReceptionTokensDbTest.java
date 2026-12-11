@@ -1,6 +1,7 @@
 package com.example.infrastructure.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.example.application.session.ReceptionTokens;
 import com.example.application.session.SharedSessions;
@@ -52,6 +53,28 @@ class ReceptionTokensDbTest extends PostgresTestBase {
         assertThat(tokens.consume(session, "LOGIN", null)).isFalse();
         assertThat(tokens.consume(session, "LOGIN", "short")).isFalse();
         assertThat(tokens.consume(session, " ", "x".repeat(43))).isFalse();
+    }
+
+    @Test
+    @Tag("S-12-001/D-02008/1")
+    @DisplayName("使用済みトークンでは先行する業務更新をロールバックし、更新失敗時はトークンを残す")
+    void rollsBackBusinessChangesWhenTokenWasUsed() {
+        String session = sessions.start(null, ACTOR);
+        String hash = SessionIds.hash(session);
+        String token = tokens.issue(session, "UPDATE");
+        assertThatThrownBy(() -> tokens.execute(session, "UPDATE", token, () -> {
+            throw new IllegalStateException("failure");
+        })).isInstanceOf(IllegalStateException.class);
+        assertThat(tokens.execute(session, "UPDATE", token, () -> {
+            jdbc.update("UPDATE app_session SET updated_by = 'first' WHERE session_hash = ?", hash);
+            return "ok";
+        })).hasValue("ok");
+        assertThat(tokens.execute(session, "UPDATE", token, () -> {
+            jdbc.update("UPDATE app_session SET updated_by = 'second' WHERE session_hash = ?", hash);
+            return "duplicate";
+        })).isEmpty();
+        assertThat(jdbc.queryForObject("SELECT updated_by FROM app_session WHERE session_hash = ?",
+            String.class, hash)).isEqualTo("first");
     }
 
     @Test
