@@ -17,6 +17,7 @@ import static com.example.domain.member.MemberRegistrationRules.POSTAL_CODE;
 
 import com.example.application.member.MemberRegistration;
 import com.example.application.member.RegistrationResult;
+import com.example.application.session.ReceptionTokens;
 import com.example.domain.code.Gender;
 import com.example.domain.input.ErrorSummary;
 import com.example.infrastructure.web.VisitorSession;
@@ -45,14 +46,19 @@ public class MemberRegistrationController {
     static final String VIEW_INPUT = "member/register/input";
     static final String VIEW_CONFIRM = "member/register/confirm";
     static final String VIEW_COMPLETE = "member/register/complete";
+    private static final String CONFIRM_ACTION = "MEMBER_REGISTER_CONFIRM";
+    private static final String REGISTER_ACTION = "MEMBER_REGISTER";
 
     private final MemberRegistration registration;
+    private final ReceptionTokens receptionTokens;
     private final VisitorSession visitors;
     private final PendingRegistrations pending;
 
-    public MemberRegistrationController(MemberRegistration registration, VisitorSession visitors,
+    public MemberRegistrationController(MemberRegistration registration, ReceptionTokens receptionTokens,
+                                        VisitorSession visitors,
                                         PendingRegistrations pending) {
         this.registration = registration;
+        this.receptionTokens = receptionTokens;
         this.visitors = visitors;
         this.pending = pending;
     }
@@ -66,31 +72,47 @@ public class MemberRegistrationController {
     @PostMapping("/members/new/confirm")
     public String confirm(@ModelAttribute MemberRegistrationForm form,
                           @RequestParam(name = VisitorSession.CSRF_PARAMETER, required = false) String csrf,
+                          @RequestParam(name = VisitorSession.RECEIPT_PARAMETER, required = false) String receiptToken,
                           HttpServletRequest request, HttpServletResponse response, Model model) {
-        var visitor = visitor(request, response);
+        var visitor = visitors.resolve(request, response);
         visitors.requireCsrf(visitor, csrf);
+        if (!receptionTokens.consume(visitor.sessionId(), CONFIRM_ACTION, receiptToken)) {
+            return "redirect:/members/new";
+        }
         var prepared = registration.prepare(form.toInput());
         if (prepared.pending() == null) {
             return showInput(model, visitor, form, prepared.errors());
+        }
+        if (visitor.isLoggedIn()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
         pending.put(visitor.sessionId(), prepared.pending());
         noStore(response);
         model.addAttribute("member", prepared.pending().member());
         model.addAttribute("genderLabel", prepared.pending().member().gender().label());
         model.addAttribute("csrfToken", visitors.csrfToken(visitor));
+        model.addAttribute("receiptToken", receptionTokens.issue(visitor.sessionId(), REGISTER_ACTION));
         return VIEW_CONFIRM;
     }
 
     @PostMapping("/members")
     public String register(@RequestParam(name = VisitorSession.CSRF_PARAMETER, required = false) String csrf,
+                           @RequestParam(name = VisitorSession.RECEIPT_PARAMETER, required = false)
+                               String receiptToken,
                            HttpServletRequest request, HttpServletResponse response, Model model) {
         var visitor = visitor(request, response);
         visitors.requireCsrf(visitor, csrf);
-        var waiting = pending.take(visitor.sessionId());
+        var waiting = pending.get(visitor.sessionId());
         if (waiting.isEmpty()) {
             return "redirect:/members/new";
         }
-        RegistrationResult result = registration.register(waiting.get());
+        var accepted = receptionTokens.execute(visitor.sessionId(), REGISTER_ACTION, receiptToken,
+            () -> registration.register(waiting.get()));
+        if (accepted.isEmpty()) {
+            return "redirect:/members/new";
+        }
+        pending.remove(visitor.sessionId(), waiting.get());
+        RegistrationResult result = accepted.get();
         if (result instanceof RegistrationResult.Rejected rejected) {
             return showInput(model, visitor, MemberRegistrationForm.from(waiting.get().member()),
                 rejected.errors());
@@ -104,6 +126,7 @@ public class MemberRegistrationController {
         model.addAttribute("loggedIn", current.isLoggedIn());
         if (current.isLoggedIn()) {
             model.addAttribute("csrfToken", visitors.csrfToken(current));
+            model.addAttribute("logoutReceiptToken", receptionTokens.issue(current.sessionId(), "LOGOUT"));
         }
         return VIEW_COMPLETE;
     }
@@ -127,6 +150,7 @@ public class MemberRegistrationController {
         model.addAttribute("form", form.withoutPasswords());
         model.addAttribute("genders", List.of(Gender.values()));
         model.addAttribute("csrfToken", visitors.csrfToken(visitor));
+        model.addAttribute("receiptToken", receptionTokens.issue(visitor.sessionId(), CONFIRM_ACTION));
         model.addAttribute("errorHeadline", errors.hasErrors() ? errors.headline() : null);
         model.addAttribute("fieldErrors", fieldErrors);
         model.addAttribute("errorSummary", summary);

@@ -21,6 +21,7 @@ abstract class LoginWebTestSupport {
 
     private static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine");
     private static final Pattern CSRF = Pattern.compile("name=\"_csrf\" value=\"([^\"]+)\"");
+    private static final Pattern RECEIPT = Pattern.compile("name=\"_receiptToken\" value=\"([^\"]+)\"");
 
     static {
         POSTGRES.start();
@@ -37,7 +38,7 @@ abstract class LoginWebTestSupport {
     @Autowired JdbcTemplate jdbc;
     @Autowired PasswordHasher hasher;
 
-    record Visit(Cookie session, String csrf, String returnTo) {
+    record Visit(Cookie session, String csrf, String receiptToken, String returnTo) {
     }
 
     Visit open(String returnTo) throws Exception {
@@ -47,19 +48,33 @@ abstract class LoginWebTestSupport {
         }
         MvcResult result = mvc.perform(request).andReturn();
         assertThat(result.getResponse().getStatus()).isEqualTo(200);
-        return new Visit(result.getResponse().getCookie(VisitorSession.COOKIE_NAME), csrf(result),
+        return new Visit(result.getResponse().getCookie(VisitorSession.COOKIE_NAME), csrf(result), receiptToken(result),
             returnTo == null ? "/login" : returnTo);
+    }
+
+    Visit refresh(Visit visit) throws Exception {
+        MvcResult result = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/login")
+                .cookie(visit.session()).param("returnTo", visit.returnTo()))
+            .andReturn();
+        return new Visit(visit.session(), csrf(result), receiptToken(result), visit.returnTo());
     }
 
     MockHttpServletRequestBuilder login(Visit visit, String email, String password) {
         return org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/login")
             .cookie(visit.session()).param("_csrf", visit.csrf())
+            .param("_receiptToken", visit.receiptToken())
             .param("returnTo", visit.returnTo())
             .param("email", email).param("password", password);
     }
 
     String csrf(MvcResult result) throws Exception {
         Matcher matcher = CSRF.matcher(result.getResponse().getContentAsString());
+        assertThat(matcher.find()).isTrue();
+        return matcher.group(1);
+    }
+
+    String receiptToken(MvcResult result) throws Exception {
+        Matcher matcher = RECEIPT.matcher(result.getResponse().getContentAsString());
         assertThat(matcher.find()).isTrue();
         return matcher.group(1);
     }

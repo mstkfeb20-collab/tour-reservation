@@ -45,17 +45,19 @@ public final class Authenticator {
             return result;
         }
         EmailAddress normalized = EmailAddress.normalize(email);
-        LoginResult result = tx.required(() -> {
+        return tx.required(() -> {
             Optional<Credential> found = store.lockByEmail(normalized.value());
+            LoginResult result;
             if (found.isEmpty()) {
                 // 会員の有無を応答時間で見分けられないよう、同じ照合の仕事をする
                 hasher.matches(rawPassword == null ? "" : rawPassword, absentMemberHash);
-                return failure();
+                result = failure();
+            } else {
+                result = authenticate(found.get(), rawPassword, oldSessionId);
             }
-            return authenticate(found.get(), rawPassword, oldSessionId);
+            tx.afterCommit(() -> logOperation(result));
+            return result;
         });
-        logOperation(result);
-        return result;
     }
 
     private void logOperation(LoginResult result) {

@@ -155,11 +155,13 @@ class SecurityCommonTest {
 
     @Test
     @Tag("S-12-001/D-03008/1")
-    @DisplayName("整数だけを受け付け、符号・小数・指数表記・空白・全角を拒否する")
+    @Tag("S-12-001/D-03012/2")
+    @DisplayName("整数だけを受け付け、全角数字を半角に正規化する")
     void wholeNumbers() {
         assertThat(WholeNumberInput.parse("0")).isEqualTo(OptionalLong.of(0));
         assertThat(WholeNumberInput.parse("80000")).isEqualTo(OptionalLong.of(80000));
-        for (String bad : new String[] {"-1", "+1", "1.5", "1e3", "1E3", " 1", "1 ", "１", "", "0x10", "1,000"}) {
+        assertThat(WholeNumberInput.parse("８００００")).isEqualTo(OptionalLong.of(80000));
+        for (String bad : new String[] {"-1", "+1", "1.5", "1e3", "1E3", " 1", "1 ", "", "0x10", "1,000"}) {
             assertThat(WholeNumberInput.parse(bad)).as(bad).isEmpty();
         }
         assertThat(WholeNumberInput.parse("9".repeat(19))).isEmpty();

@@ -2,6 +2,7 @@ package com.example.domain.auth;
 
 import com.example.domain.input.ErrorSummary;
 import com.example.domain.input.ErrorSummary.FieldError;
+import com.example.domain.input.InputNormalizer;
 import com.example.domain.message.MessageId;
 import java.util.ArrayList;
 import java.util.List;
@@ -31,7 +32,7 @@ public final class LoginInputRules {
         if (input == null) {
             return false;
         }
-        String value = input.strip();
+        String value = InputNormalizer.strippedText(input).orElse("");
         if (value.isEmpty() || value.length() > 254) {
             return false;
         }

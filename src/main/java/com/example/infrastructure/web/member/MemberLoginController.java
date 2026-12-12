@@ -2,6 +2,7 @@ package com.example.infrastructure.web.member;
 
 import com.example.application.auth.Authenticator;
 import com.example.application.auth.LoginResult;
+import com.example.application.session.ReceptionTokens;
 import com.example.application.session.SharedSessions;
 import com.example.domain.auth.LoginInputRules;
 import com.example.domain.code.SessionEndReason;
@@ -27,16 +28,21 @@ import org.springframework.web.server.ResponseStatusException;
 public class MemberLoginController {
 
     static final String VIEW_INPUT = "member/login/input";
+    private static final String LOGIN_ACTION = "LOGIN";
+    private static final String LOGOUT_ACTION = "LOGOUT";
     // Replace with SC-01 when its route exists.
     private static final String DEFAULT_DESTINATION = "/login";
 
     private final Authenticator authenticator;
     private final SharedSessions sessions;
+    private final ReceptionTokens receptionTokens;
     private final VisitorSession visitors;
 
-    public MemberLoginController(Authenticator authenticator, SharedSessions sessions, VisitorSession visitors) {
+    public MemberLoginController(Authenticator authenticator, SharedSessions sessions, ReceptionTokens receptionTokens,
+                                 VisitorSession visitors) {
         this.authenticator = authenticator;
         this.sessions = sessions;
+        this.receptionTokens = receptionTokens;
         this.visitors = visitors;
     }
 
@@ -46,6 +52,8 @@ public class MemberLoginController {
                         HttpServletRequest request, HttpServletResponse response, Model model) {
         var visitor = visitors.resolve(request, response);
         noStore(response);
+        model.addAttribute("logoutReceiptToken",
+            visitor.isLoggedIn() ? receptionTokens.issue(visitor.sessionId(), LOGOUT_ACTION) : null);
         return showInput(model, visitor, LoginForm.blank(), ErrorSummary.none(),
             retry ? MessageId.E_00004 : null, safeReturnTo(returnTo));
     }
@@ -54,14 +62,12 @@ public class MemberLoginController {
     public String login(@ModelAttribute LoginForm form,
                         @RequestParam(name = "returnTo", required = false) String returnTo,
                         @RequestParam(name = VisitorSession.CSRF_PARAMETER, required = false) String csrf,
+                        @RequestParam(name = VisitorSession.RECEIPT_PARAMETER, required = false) String receiptToken,
                         HttpServletRequest request, HttpServletResponse response, Model model) {
         var visitor = visitors.resolve(request, response);
         if (!visitors.hasValidCsrf(visitor, csrf)) {
             noStore(response);
             return "redirect:/login?retry=1";
-        }
-        if (visitor.isLoggedIn()) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
         String destination = safeReturnTo(returnTo);
         ErrorSummary errors = LoginInputRules.validate(form.email(), form.password());
@@ -69,8 +75,17 @@ public class MemberLoginController {
             noStore(response);
             return showInput(model, visitor, form, errors, null, destination);
         }
+        if (visitor.isLoggedIn()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
 
-        LoginResult result = authenticator.login(form.email(), form.password(), visitor.sessionId());
+        var accepted = receptionTokens.execute(visitor.sessionId(), LOGIN_ACTION, receiptToken,
+            () -> authenticator.login(form.email(), form.password(), visitor.sessionId()));
+        if (accepted.isEmpty()) {
+            noStore(response);
+            return "redirect:/login?retry=1";
+        }
+        LoginResult result = accepted.get();
         if (result instanceof LoginResult.Failure failure) {
             noStore(response);
             return showInput(model, visitor, form, ErrorSummary.none(), failure.message(), destination);
@@ -83,13 +98,19 @@ public class MemberLoginController {
 
     @PostMapping("/logout")
     public String logout(@RequestParam(name = VisitorSession.CSRF_PARAMETER, required = false) String csrf,
+                         @RequestParam(name = VisitorSession.RECEIPT_PARAMETER, required = false) String receiptToken,
                          HttpServletRequest request, HttpServletResponse response) {
         var visitor = visitors.resolve(request, response);
         if (!visitors.hasValidCsrf(visitor, csrf) || !visitor.isLoggedIn()) {
             noStore(response);
             return "redirect:/login?retry=1";
         }
-        sessions.end(visitor.sessionId(), SessionEndReason.LOGOUT, Long.toString(visitor.memberId()));
+        var accepted = receptionTokens.execute(visitor.sessionId(), LOGOUT_ACTION, receiptToken,
+            () -> sessions.end(visitor.sessionId(), SessionEndReason.LOGOUT, Long.toString(visitor.memberId())));
+        if (accepted.isEmpty()) {
+            noStore(response);
+            return "redirect:/login?retry=1";
+        }
         visitors.clearSessionCookie(response);
         noStore(response);
         return "redirect:" + DEFAULT_DESTINATION;
@@ -108,6 +129,7 @@ public class MemberLoginController {
         model.addAttribute("loginError", loginError == null ? null : loginError.text());
         model.addAttribute("loggedIn", visitor.isLoggedIn());
         model.addAttribute("returnTo", returnTo);
+        model.addAttribute("receiptToken", receptionTokens.issue(visitor.sessionId(), LOGIN_ACTION));
         return VIEW_INPUT;
     }
 

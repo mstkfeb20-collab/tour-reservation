@@ -10,6 +10,9 @@ import com.example.domain.code.SessionStatus;
 import com.example.domain.session.SessionIds;
 import com.example.domain.session.SessionPolicy;
 import com.example.domain.session.SessionStore;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
@@ -18,6 +21,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 
 class SharedSessionsTest {
 
@@ -80,6 +84,7 @@ class SharedSessionsTest {
     }
 
     @Test
+    @Tag("S-14-001/D-11011/3")
     @DisplayName("セッションIDは平文を保存せず、ハッシュ（小文字16進64文字）だけを保存する")
     void storesOnlyHash() {
         String id = sessions.start(10L, "u");
@@ -92,8 +97,33 @@ class SharedSessionsTest {
     }
 
     @Test
+    @Tag("S-14-001/D-11011/5")
+    @DisplayName("共有セッションの処理ログにIDの平文・ハッシュを含めない")
+    void doesNotLogSessionIdentifiers() {
+        Logger logger = (Logger) LoggerFactory.getLogger("app");
+        ListAppender<ILoggingEvent> captured = new ListAppender<>();
+        captured.start();
+        logger.addAppender(captured);
+        try {
+            String id = sessions.start(12L, "test");
+            String hash = SessionIds.hash(id);
+            sessions.check(id, "test");
+            sessions.end(id, SessionEndReason.LOGOUT, "test");
+
+            assertThat(captured.list)
+                .noneMatch(event -> event.getFormattedMessage().contains(id)
+                    || event.getFormattedMessage().contains(hash));
+        } finally {
+            logger.detachAppender(captured);
+            captured.stop();
+        }
+    }
+
+    @Test
     @Tag("REQ-22002")
     @Tag("S-26-002/D-15003/3")
+    @Tag("S-14-001/D-11011/1")
+    @Tag("S-14-001/D-11011/4")
     @DisplayName("無操作30分は、29分59秒は有効、ちょうど30分は失効")
     void idleBoundary() {
         String id = sessions.start(1L, "u");
@@ -107,6 +137,7 @@ class SharedSessionsTest {
     @Test
     @Tag("REQ-22002")
     @Tag("S-26-002/D-15003/3")
+    @Tag("S-14-001/D-11011/4")
     @DisplayName("失効を見つけたら ENDED に更新してコミットし、そのうえで拒否する（点検から S-16-019）")
     void expiryEndsRowThenRejects() {
         String id = sessions.start(1L, "u");
@@ -148,6 +179,7 @@ class SharedSessionsTest {
     }
 
     @Test
+    @Tag("S-14-001/D-11011/1")
     @DisplayName("利用者の操作で指定できる終了理由はログアウト・退会・ブラウザ終了だけ")
     void userReasons() {
         String id = sessions.start(1L, "u");

@@ -43,11 +43,13 @@ class LoginScreenTest extends LoginWebTestSupport {
         assertThat(empty).contains("メールアドレス：入力内容を確認してください。")
             .contains("パスワード：入力内容を確認してください。");
 
+        visit = refresh(visit);
         String invalidEmail = mvc.perform(login(visit, "not-an-email", "Passw0rd!"))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertThat(invalidEmail).contains("メールアドレス：入力内容を確認してください。")
             .doesNotContain("Passw0rd!");
 
+        visit = refresh(visit);
         String missingPassword = mvc.perform(login(visit, "user@example.com", ""))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertThat(missingPassword).contains("パスワード：入力内容を確認してください。");

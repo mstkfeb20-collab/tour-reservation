@@ -34,6 +34,7 @@ class LoginReturnTest extends LoginWebTestSupport {
 
         var result = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/login")
                 .cookie(visitor).param("_csrf", csrf(loginPage))
+                .param("_receiptToken", receiptToken(loginPage))
                 .param("email", "return@example.com").param("password", "Passw0rd!"))
             .andExpect(status().is3xxRedirection()).andReturn();
 
