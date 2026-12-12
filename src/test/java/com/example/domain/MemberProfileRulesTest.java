@@ -36,6 +36,12 @@ class MemberProfileRulesTest {
             case "firstNameKana" -> new MemberProfileInput(in.lastName(), in.firstName(), in.lastNameKana(), value,
                 in.birthDate(), in.gender(), in.postalCode(), in.address(), in.phone(), in.email(),
                 in.currentPassword(), in.password(), in.passwordConfirm());
+            case "birthDate" -> new MemberProfileInput(in.lastName(), in.firstName(), in.lastNameKana(),
+                in.firstNameKana(), value, in.gender(), in.postalCode(), in.address(), in.phone(), in.email(),
+                in.currentPassword(), in.password(), in.passwordConfirm());
+            case "gender" -> new MemberProfileInput(in.lastName(), in.firstName(), in.lastNameKana(),
+                in.firstNameKana(), in.birthDate(), value, in.postalCode(), in.address(), in.phone(), in.email(),
+                in.currentPassword(), in.password(), in.passwordConfirm());
             case "address" -> new MemberProfileInput(in.lastName(), in.firstName(), in.lastNameKana(),
                 in.firstNameKana(), in.birthDate(), in.gender(), in.postalCode(), value, in.phone(), in.email(),
                 in.currentPassword(), in.password(), in.passwordConfirm());
@@ -92,6 +98,22 @@ class MemberProfileRulesTest {
             assertThat(validate(in -> with(in, "postalCode", value)).isValid()).as(value).isFalse();
             assertThat(validate(in -> with(in, "phone", value)).isValid()).as(value).isFalse();
         }
+    }
+
+    @Test
+    @Tag("S-26-003/D-15001/1")
+    @DisplayName("会員情報の必須項目と性別コードを検査する")
+    void requiresEveryProfileFieldAndKnownGender() {
+        for (String field : new String[] {"lastName", "firstName", "lastNameKana", "firstNameKana", "birthDate",
+            "gender", "postalCode", "address", "phone", "email"}) {
+            var result = validate(in -> with(in, field, ""));
+            assertThat(result.isValid()).as(field).isFalse();
+            assertThat(result.errors().errors()).extracting(error -> error.fieldName()).contains(field);
+        }
+        assertThat(validate(in -> with(in, "gender", "OTHER")).isValid()).isFalse();
+        assertThat(validate(in -> with(in, "email", "not-an-email")).isValid()).isFalse();
+        assertThat(validate(in -> with(in, "lastName", "山\u0000田")).isValid()).isFalse();
+        assertThat(validate(in -> with(in, "address", "東京\n都")).isValid()).isFalse();
     }
 
     @Test

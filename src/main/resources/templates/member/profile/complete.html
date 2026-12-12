@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/common :: head('会員情報変更の完了')}"></head>
+<body>
+<header th:replace="~{fragments/common :: authenticated-header}"></header>
+<main>
+  <h1>会員情報変更が完了しました</h1>
+  <p>会員情報を変更しました。</p>
+  <p><a href="/mypage" th:href="@{/mypage}">マイページへ戻る</a></p>
+</main>
+</body>
+</html>

@@ -25,9 +25,9 @@ public final class MemberProfileRules {
     public static final String ADDRESS = "address";
     public static final String PHONE = "phone";
     public static final String EMAIL = "email";
-    public static final String CURRENT_PASSWORD = "currentPassword";
-    public static final String PASSWORD = "password";
-    public static final String PASSWORD_CONFIRM = "passwordConfirm";
+    public static final String CURRENT_PW_FIELD = "currentPassword";
+    public static final String PW_FIELD = "password";
+    public static final String PW_CONFIRM_FIELD = "passwordConfirm";
 
     private static final int NAME_MAX = 50;
     private static final int ADDRESS_MAX = 255;
@@ -53,16 +53,16 @@ public final class MemberProfileRules {
         boolean changesPassword = in.password() != null && !in.password().isEmpty();
         if (changesPassword) {
             if (!com.example.domain.auth.NewPassword.isAcceptable(in.password())) {
-                errors.add(error(PASSWORD));
+                errors.add(error(PW_FIELD));
             }
             if (in.passwordConfirm() == null || !in.password().equals(in.passwordConfirm())) {
-                errors.add(error(PASSWORD_CONFIRM));
+                errors.add(error(PW_CONFIRM_FIELD));
             }
             if (in.currentPassword() == null || in.currentPassword().isEmpty()) {
-                errors.add(error(CURRENT_PASSWORD));
+                errors.add(error(CURRENT_PW_FIELD));
             }
         } else if (in.passwordConfirm() != null && !in.passwordConfirm().isEmpty()) {
-            errors.add(error(PASSWORD_CONFIRM));
+            errors.add(error(PW_CONFIRM_FIELD));
         }
         if (!errors.isEmpty()) {
             return new Result(null, new ErrorSummary(errors));

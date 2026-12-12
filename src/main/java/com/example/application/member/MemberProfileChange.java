@@ -10,8 +10,6 @@ import com.example.domain.member.MemberProfileRules;
 import com.example.domain.member.MemberProfileStore;
 import com.example.domain.member.MemberProfileStore.MemberProfileUpdate;
 import com.example.domain.member.NewMember;
-import com.example.domain.message.MessageId;
-import java.util.List;
 import java.util.Optional;
 
 /** 会員本人のプロフィールと任意のパスワードを変更する（S-22-003）。 */
@@ -46,10 +44,11 @@ public final class MemberProfileChange {
         var stored = members.findById(memberId).orElseThrow(() -> new IllegalStateException("会員がありません"));
         if (!LoginPassword.canMatch(input.currentPassword())
             || !hasher.matches(input.currentPassword(), stored.passwordHash())) {
-            return new MemberProfilePreparation(null, MemberProfileRules.fieldError(MemberProfileRules.CURRENT_PASSWORD));
+            return new MemberProfilePreparation(null,
+                MemberProfileRules.fieldError(MemberProfileRules.CURRENT_PW_FIELD));
         }
         if (!NewPassword.isAcceptable(input.password())) {
-            return new MemberProfilePreparation(null, MemberProfileRules.fieldError(MemberProfileRules.PASSWORD));
+            return new MemberProfilePreparation(null, MemberProfileRules.fieldError(MemberProfileRules.PW_FIELD));
         }
         return new MemberProfilePreparation(new PendingMemberChange(checked.member(),
             Optional.of(stored.passwordHash()), Optional.of(hasher.hash(input.password()))), ErrorSummary.none());
@@ -64,7 +63,7 @@ public final class MemberProfileChange {
                 case EMAIL_ALREADY_REGISTERED -> new MemberProfileChangeResult(null,
                     MemberProfileRules.fieldError(MemberProfileRules.EMAIL));
                 case PASSWORD_CHANGED -> new MemberProfileChangeResult(null,
-                    MemberProfileRules.fieldError(MemberProfileRules.CURRENT_PASSWORD));
+                    MemberProfileRules.fieldError(MemberProfileRules.CURRENT_PW_FIELD));
                 case MEMBER_NOT_FOUND -> throw new IllegalStateException("会員がありません");
             };
         });

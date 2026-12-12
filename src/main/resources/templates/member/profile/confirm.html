@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/common :: head('会員情報変更の確認')}"></head>
+<body>
+<header th:replace="~{fragments/common :: authenticated-header}"></header>
+<main>
+  <h1>会員情報変更の確認</h1>
+  <p>入力 → 確認 → 完了</p>
+  <dl>
+    <dt>氏名（漢字）</dt><dd th:text="${member.lastName()} + ' ' + ${member.firstName()}">山田 太郎</dd>
+    <dt>氏名（カナ）</dt><dd th:text="${member.lastNameKana()} + ' ' + ${member.firstNameKana()}">ヤマダ タロウ</dd>
+    <dt>生年月日</dt><dd th:text="${member.birthDate()}">1980-01-01</dd>
+    <dt>性別</dt><dd th:text="${genderLabel}">男性</dd>
+    <dt>郵便番号</dt><dd th:text="${member.postalCode()}">1000001</dd>
+    <dt>住所</dt><dd th:text="${member.address()}">東京都千代田区</dd>
+    <dt>電話番号</dt><dd th:text="${member.phone()}">0312345678</dd>
+    <dt>メールアドレス</dt><dd th:text="${member.email()}">taro@example.com</dd>
+    <dt>パスワード</dt><dd th:text="${passwordChangeRequested ? '変更する' : '変更しない'}">変更しない</dd>
+  </dl>
+  <form method="post" action="/members/profile/update" th:action="@{/members/profile/update}"
+        onsubmit="var b=this.querySelector('button[type=submit]'); if (b.disabled) { return false; } b.disabled=true;">
+    <input type="hidden" name="_csrf" th:value="${csrfToken}">
+    <input type="hidden" name="_receiptToken" th:value="${receiptToken}">
+    <button type="submit">会員情報を変更する</button>
+  </form>
+  <p><a href="/members/profile" th:href="@{/members/profile}">入力に戻る</a></p>
+</main>
+</body>
+</html>

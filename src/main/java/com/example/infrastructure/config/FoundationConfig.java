@@ -17,8 +17,8 @@ import com.example.application.tx.TransactionBoundary;
 import com.example.domain.auth.CredentialStore;
 import com.example.domain.auth.PasswordHasher;
 import com.example.domain.lock.RowLocker;
-import com.example.domain.member.MemberStore;
 import com.example.domain.member.MemberProfileStore;
+import com.example.domain.member.MemberStore;
 import com.example.domain.outbound.OutboundRequestStore;
 import com.example.domain.reservation.ReservationParameters;
 import com.example.infrastructure.auth.BCryptPasswordHasher;
@@ -159,12 +159,7 @@ public class FoundationConfig {
     }
 
     @Bean
-    public MemberStore memberStore(JdbcTemplate jdbc) {
-        return new JdbcMemberStore(jdbc);
-    }
-
-    @Bean
-    public MemberProfileStore memberProfileStore(JdbcTemplate jdbc) {
+    public JdbcMemberStore memberStore(JdbcTemplate jdbc) {
         return new JdbcMemberStore(jdbc);
     }
 
