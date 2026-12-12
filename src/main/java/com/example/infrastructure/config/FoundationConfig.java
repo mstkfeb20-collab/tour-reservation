@@ -18,6 +18,7 @@ import com.example.domain.auth.PasswordHasher;
 import com.example.domain.lock.RowLocker;
 import com.example.domain.member.MemberStore;
 import com.example.domain.outbound.OutboundRequestStore;
+import com.example.domain.reservation.ReservationParameters;
 import com.example.infrastructure.auth.BCryptPasswordHasher;
 import com.example.infrastructure.auth.JdbcCredentialStore;
 import com.example.infrastructure.log.LogStorageMonitor;
@@ -66,6 +67,17 @@ public class FoundationConfig {
     @Bean
     public BankCalendar bankCalendar(BankHolidayRepository holidays) {
         return new BankCalendar(holidays::existsById);
+    }
+
+    @Bean
+    public ReservationParameters reservationParameters(
+        @Value("${app.reservation.booking-days-before-departure}") int bookingDaysBeforeDeparture,
+        @Value("${app.reservation.bank-transfer-days-before-departure}") int bankTransferDaysBeforeDeparture,
+        @Value("${app.reservation.payment-due-days-after-reservation}") int paymentDueDaysAfterReservation,
+        @Value("${app.reservation.payment-due-days-before-departure}") int paymentDueDaysBeforeDeparture,
+        @Value("${app.reservation.departure-decision-days-before-departure}") int departureDecisionDaysBeforeDeparture) {
+        return new ReservationParameters(bookingDaysBeforeDeparture, bankTransferDaysBeforeDeparture,
+            paymentDueDaysAfterReservation, paymentDueDaysBeforeDeparture, departureDecisionDaysBeforeDeparture);
     }
 
     @Bean

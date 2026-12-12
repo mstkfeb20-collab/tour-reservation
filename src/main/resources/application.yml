@@ -20,6 +20,12 @@ spring:
     enabled: true
     locations: classpath:db/migration
 app:
+  reservation:
+    booking-days-before-departure: ${RESERVATION_BOOKING_DAYS_BEFORE_DEPARTURE:10}
+    bank-transfer-days-before-departure: ${RESERVATION_BANK_TRANSFER_DAYS_BEFORE_DEPARTURE:21}
+    payment-due-days-after-reservation: ${RESERVATION_PAYMENT_DUE_DAYS_AFTER_RESERVATION:7}
+    payment-due-days-before-departure: ${RESERVATION_PAYMENT_DUE_DAYS_BEFORE_DEPARTURE:15}
+    departure-decision-days-before-departure: ${RESERVATION_DEPARTURE_DECISION_DAYS_BEFORE_DEPARTURE:14}
   logging:
     capacity-check-interval: PT5M
   security:
