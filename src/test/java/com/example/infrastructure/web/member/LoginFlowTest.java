@@ -56,7 +56,7 @@ class LoginFlowTest extends LoginWebTestSupport {
         mvc.perform(post("/logout").cookie(authenticated).param("_csrf", csrf(page))
                 .param("_receiptToken", receiptToken(page)))
             .andExpect(status().is3xxRedirection())
-            .andExpect(result -> assertThat(result.getResponse().getHeader("Location")).isEqualTo("/login"))
+            .andExpect(result -> assertThat(result.getResponse().getHeader("Location")).isEqualTo("/tours"))
             .andExpect(result -> assertThat(result.getResponse().getCookie(VisitorSession.COOKIE_NAME).getMaxAge())
                 .isZero());
         assertThat(sessionStatus(authenticated.getValue())).isEqualTo("ENDED");
@@ -114,7 +114,7 @@ class LoginFlowTest extends LoginWebTestSupport {
         Visit valid = open(null);
         MvcResult success = mvc.perform(login(valid, " Case@EXAMPLE.COM ", PASSWORD))
             .andExpect(status().is3xxRedirection()).andReturn();
-        assertThat(success.getResponse().getHeader("Location")).isEqualTo("/login");
+        assertThat(success.getResponse().getHeader("Location")).isEqualTo("/tours");
 
         Visit invalid = open(null);
         String body = mvc.perform(login(invalid, "case@example.com", PASSWORD))
@@ -283,6 +283,6 @@ class LoginFlowTest extends LoginWebTestSupport {
 
         MvcResult result = mvc.perform(login(visit, "redirect@example.com", PASSWORD))
             .andExpect(status().is3xxRedirection()).andReturn();
-        assertThat(result.getResponse().getHeader("Location")).isEqualTo("/login");
+        assertThat(result.getResponse().getHeader("Location")).isEqualTo("/tours");
     }
 }

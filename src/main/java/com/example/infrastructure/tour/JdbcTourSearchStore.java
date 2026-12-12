@@ -113,13 +113,17 @@ public class JdbcTourSearchStore implements TourSearchStore {
         }
 
         MapSqlParameterSource parameters = new MapSqlParameterSource()
-            .addValue("tourId", tourId)
-            .addValue("departureFrom", departureFrom)
-            .addValue("departureTo", departureTo);
-        String dateFilter = """
-              AND (:departureFrom IS NULL OR departure_date >= :departureFrom)
-              AND (:departureTo IS NULL OR departure_date <= :departureTo)
-            """;
+            .addValue("tourId", tourId);
+        StringBuilder dateFilter = new StringBuilder();
+        if (departureFrom != null) {
+            dateFilter.append(" AND departure_date >= :departureFrom");
+            parameters.addValue("departureFrom", departureFrom);
+        }
+        if (departureTo != null) {
+            dateFilter.append(" AND departure_date <= :departureTo");
+            parameters.addValue("departureTo", departureTo);
+        }
+        dateFilter.append(' ');
         Long totalCount = jdbc.queryForObject("""
             SELECT COUNT(*)
             FROM departure
@@ -144,12 +148,22 @@ public class JdbcTourSearchStore implements TourSearchStore {
     private static MapSqlParameterSource parameters(TourSearchCriteria criteria, LocalDate earliest) {
         MapSqlParameterSource parameters = new MapSqlParameterSource()
             .addValue("earliestBookableDeparture", earliest)
-            .addValue("requiredSeats", criteria.requiredSeats())
-            .addValue("destinations", criteria.destinations())
-            .addValue("departureFrom", criteria.departureFrom())
-            .addValue("departureTo", criteria.departureTo())
-            .addValue("tourType", criteria.tourType() == null ? null : criteria.tourType().name())
-            .addValue("maximumAdultPrice", criteria.maximumAdultPrice());
+            .addValue("requiredSeats", criteria.requiredSeats());
+        if (!criteria.destinations().isEmpty()) {
+            parameters.addValue("destinations", criteria.destinations());
+        }
+        if (criteria.departureFrom() != null) {
+            parameters.addValue("departureFrom", criteria.departureFrom());
+        }
+        if (criteria.departureTo() != null) {
+            parameters.addValue("departureTo", criteria.departureTo());
+        }
+        if (criteria.tourType() != null) {
+            parameters.addValue("tourType", criteria.tourType().name());
+        }
+        if (criteria.maximumAdultPrice() != null) {
+            parameters.addValue("maximumAdultPrice", criteria.maximumAdultPrice());
+        }
         return parameters;
     }
 
@@ -158,12 +172,18 @@ public class JdbcTourSearchStore implements TourSearchStore {
         if (!criteria.destinations().isEmpty()) {
             sql.append(" AND t.destination IN (:destinations)");
         }
-        sql.append("""
-              AND (:departureFrom IS NULL OR d.departure_date >= :departureFrom)
-              AND (:departureTo IS NULL OR d.departure_date <= :departureTo)
-              AND (:tourType IS NULL OR t.tour_type = :tourType)
-              AND (:maximumAdultPrice IS NULL OR d.adult_price <= :maximumAdultPrice)
-            """);
+        if (criteria.departureFrom() != null) {
+            sql.append(" AND d.departure_date >= :departureFrom");
+        }
+        if (criteria.departureTo() != null) {
+            sql.append(" AND d.departure_date <= :departureTo");
+        }
+        if (criteria.tourType() != null) {
+            sql.append(" AND t.tour_type = :tourType");
+        }
+        if (criteria.maximumAdultPrice() != null) {
+            sql.append(" AND d.adult_price <= :maximumAdultPrice");
+        }
         return sql.toString();
     }
 

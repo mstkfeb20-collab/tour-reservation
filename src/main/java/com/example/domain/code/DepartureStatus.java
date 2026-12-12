@@ -26,6 +26,6 @@ public enum DepartureStatus implements Coded {
         if (!acceptsReservations(departureDate, today, bookingDaysBeforeDeparture)) {
             return "受付終了";
         }
-        return label();
+        return this == RECRUITING ? "受付中" : label();
     }
 }

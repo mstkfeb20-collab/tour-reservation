@@ -5,13 +5,11 @@ import com.example.application.tour.TourSearch;
 import com.example.domain.code.TourType;
 import com.example.domain.input.ErrorSummary;
 import com.example.domain.input.WholeNumberInput;
-import com.example.domain.message.MessageId;
 import com.example.domain.tour.DepartureInfo;
 import com.example.domain.tour.TourSearchInput;
 import com.example.infrastructure.web.VisitorSession;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -63,12 +61,20 @@ public class TourController {
         if (validation.isValid()) {
             var results = tours.search(validation.criteria());
             model.addAttribute("results", results);
+            model.addAttribute("tourResults", results.tours().stream().map(TourSearchResultView::from).toList());
             model.addAttribute("page", results.page());
             model.addAttribute("pageCount", results.pageCount());
+            long firstResult = (long) results.page() * 20 + 1;
+            model.addAttribute("resultFirst", firstResult);
+            model.addAttribute("resultLast",
+                Math.min(firstResult + results.tours().size() - 1, results.totalCount()));
         } else {
             model.addAttribute("results", null);
+            model.addAttribute("tourResults", List.of());
             model.addAttribute("page", 0);
             model.addAttribute("pageCount", 0);
+            model.addAttribute("resultFirst", 0);
+            model.addAttribute("resultLast", 0);
         }
         noStore(response);
         return "tour/search";
@@ -115,7 +121,8 @@ public class TourController {
 
     private static DepartureRowView departureRow(DepartureInfo departure, int adultCount, int childCount,
                                                   java.time.LocalDate today, int bookingDays) {
-        return new DepartureRowView(departure.departureId(), departure.departureDate(), departure.adultPrice(),
+        return new DepartureRowView(departure.departureId(), TourSearchResultView.format(departure.departureDate()),
+            departure.adultPrice(),
             departure.childPrice(), departure.remainingSeats(),
             departure.displayStatus(today, bookingDays),
             departure.acceptsReservations(today, bookingDays, adultCount, childCount, 0));
