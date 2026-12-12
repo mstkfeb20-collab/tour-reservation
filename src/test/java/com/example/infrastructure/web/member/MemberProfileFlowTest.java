@@ -7,6 +7,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.example.infrastructure.web.VisitorSession;
 import jakarta.servlet.http.Cookie;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -36,6 +38,28 @@ class MemberProfileFlowTest extends LoginWebTestSupport {
     private Cookie loginMember(String address) throws Exception {
         register(address, PASSWORD);
         return loginExistingMember(address);
+    }
+
+    private String renderProfileScreen() throws Exception {
+        Cookie session = loginMember(email("screen"));
+        return mvc.perform(get("/members/profile").cookie(session))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    }
+
+    private static List<String> labelIds(String html) {
+        Matcher matcher = Pattern.compile("<label\\s+for=\"([^\"]+)\"").matcher(html);
+        List<String> ids = new ArrayList<>();
+        while (matcher.find()) {
+            ids.add(matcher.group(1));
+        }
+        return ids;
+    }
+
+    private static String control(String html, String name) {
+        Matcher matcher = Pattern.compile("<(?:input|select)\\b(?=[^>]*\\bname=\"" + Pattern.quote(name)
+            + "\")[^>]*>").matcher(html);
+        assertThat(matcher.find()).as(name).isTrue();
+        return matcher.group().replaceAll("\\s+value=\"[^\"]*\"", "");
     }
 
     private Cookie loginExistingMember(String address) throws Exception {
@@ -83,6 +107,57 @@ class MemberProfileFlowTest extends LoginWebTestSupport {
 
     private long memberId(String address) {
         return jdbc.queryForObject("SELECT member_id FROM member WHERE email = ?", Long.class, address);
+    }
+
+    @Test
+    @Tag("S-21-003/D-02007/1")
+    @DisplayName("会員情報変更画面に性別の選択肢を表示する")
+    void showsGenderChoicesOnProfileScreen() throws Exception {
+        String body = renderProfileScreen();
+        int start = body.indexOf("<select id=\"gender\"");
+        int end = body.indexOf("</select>", start);
+
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+        assertThat(body.substring(start, end)).contains(
+            "<option value=\"MALE\"", ">男性</option>",
+            "<option value=\"FEMALE\"", ">女性</option>",
+            "<option value=\"NOT_DISCLOSED\"", ">回答しない</option>");
+    }
+
+    @Test
+    @Tag("S-21-003/D-03008/1")
+    @DisplayName("会員情報変更画面に数値入力欄を設けない")
+    void hasNoNumericInputOnProfileScreen() throws Exception {
+        String body = renderProfileScreen();
+
+        assertThat(Pattern.compile("<input\\b[^>]*\\btype=\"number\"").matcher(body).find()).isFalse();
+    }
+
+    @Test
+    @Tag("S-21-003/D-11012/1")
+    @DisplayName("会員情報変更画面にファイル入力欄を設けない")
+    void hasNoFileInputOnProfileScreen() throws Exception {
+        String body = renderProfileScreen();
+
+        assertThat(Pattern.compile("<input\\b[^>]*\\btype=\"file\"").matcher(body).find()).isFalse();
+    }
+
+    @Test
+    @Tag("S-21-003/D-02009/1")
+    @DisplayName("会員情報変更画面は会員登録と共通の入力レイアウトを使う")
+    void sharesMemberInputLayoutWithRegistrationScreen() throws Exception {
+        String profile = renderProfileScreen();
+        String registration = mvc.perform(get("/members/new")).andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString();
+        List<String> commonFields = List.of("lastName", "firstName", "lastNameKana", "firstNameKana",
+            "birthDate", "gender", "postalCode", "address", "phone", "email");
+
+        assertThat(labelIds(profile)).containsSubsequence(commonFields.toArray(String[]::new));
+        assertThat(labelIds(registration)).containsSubsequence(commonFields.toArray(String[]::new));
+        for (String field : commonFields) {
+            assertThat(control(profile, field)).isEqualTo(control(registration, field));
+        }
     }
 
     @Test
