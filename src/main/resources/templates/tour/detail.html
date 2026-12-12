@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/common :: head('ツアー詳細')}"></head>
+<body>
+<header th:replace="~{fragments/common :: public-header}"></header>
+<main>
+  <p>
+    <a th:href="@{/tours(destinations=${searchForm.destinations()},departureFrom=${searchForm.departureFrom()},departureTo=${searchForm.departureTo()},adultCount=${searchForm.adultCount()},childCount=${searchForm.childCount()},tourType=${searchForm.tourType()},maximumAdultPrice=${searchForm.maximumAdultPrice()},sortOrder=${searchForm.sortOrder()},page=${searchForm.page()})}">
+      ツアー検索へ戻る
+    </a>
+  </p>
+  <h1 th:text="${tour.tourName()}">ツアー名</h1>
+  <dl>
+    <dt>目的地</dt><dd th:text="${tour.destination()}">目的地</dd>
+    <dt>日数</dt><dd th:text="|${tour.days()}日間|">日数</dd>
+    <dt>区分</dt><dd th:text="${tour.tourType().label()}">区分</dd>
+  </dl>
+  <section aria-labelledby="itinerary-heading">
+    <h2 id="itinerary-heading">行程</h2>
+    <p th:text="${tour.itinerary()}">行程</p>
+  </section>
+  <section aria-labelledby="inclusions-heading">
+    <h2 id="inclusions-heading">含まれるもの</h2>
+    <p th:text="${tour.inclusions()}">含まれるもの</p>
+  </section>
+
+  <section aria-labelledby="departures-heading">
+    <h2 id="departures-heading">出発日</h2>
+    <div>
+      <label for="bookingAdultCount">大人</label>
+      <input type="number" id="bookingAdultCount" min="0" max="9" step="1"
+             th:value="${searchForm.adultCount()}">
+      <label for="bookingChildCount">子供</label>
+      <input type="number" id="bookingChildCount" min="0" max="9" step="1"
+             th:value="${searchForm.childCount()}">
+      <label for="bookingInfantCount">幼児</label>
+      <input type="number" id="bookingInfantCount" min="0" max="9" step="1" value="0">
+    </div>
+    <p th:if="${tour.totalDepartureCount() == 0}">条件に合う出発日はありません。</p>
+    <table th:if="${tour.totalDepartureCount() > 0}">
+      <thead>
+      <tr><th>出発日</th><th>大人料金</th><th>子供料金</th><th>残席</th><th>状態</th><th>予約</th></tr>
+      </thead>
+      <tbody>
+      <tr th:each="departure : ${departureRows}">
+        <td th:text="${departure.departureDate()}">出発日</td>
+        <td th:text="|${departure.adultPrice()}円|">大人料金</td>
+        <td th:text="|${departure.childPrice()}円|">子供料金</td>
+        <td th:text="${departure.remainingSeats()}">残席</td>
+        <td th:text="${departure.displayStatus()}">状態</td>
+        <td>
+          <form method="get" action="/reservations/new" th:action="@{/reservations/new}"
+                th:attr="data-booking-open=${departure.displayStatus() != '受付終了'},data-remaining-seats=${departure.remainingSeats()}"
+                onsubmit="var b=this.querySelector('button[type=submit]'); if (b.disabled) { return false; } b.disabled=true;">
+            <input type="hidden" name="departureId" th:value="${departure.departureId()}">
+            <input type="hidden" name="adultCount" class="adult-count"
+                   th:value="${searchForm.adultCount()}">
+            <input type="hidden" name="childCount" class="child-count"
+                   th:value="${searchForm.childCount()}">
+            <input type="hidden" name="infantCount" class="infant-count" value="0">
+            <button type="submit" th:disabled="${!departure.bookable()}">予約する</button>
+          </form>
+        </td>
+      </tr>
+      </tbody>
+    </table>
+    <nav th:if="${departurePageCount > 1}" aria-label="出発日ページ">
+      <a th:if="${departurePage > 0}"
+         th:href="@{/tours/{id}(id=${tour.tourId()},destinations=${searchForm.destinations()},departureFrom=${searchForm.departureFrom()},departureTo=${searchForm.departureTo()},adultCount=${searchForm.adultCount()},childCount=${searchForm.childCount()},tourType=${searchForm.tourType()},maximumAdultPrice=${searchForm.maximumAdultPrice()},sortOrder=${searchForm.sortOrder()},page=${searchForm.page()},departurePage=${departurePage - 1})}">
+        前へ
+      </a>
+      <span th:text="|${departurePage + 1} / ${departurePageCount}|">1 / 1</span>
+      <a th:if="${departurePage + 1 < departurePageCount}"
+         th:href="@{/tours/{id}(id=${tour.tourId()},destinations=${searchForm.destinations()},departureFrom=${searchForm.departureFrom()},departureTo=${searchForm.departureTo()},adultCount=${searchForm.adultCount()},childCount=${searchForm.childCount()},tourType=${searchForm.tourType()},maximumAdultPrice=${searchForm.maximumAdultPrice()},sortOrder=${searchForm.sortOrder()},page=${searchForm.page()},departurePage=${departurePage + 1})}">
+        次へ
+      </a>
+    </nav>
+  </section>
+</main>
+<script>
+  const adults = document.getElementById('bookingAdultCount');
+  const children = document.getElementById('bookingChildCount');
+  const infants = document.getElementById('bookingInfantCount');
+  const forms = document.querySelectorAll('form[data-booking-open]');
+  function updateBookingButtons() {
+    const adultCount = Number(adults.value);
+    const childCount = Number(children.value);
+    const infantCount = Number(infants.value);
+    const valid = Number.isInteger(adultCount) && Number.isInteger(childCount) && Number.isInteger(infantCount)
+      && adultCount >= 1 && childCount >= 0 && infantCount >= 0
+      && adultCount + childCount <= 9 && infantCount <= adultCount;
+    forms.forEach(form => {
+      form.querySelector('.adult-count').value = adults.value;
+      form.querySelector('.child-count').value = children.value;
+      form.querySelector('.infant-count').value = infants.value;
+      form.querySelector('button[type=submit]').disabled = !valid
+        || form.dataset.bookingOpen !== 'true'
+        || adultCount + childCount > Number(form.dataset.remainingSeats);
+    });
+  }
+  [adults, children, infants].forEach(input => input.addEventListener('input', updateBookingButtons));
+  updateBookingButtons();
+</script>
+</body>
+</html>

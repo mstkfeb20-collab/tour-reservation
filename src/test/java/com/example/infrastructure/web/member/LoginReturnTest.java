@@ -22,8 +22,9 @@ class LoginReturnTest extends LoginWebTestSupport {
     @Tag("REQ-21002")
     @Tag("S-26-002/D-15001/1")
     @Tag("S-21-002/D-02001/2")
-    @DisplayName("登録完了画面からログインし、指定なしでは現時点の既定先へ戻る")
-    void registrationLinkHasNoReturnToAndDefaultDestinationRemainsLogin() throws Exception {
+    @Tag("S-21-002/D-02001/3")
+    @DisplayName("登録完了画面からログインし、要求元がなければツアー検索へ移る")
+    void registrationLinkHasNoReturnToAndDefaultDestinationIsTourSearch() throws Exception {
         register("return@example.com", "Passw0rd!");
         MvcResult completion = mvc.perform(get("/members/complete")).andExpect(status().isOk()).andReturn();
         String completionBody = completion.getResponse().getContentAsString();
@@ -38,10 +39,10 @@ class LoginReturnTest extends LoginWebTestSupport {
                 .param("email", "return@example.com").param("password", "Passw0rd!"))
             .andExpect(status().is3xxRedirection()).andReturn();
 
-        assertThat(result.getResponse().getHeader("Location")).isEqualTo("/login");
+        assertThat(result.getResponse().getHeader("Location")).isEqualTo("/tours");
         Cookie authenticated = result.getResponse().getCookie(VisitorSession.COOKIE_NAME);
-        String body = mvc.perform(get("/login").cookie(authenticated))
+        String body = mvc.perform(get("/tours").cookie(authenticated))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        assertThat(body).contains("ログインしています。").contains("action=\"/logout\"");
+        assertThat(body).contains("ツアー検索").contains("ログアウト");
     }
 }
