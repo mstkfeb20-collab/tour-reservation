@@ -3,18 +3,22 @@
 レビューで指摘した人が1行ずつ追記する。月に1回、案件リーダーが見返してハーネスを直す（`harness/GUIDE.md#月次の見直し`）。
 
 - 防ぐ層: `設計`／`Lint`／`テスト`／`実行検証`／`文章`／`hooks` のどれか（`scripts/lint/common/rule-log-format.sh` が検査する）
-- 対応: 作ったLint・テスト・変えた設計のパス
+- 直す場所: `案件`（案件のファイルで直せる。`scripts/lint/domain/`・`proj-*` スキル・設計書・不変条件・コード）／`型`（tazuna のファイル。`base-*` スキル・共通の Lint・転記・レポート・CI・hooks。案件では直さず、標準化チームに渡す）
+- 対応: 作ったLint・テスト・変えた設計のパス。型の行は、渡したら「標準化チームへ: <tazuna の issue の URL>」、直った版を取り込んだら「tazuna vX.Y.Z: 直したファイル」
 
-| 日付 | 内容 | 原因 | 防ぐ層 | 対応 | 記録者 |
-| --- | --- | --- | --- | --- | --- |
-| 2026-12-08 | 共通の書類の業務の決まり153行が「候補（判定: 未）」のまま実装側に届かず、セッション切れが素の403になった（PR #72） | 転記が共通の業務の決まりを candidates に置き、誰も判定しなかった。出口判定も数えていなかった | 設計 | tazuna v0.19.0：共通の作業一覧の「全機能で守る決まり」に転記（scripts/design/transcribe.py） | Claude（案内役） |
-| 2026-12-11 | 設計書を直した PR が COMMON-011 をすり抜けた（#73・#84） | PR で変えた設計書を見る処理が、git の引用符付きの日本語のファイル名を取りこぼした | Lint | tazuna v0.20.0：scripts/design/review_record.py の design_changed（core.quotepath=off） | Claude（案内役） |
-| 2026-12-11 | 出口判定の後に数行直すだけで、設計書の全体の点検し直しを求められた | 点検に「差分だけを見る」手順がなかった | 文章 | tazuna v0.20.0：スキル base-design-review・base-tech-review の「差分の点検」、review_record.py scope・stamp --diff | Claude（案内役） |
-| 2026-12-11 | 受付トークンがセッションの削除で連鎖して消えるのに、ロックの順に入っておらず、デッドロックの元になる形だった（#80・#83） | 外部キーの連鎖（親→子）とロックの共通順を突き合わせる仕組みがなかった | Lint | tazuna v0.20.0：scripts/lint/common/lock_order.py（COMMON-013） | Claude（案内役） |
-| 2026-12-11 | 未対応の理由が「受付トークン」のように名前だけで、行き先が分からなかった（PR #76） | PR 本文の未対応の理由の書き方を確かめていない | Lint | tazuna v0.20.0：scripts/lint/common/pr_body.py（COMMON-014） | Claude（案内役） |
-| 2026-12-11 | 実装の PR が設計書と ID 設計を直接書き換えた（PR #80） | 設計の変更を設計の PR に分ける決まりが文章にもない | Lint | tazuna v0.20.0：scripts/lint/common/pr_body.py（COMMON-014 の警告）・.github/skills/base-task-workflow/SKILL.md | Claude（案内役） |
-| 2026-12-11 | 設計書で使うメッセージ ID を一覧に足し忘れやすい（E-00012 を足すとき） | メッセージ ID の参照と一覧（D-10001）を突き合わせていない | Lint | tazuna v0.20.0：scripts/lint/common/design_docs.py（COMMON-007） | Claude（案内役） |
-| 2026-12-11 | 入力時に確かめた振込の条件を、確定時に日付が変わったときに確かめ直していなかった（#84） | 技術の点検の「場面を当てる」に、入力から確定までに時刻・日付・在庫・状態が変わる場面がない | 文章 | tazuna v0.20.0：.github/skills/base-tech-review/SKILL.md（場面を当てる） | Claude（案内役） |
-| 2026-12-11 | 【土台の残り】#66 が大きすぎて、1回の作業で終わらなかった（PR #76） | issue の大きさを確かめずに Copilot に割り当てた | 文章 | tazuna v0.20.0：scripts/report/next.py（size_note） | Claude（案内役） |
-| 2026-12-11 | Copilot の続きの作業（@copilot のコメント）が PR 本文を更新できず、対応・未対応が記録から抜けた（PR #72・#81） | レポートが PR 本文だけを読む | 実行検証 | tazuna v0.20.0：scripts/report/report.py（with_comments）・.github/workflows/verify.yml | Claude（案内役） |
-| 2026-12-11 | 決済注文（payment_order）が仮押さえから連鎖するのに、ロックの順にない | COMMON-013 の警告で見つかった | 設計 | docs/design/S-11-001_方式設計書.md（D-06007/7）・S-22-015（D-06007/2） | Claude（案内役） |
+| 日付 | 内容 | 原因 | 防ぐ層 | 直す場所 | 対応 | 記録者 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-08 | 共通の書類の業務の決まり153行が「候補（判定: 未）」のまま実装側に届かず、セッション切れが素の403になった（PR #72） | 転記が共通の業務の決まりを candidates に置き、誰も判定しなかった。出口判定も数えていなかった | 設計 | 型 | tazuna v0.19.0：共通の作業一覧の「全機能で守る決まり」に転記（scripts/design/transcribe.py） | Claude（案内役） |
+| 2026-12-11 | 設計書を直した PR が COMMON-011 をすり抜けた（#73・#84） | PR で変えた設計書を見る処理が、git の引用符付きの日本語のファイル名を取りこぼした | Lint | 型 | tazuna v0.20.0：scripts/design/review_record.py の design_changed（core.quotepath=off） | Claude（案内役） |
+| 2026-12-11 | 出口判定の後に数行直すだけで、設計書の全体の点検し直しを求められた | 点検に「差分だけを見る」手順がなかった | 文章 | 型 | tazuna v0.20.0：スキル base-design-review・base-tech-review の「差分の点検」、review_record.py scope・stamp --diff | Claude（案内役） |
+| 2026-12-11 | 受付トークンがセッションの削除で連鎖して消えるのに、ロックの順に入っておらず、デッドロックの元になる形だった（#80・#83） | 外部キーの連鎖（親→子）とロックの共通順を突き合わせる仕組みがなかった | Lint | 型 | tazuna v0.20.0：scripts/lint/common/lock_order.py（COMMON-013） | Claude（案内役） |
+| 2026-12-11 | 未対応の理由が「受付トークン」のように名前だけで、行き先が分からなかった（PR #76） | PR 本文の未対応の理由の書き方を確かめていない | Lint | 型 | tazuna v0.20.0：scripts/lint/common/pr_body.py（COMMON-014） | Claude（案内役） |
+| 2026-12-11 | 実装の PR が設計書と ID 設計を直接書き換えた（PR #80） | 設計の変更を設計の PR に分ける決まりが文章にもない | Lint | 型 | tazuna v0.20.0：scripts/lint/common/pr_body.py（COMMON-014 の警告）・.github/skills/base-task-workflow/SKILL.md | Claude（案内役） |
+| 2026-12-11 | 設計書で使うメッセージ ID を一覧に足し忘れやすい（E-00012 を足すとき） | メッセージ ID の参照と一覧（D-10001）を突き合わせていない | Lint | 型 | tazuna v0.20.0：scripts/lint/common/design_docs.py（COMMON-007） | Claude（案内役） |
+| 2026-12-11 | 入力時に確かめた振込の条件を、確定時に日付が変わったときに確かめ直していなかった（#84） | 技術の点検の「場面を当てる」に、入力から確定までに時刻・日付・在庫・状態が変わる場面がない | 文章 | 型 | tazuna v0.20.0：.github/skills/base-tech-review/SKILL.md（場面を当てる） | Claude（案内役） |
+| 2026-12-11 | 【土台の残り】#66 が大きすぎて、1回の作業で終わらなかった（PR #76） | issue の大きさを確かめずに Copilot に割り当てた | 文章 | 型 | tazuna v0.20.0：scripts/report/next.py（size_note） | Claude（案内役） |
+| 2026-12-11 | Copilot の続きの作業（@copilot のコメント）が PR 本文を更新できず、対応・未対応が記録から抜けた（PR #72・#81） | レポートが PR 本文だけを読む | 実行検証 | 型 | tazuna v0.20.0：scripts/report/report.py（with_comments）・.github/workflows/verify.yml | Claude（案内役） |
+| 2026-12-11 | 決済注文（payment_order）が仮押さえから連鎖するのに、ロックの順にない | COMMON-013 の警告で見つかった | 設計 | 案件 | docs/design/S-11-001_方式設計書.md（D-06007/7）・S-22-015（D-06007/2） | Claude（案内役） |
+| 2026-12-12 | 開いている PR への続きの指示（設計の質問に答えた後）を出す手順が、案内役（この場の Claude）にしかなかった（PR #82） | 設計の相棒の手順に、実装からの質問に答える流れがなかった | 文章 | 型 | tazuna v0.21.0: .github/agents/design-partner.agent.md | Claude（案内役） |
+| 2026-12-12 | PR のドラフトを外しただけで、同じコミットのビルドとテスト（約13分）が走り直した（PR #82） | CI が ready_for_review・edited でもビルドしていた | 設計 | 型 | tazuna v0.22.0: .github/workflows/verify.yml | Claude（案内役） |
+| 2026-12-12 | 案件で見つかった型の穴を標準化チームに渡す道筋がなかった（案内役がその場で tazuna を直していた） | rule-log に直す場所がなく、型の行を拾う仕組みがなかった | 実行検証 | 型 | tazuna v0.23.0: scripts/report/next.py（--issue 型へ）・scripts/lint/common/rule-log-format.sh | Claude（案内役） |
