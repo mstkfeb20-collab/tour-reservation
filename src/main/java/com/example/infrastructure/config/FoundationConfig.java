@@ -5,6 +5,7 @@ import com.example.application.log.AppLogger;
 import com.example.application.log.OperationLogger;
 import com.example.application.member.MemberRegistration;
 import com.example.application.member.MemberProfileChange;
+import com.example.application.member.MemberWithdrawal;
 import com.example.application.outbound.OutboundPolicy;
 import com.example.application.outbound.OutboundRequests;
 import com.example.application.session.SharedSessions;
@@ -19,6 +20,7 @@ import com.example.domain.auth.PasswordHasher;
 import com.example.domain.lock.RowLocker;
 import com.example.domain.member.MemberProfileStore;
 import com.example.domain.member.MemberStore;
+import com.example.domain.member.MemberWithdrawalStore;
 import com.example.domain.outbound.OutboundRequestStore;
 import com.example.domain.reservation.ReservationParameters;
 import com.example.infrastructure.auth.BCryptPasswordHasher;
@@ -32,6 +34,7 @@ import com.example.domain.security.ReceptionTokenStore;
 import com.example.domain.time.BusinessTime;
 import com.example.domain.time.BankCalendar;
 import com.example.infrastructure.member.JdbcMemberStore;
+import com.example.infrastructure.member.JdbcMemberWithdrawalStore;
 import com.example.infrastructure.outbound.JdbcOutboundRequestStore;
 import com.example.infrastructure.persistence.BankHolidayRepository;
 import com.example.infrastructure.session.JdbcSessionStore;
@@ -167,6 +170,17 @@ public class FoundationConfig {
     public MemberProfileChange memberProfileChange(MemberProfileStore store, PasswordHasher hasher,
                                                    TransactionBoundary tx) {
         return new MemberProfileChange(store, hasher, tx);
+    }
+
+    @Bean
+    public MemberWithdrawalStore memberWithdrawalStore(JdbcTemplate jdbc) {
+        return new JdbcMemberWithdrawalStore(jdbc);
+    }
+
+    @Bean
+    public MemberWithdrawal memberWithdrawal(MemberWithdrawalStore store, PasswordHasher hasher,
+                                             TransactionBoundary tx, RowLocker locker, Clock clock) {
+        return new MemberWithdrawal(store, hasher, tx, locker, clock);
     }
 
     @Bean

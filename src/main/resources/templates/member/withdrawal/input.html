@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/common :: head('退会の確認')}"></head>
+<body>
+<header th:replace="~{fragments/common :: authenticated-header}"></header>
+<main>
+  <h1>退会の確認</h1>
+  <p>退会すると会員情報は削除されます。予約・参加者等は出発日から7年間保管され、退会後の削除要求には対応しません。</p>
+  <p>会員名：<span th:text="${memberName}">山田 太郎</span></p>
+  <div th:if="${errorMessage != null}" class="error" role="alert" th:text="${errorMessage}">入力内容を確認してください。</div>
+  <section th:if="${hasBlockingReservations}">
+    <h2>退会できない予約</h2>
+    <p>出発日前の未取消予約があるため、退会できません。</p>
+    <ul>
+      <li th:each="reservation : ${blockingReservations}">
+        <span th:text="${reservation.reservationNo()}">予約番号</span>
+        <span th:text="${reservation.tourName()}">ツアー名</span>
+        <span th:text="${reservation.departureDate()}">出発日</span>
+      </li>
+    </ul>
+  </section>
+  <form method="post" action="/members/withdrawal" th:action="@{/members/withdrawal}"
+        onsubmit="var b=this.querySelector('button[type=submit]'); if (b.disabled) { return false; } b.disabled=true;">
+    <input type="hidden" name="_csrf" th:value="${csrfToken}">
+    <input type="hidden" name="_receiptToken" th:value="${receiptToken}">
+    <input type="checkbox" id="confirmed" name="confirmed" value="true" required>
+    <label for="confirmed">退会すると会員情報が削除され、予約・参加者等が保管されることを確認しました</label>
+    <div>
+      <label for="currentPassword">現在のパスワード</label>
+      <input type="password" id="currentPassword" name="currentPassword" maxlength="64"
+             autocomplete="current-password" required>
+    </div>
+    <button type="submit" th:disabled="${hasBlockingReservations}">退会する</button>
+  </form>
+</main>
+</body>
+</html>

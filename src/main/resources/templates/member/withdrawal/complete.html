@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/common :: head('退会完了')}"></head>
+<body>
+<header th:replace="~{fragments/common :: public-header}"></header>
+<main>
+  <h1>退会が完了しました</h1>
+  <p>ログアウトしました。会員情報を削除し、予約・参加者等は出発日から7年間保管します。</p>
+  <p><a href="/tours" th:href="@{/tours}">ツアー検索へ</a></p>
+</main>
+</body>
+</html>
