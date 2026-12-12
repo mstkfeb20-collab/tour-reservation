@@ -22,3 +22,6 @@
 | 2026-12-12 | 開いている PR への続きの指示（設計の質問に答えた後）を出す手順が、案内役（この場の Claude）にしかなかった（PR #82） | 設計の相棒の手順に、実装からの質問に答える流れがなかった | 文章 | 型 | tazuna v0.21.0: .github/agents/design-partner.agent.md | Claude（案内役） |
 | 2026-12-12 | PR のドラフトを外しただけで、同じコミットのビルドとテスト（約13分）が走り直した（PR #82） | CI が ready_for_review・edited でもビルドしていた | 設計 | 型 | tazuna v0.22.0: .github/workflows/verify.yml | Claude（案内役） |
 | 2026-12-12 | 案件で見つかった型の穴を標準化チームに渡す道筋がなかった（案内役がその場で tazuna を直していた） | rule-log に直す場所がなく、型の行を拾う仕組みがなかった | 実行検証 | 型 | tazuna v0.23.0: scripts/report/next.py（--issue 型へ）・scripts/lint/common/rule-log-format.sh | Claude（案内役） |
+| 2026-12-12 | #96 で Copilot がテストを選んで流しただけで、土台の DB のテスト27件の起動失敗に気づかず「mvn verify 失敗（原因は未確認）」で止まった | 作業の手順に、全体で verify を通すことと失敗の原因の読み方がなかった | 文章 | 型 | tazuna v0.24.0: .github/skills/base-task-workflow/SKILL.md | Claude（案内役） |
+| 2026-12-12 | #97 で未対応の理由が指示文の見本の文字「行き先: 機能名の範囲」のまま書かれ、Lint を通った（実際はこの機能の画面の行） | COMMON-014 が「機能」という言葉だけで行き先ありと判定した | Lint | 型 | tazuna v0.24.0: scripts/lint/common/pr_body.py（見本の文字を止める） | Claude（案内役） |
+| 2026-12-12 | #72 で「ツアー検索の機能の範囲」として未対応にした行が、#94 の issue の下書きの「ほかの PR から回された行」に載らなかった | 下書きが S-xx-xxx・REQ-xxxxx のある理由しか拾わなかった | 実行検証 | 型 | tazuna v0.24.0: scripts/report/next.py（機能の名前でも拾う） | Claude（案内役） |
