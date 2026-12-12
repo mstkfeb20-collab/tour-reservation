@@ -30,8 +30,7 @@ public class MemberLoginController {
     static final String VIEW_INPUT = "member/login/input";
     private static final String LOGIN_ACTION = "LOGIN";
     private static final String LOGOUT_ACTION = "LOGOUT";
-    // Replace with SC-01 when its route exists.
-    private static final String DEFAULT_DESTINATION = "/login";
+    private static final String DEFAULT_DESTINATION = "/tours";
 
     private final Authenticator authenticator;
     private final SharedSessions sessions;

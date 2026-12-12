@@ -49,7 +49,7 @@ abstract class LoginWebTestSupport {
         MvcResult result = mvc.perform(request).andReturn();
         assertThat(result.getResponse().getStatus()).isEqualTo(200);
         return new Visit(result.getResponse().getCookie(VisitorSession.COOKIE_NAME), csrf(result), receiptToken(result),
-            returnTo == null ? "/login" : returnTo);
+            returnTo == null ? "/tours" : returnTo);
     }
 
     Visit refresh(Visit visit) throws Exception {

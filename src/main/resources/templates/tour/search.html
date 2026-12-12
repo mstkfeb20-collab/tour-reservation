@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/common :: head('ツアー検索')}"></head>
+<body>
+<header th:replace="~{fragments/common :: public-header}"></header>
+<main>
+  <h1>ツアー検索</h1>
+  <div th:replace="~{fragments/common :: error-summary}"></div>
+  <form method="get" action="/tours" th:action="@{/tours}"
+        onsubmit="var b=this.querySelector('button[type=submit]'); if (b.disabled) { return false; } b.disabled=true;">
+    <div>
+      <label for="destinations">目的地</label>
+      <select id="destinations" name="destinations" multiple>
+        <option th:each="destination : ${destinations}" th:value="${destination}"
+                th:text="${destination}" th:selected="${form.destinations().contains(destination)}">京都府</option>
+      </select>
+      <span th:replace="~{fragments/common :: field-error('destinations')}"></span>
+    </div>
+    <div>
+      <label for="departureFrom">出発日（開始）</label>
+      <input type="date" id="departureFrom" name="departureFrom" th:value="${form.departureFrom()}"
+             th:attr="min=${today}">
+      <span th:replace="~{fragments/common :: field-error('departureFrom')}"></span>
+      <label for="departureTo">出発日（終了）</label>
+      <input type="date" id="departureTo" name="departureTo" th:value="${form.departureTo()}"
+             th:attr="min=${today}">
+      <span th:replace="~{fragments/common :: field-error('departureTo')}"></span>
+    </div>
+    <div>
+      <label for="adultCount">大人</label>
+      <input type="number" id="adultCount" name="adultCount" min="0" max="9" step="1"
+             th:value="${form.adultCount()}">
+      <span th:replace="~{fragments/common :: field-error('adultCount')}"></span>
+      <label for="childCount">子供</label>
+      <input type="number" id="childCount" name="childCount" min="0" max="9" step="1"
+             th:value="${form.childCount()}">
+      <span th:replace="~{fragments/common :: field-error('childCount')}"></span>
+    </div>
+    <div>
+      <label for="tourType">ツアー区分</label>
+      <select id="tourType" name="tourType">
+        <option value="">指定なし</option>
+        <option th:each="type : ${tourTypes}" th:value="${type.name()}" th:text="${type.label()}"
+                th:selected="${form.tourType() == type.name()}">宿泊あり</option>
+      </select>
+      <span th:replace="~{fragments/common :: field-error('tourType')}"></span>
+    </div>
+    <div>
+      <label for="maximumAdultPrice">旅行代金の上限（大人1名・円）</label>
+      <input type="number" id="maximumAdultPrice" name="maximumAdultPrice" min="0" max="999999999" step="1"
+             th:value="${form.maximumAdultPrice()}">
+      <span th:replace="~{fragments/common :: field-error('maximumAdultPrice')}"></span>
+    </div>
+    <div>
+      <label for="sortOrder">並び順</label>
+      <select id="sortOrder" name="sortOrder">
+        <option value="DEPARTURE_DATE" th:selected="${form.sortOrder() == 'DEPARTURE_DATE'}">出発日の近い順</option>
+        <option value="PRICE" th:selected="${form.sortOrder() == 'PRICE'}">料金の安い順</option>
+      </select>
+      <span th:replace="~{fragments/common :: field-error('sortOrder')}"></span>
+    </div>
+    <button type="submit">検索</button>
+  </form>
+
+  <section aria-labelledby="results-heading" th:if="${results != null}">
+    <h2 id="results-heading">検索結果</h2>
+    <p th:if="${results.totalCount() == 0}">条件に合うツアーはありません。</p>
+    <p th:if="${results.totalCount() > 0}" th:text="|${results.totalCount()}件中 ${resultFirst}〜${resultLast}件|">
+      検索結果
+    </p>
+    <ul>
+      <li th:each="tour : ${tourResults}">
+        <h3>
+          <a th:href="@{/tours/{id}(id=${tour.tourId()},destinations=${form.destinations()},departureFrom=${form.departureFrom()},departureTo=${form.departureTo()},adultCount=${form.adultCount()},childCount=${form.childCount()},tourType=${form.tourType()},maximumAdultPrice=${form.maximumAdultPrice()},sortOrder=${form.sortOrder()},page=${page})}"
+             th:text="${tour.tourName()}">ツアー名</a>
+        </h3>
+        <p th:text="|${tour.destination()}・${tour.days()}日間・${tour.tourType()}|">目的地・日数・区分</p>
+        <p th:text="|大人料金 ${tour.lowestAdultPrice()}円〜 / 条件に合う出発日 ${tour.matchingDepartureCount()}件|">
+          最安料金・出発日数
+        </p>
+        <p>出発日:
+          <span th:each="departure,iter : ${tour.departureDates()}" th:text="|${departure}${iter.last ? '' : '、'}|">
+            出発日
+          </span>
+        </p>
+      </li>
+    </ul>
+    <nav th:if="${pageCount > 1}" aria-label="検索結果ページ">
+      <a th:if="${page > 0}"
+         th:href="@{/tours(destinations=${form.destinations()},departureFrom=${form.departureFrom()},departureTo=${form.departureTo()},adultCount=${form.adultCount()},childCount=${form.childCount()},tourType=${form.tourType()},maximumAdultPrice=${form.maximumAdultPrice()},sortOrder=${form.sortOrder()},page=${page - 1})}">
+        前へ
+      </a>
+      <span th:text="|${page + 1} / ${pageCount}|">1 / 1</span>
+      <a th:if="${page + 1 < pageCount}"
+         th:href="@{/tours(destinations=${form.destinations()},departureFrom=${form.departureFrom()},departureTo=${form.departureTo()},adultCount=${form.adultCount()},childCount=${form.childCount()},tourType=${form.tourType()},maximumAdultPrice=${form.maximumAdultPrice()},sortOrder=${form.sortOrder()},page=${page + 1})}">
+        次へ
+      </a>
+    </nav>
+  </section>
+</main>
+</body>
+</html>
