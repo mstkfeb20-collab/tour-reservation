@@ -23,14 +23,6 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class JdbcTourSearchStore implements TourSearchStore {
 
-    private static final String MATCHING_DEPARTURES = """
-        FROM tour t
-        JOIN departure d ON d.tour_id = t.tour_id
-        WHERE d.departure_date >= :earliestBookableDeparture
-          AND d.status IN ('RECRUITING', 'CONFIRMED')
-          AND d.remaining_seats >= :requiredSeats
-        """;
-
     private final NamedParameterJdbcTemplate jdbc;
 
     public JdbcTourSearchStore(NamedParameterJdbcTemplate jdbc) {
@@ -48,20 +40,36 @@ public class JdbcTourSearchStore implements TourSearchStore {
         MapSqlParameterSource parameters = parameters(criteria, earliestBookableDeparture);
         long totalCount = jdbc.queryForObject("""
             SELECT COUNT(DISTINCT t.tour_id)
-            """ + filters(criteria), parameters, Long.class);
-
-        String sortColumn = switch (criteria.sortOrder()) {
-            case DEPARTURE_DATE -> "earliest_departure";
-            case PRICE -> "lowest_adult_price";
-        };
+            FROM tour t
+            JOIN departure d ON d.tour_id = t.tour_id
+            WHERE d.departure_date >= :earliestBookableDeparture
+              AND d.status IN ('RECRUITING', 'CONFIRMED')
+              AND d.remaining_seats >= :requiredSeats
+              AND (:hasDestinations = FALSE OR t.destination IN (:destinations))
+              AND (:hasDepartureFrom = FALSE OR d.departure_date >= :departureFrom)
+              AND (:hasDepartureTo = FALSE OR d.departure_date <= :departureTo)
+              AND (:hasTourType = FALSE OR t.tour_type = :tourType)
+              AND (:hasMaximumAdultPrice = FALSE OR d.adult_price <= :maximumAdultPrice)
+            """, parameters, Long.class);
         parameters.addValue("pageSize", TourSearchCriteria.PAGE_SIZE)
-            .addValue("offset", (long) criteria.page() * TourSearchCriteria.PAGE_SIZE);
-        String sql = """
+            .addValue("offset", (long) criteria.page() * TourSearchCriteria.PAGE_SIZE)
+            .addValue("sortOrder", criteria.sortOrder().name());
+        Map<Long, SearchResultBuilder> results = new LinkedHashMap<>();
+        jdbc.query("""
             WITH matching AS (
                 SELECT t.tour_id, t.tour_name, t.destination, t.days, t.tour_type,
                        d.departure_id, d.departure_date, d.adult_price, d.child_price,
                        d.remaining_seats, d.status
-                """ + filters(criteria) + """
+                FROM tour t
+                JOIN departure d ON d.tour_id = t.tour_id
+                WHERE d.departure_date >= :earliestBookableDeparture
+                  AND d.status IN ('RECRUITING', 'CONFIRMED')
+                  AND d.remaining_seats >= :requiredSeats
+                  AND (:hasDestinations = FALSE OR t.destination IN (:destinations))
+                  AND (:hasDepartureFrom = FALSE OR d.departure_date >= :departureFrom)
+                  AND (:hasDepartureTo = FALSE OR d.departure_date <= :departureTo)
+                  AND (:hasTourType = FALSE OR t.tour_type = :tourType)
+                  AND (:hasMaximumAdultPrice = FALSE OR d.adult_price <= :maximumAdultPrice)
             ),
             summaries AS (
                 SELECT tour_id, tour_name, destination, days, tour_type,
@@ -73,9 +81,15 @@ public class JdbcTourSearchStore implements TourSearchStore {
             ),
             page AS (
                 SELECT summaries.*,
-                       ROW_NUMBER() OVER (ORDER BY %s, tour_id) AS page_order
+                       ROW_NUMBER() OVER (
+                           ORDER BY CASE WHEN :sortOrder = 'DEPARTURE_DATE' THEN earliest_departure END,
+                                    CASE WHEN :sortOrder = 'PRICE' THEN lowest_adult_price END,
+                                    tour_id
+                       ) AS page_order
                 FROM summaries
-                ORDER BY %s, tour_id
+                ORDER BY CASE WHEN :sortOrder = 'DEPARTURE_DATE' THEN earliest_departure END,
+                         CASE WHEN :sortOrder = 'PRICE' THEN lowest_adult_price END,
+                         tour_id
                 LIMIT :pageSize OFFSET :offset
             )
             SELECT page.tour_id, page.tour_name, page.destination, page.days, page.tour_type,
@@ -85,10 +99,7 @@ public class JdbcTourSearchStore implements TourSearchStore {
             FROM page
             JOIN matching ON matching.tour_id = page.tour_id
             ORDER BY page.page_order, matching.departure_date, matching.departure_id
-            """.formatted(sortColumn, sortColumn);
-
-        Map<Long, SearchResultBuilder> results = new LinkedHashMap<>();
-        jdbc.query(sql, parameters, result -> {
+            """, parameters, result -> {
             long tourId = result.getLong("tour_id");
             SearchResultBuilder builder = results.get(tourId);
             if (builder == null) {
@@ -113,29 +124,26 @@ public class JdbcTourSearchStore implements TourSearchStore {
         }
 
         MapSqlParameterSource parameters = new MapSqlParameterSource()
-            .addValue("tourId", tourId);
-        StringBuilder dateFilter = new StringBuilder();
-        if (departureFrom != null) {
-            dateFilter.append(" AND departure_date >= :departureFrom");
-            parameters.addValue("departureFrom", departureFrom);
-        }
-        if (departureTo != null) {
-            dateFilter.append(" AND departure_date <= :departureTo");
-            parameters.addValue("departureTo", departureTo);
-        }
-        dateFilter.append(' ');
+            .addValue("tourId", tourId)
+            .addValue("hasDepartureFrom", departureFrom != null)
+            .addValue("departureFrom", departureFrom == null ? LocalDate.of(1, 1, 1) : departureFrom)
+            .addValue("hasDepartureTo", departureTo != null)
+            .addValue("departureTo", departureTo == null ? LocalDate.of(9999, 12, 31) : departureTo);
         Long totalCount = jdbc.queryForObject("""
             SELECT COUNT(*)
             FROM departure
             WHERE tour_id = :tourId
-            """ + dateFilter, parameters, Long.class);
+              AND (:hasDepartureFrom = FALSE OR departure_date >= :departureFrom)
+              AND (:hasDepartureTo = FALSE OR departure_date <= :departureTo)
+            """, parameters, Long.class);
         parameters.addValue("pageSize", TourSearchCriteria.PAGE_SIZE)
             .addValue("offset", (long) page * TourSearchCriteria.PAGE_SIZE);
         List<DepartureInfo> departures = jdbc.query("""
             SELECT departure_id, departure_date, adult_price, child_price, remaining_seats, status
             FROM departure
             WHERE tour_id = :tourId
-            """ + dateFilter + """
+              AND (:hasDepartureFrom = FALSE OR departure_date >= :departureFrom)
+              AND (:hasDepartureTo = FALSE OR departure_date <= :departureTo)
             ORDER BY departure_date, departure_id
             LIMIT :pageSize OFFSET :offset
             """, parameters, (result, row) -> departure(result));
@@ -148,43 +156,21 @@ public class JdbcTourSearchStore implements TourSearchStore {
     private static MapSqlParameterSource parameters(TourSearchCriteria criteria, LocalDate earliest) {
         MapSqlParameterSource parameters = new MapSqlParameterSource()
             .addValue("earliestBookableDeparture", earliest)
-            .addValue("requiredSeats", criteria.requiredSeats());
-        if (!criteria.destinations().isEmpty()) {
-            parameters.addValue("destinations", criteria.destinations());
-        }
-        if (criteria.departureFrom() != null) {
-            parameters.addValue("departureFrom", criteria.departureFrom());
-        }
-        if (criteria.departureTo() != null) {
-            parameters.addValue("departureTo", criteria.departureTo());
-        }
-        if (criteria.tourType() != null) {
-            parameters.addValue("tourType", criteria.tourType().name());
-        }
-        if (criteria.maximumAdultPrice() != null) {
-            parameters.addValue("maximumAdultPrice", criteria.maximumAdultPrice());
-        }
+            .addValue("requiredSeats", criteria.requiredSeats())
+            .addValue("hasDestinations", !criteria.destinations().isEmpty())
+            .addValue("destinations", criteria.destinations().isEmpty() ? List.of("") : criteria.destinations())
+            .addValue("hasDepartureFrom", criteria.departureFrom() != null)
+            .addValue("departureFrom",
+                criteria.departureFrom() == null ? LocalDate.of(1, 1, 1) : criteria.departureFrom())
+            .addValue("hasDepartureTo", criteria.departureTo() != null)
+            .addValue("departureTo",
+                criteria.departureTo() == null ? LocalDate.of(9999, 12, 31) : criteria.departureTo())
+            .addValue("hasTourType", criteria.tourType() != null)
+            .addValue("tourType", criteria.tourType() == null ? TourType.OVERNIGHT.name() : criteria.tourType().name())
+            .addValue("hasMaximumAdultPrice", criteria.maximumAdultPrice() != null)
+            .addValue("maximumAdultPrice",
+                criteria.maximumAdultPrice() == null ? Integer.MAX_VALUE : criteria.maximumAdultPrice());
         return parameters;
-    }
-
-    private static String filters(TourSearchCriteria criteria) {
-        StringBuilder sql = new StringBuilder(MATCHING_DEPARTURES);
-        if (!criteria.destinations().isEmpty()) {
-            sql.append(" AND t.destination IN (:destinations)");
-        }
-        if (criteria.departureFrom() != null) {
-            sql.append(" AND d.departure_date >= :departureFrom");
-        }
-        if (criteria.departureTo() != null) {
-            sql.append(" AND d.departure_date <= :departureTo");
-        }
-        if (criteria.tourType() != null) {
-            sql.append(" AND t.tour_type = :tourType");
-        }
-        if (criteria.maximumAdultPrice() != null) {
-            sql.append(" AND d.adult_price <= :maximumAdultPrice");
-        }
-        return sql.toString();
     }
 
     private static DepartureInfo departure(ResultSet result) throws SQLException {
