@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/common :: head('会員情報変更')}"></head>
+<body>
+<header th:replace="~{fragments/common :: authenticated-header}"></header>
+<main>
+  <h1>会員情報変更</h1>
+  <p>入力 → 確認 → 完了</p>
+  <div th:replace="~{fragments/common :: error-summary}"></div>
+  <form method="post" action="/members/profile/confirm" th:action="@{/members/profile/confirm}"
+        onsubmit="var b=this.querySelector('button[type=submit]'); if (b.disabled) { return false; } b.disabled=true;">
+    <input type="hidden" name="_csrf" th:value="${csrfToken}">
+    <input type="hidden" name="_receiptToken" th:value="${receiptToken}">
+    <div>
+      <label for="lastName">氏名（漢字）姓</label>
+      <input type="text" id="lastName" name="lastName" maxlength="50" required th:value="${form.lastName()}">
+      <span th:replace="~{fragments/common :: field-error('lastName')}"></span>
+    </div>
+    <div>
+      <label for="firstName">氏名（漢字）名</label>
+      <input type="text" id="firstName" name="firstName" maxlength="50" required th:value="${form.firstName()}">
+      <span th:replace="~{fragments/common :: field-error('firstName')}"></span>
+    </div>
+    <div>
+      <label for="lastNameKana">氏名（カナ）姓</label>
+      <input type="text" id="lastNameKana" name="lastNameKana" maxlength="50" required
+             th:value="${form.lastNameKana()}">
+      <span th:replace="~{fragments/common :: field-error('lastNameKana')}"></span>
+    </div>
+    <div>
+      <label for="firstNameKana">氏名（カナ）名</label>
+      <input type="text" id="firstNameKana" name="firstNameKana" maxlength="50" required
+             th:value="${form.firstNameKana()}">
+      <span th:replace="~{fragments/common :: field-error('firstNameKana')}"></span>
+    </div>
+    <div>
+      <label for="birthDate">生年月日</label>
+      <input type="date" id="birthDate" name="birthDate" required th:value="${form.birthDate()}">
+      <span th:replace="~{fragments/common :: field-error('birthDate')}"></span>
+    </div>
+    <div>
+      <label for="gender">性別</label>
+      <select id="gender" name="gender" required>
+        <option value="">選択してください</option>
+        <option th:each="g : ${genders}" th:value="${g.name()}" th:text="${g.label()}"
+                th:selected="${g.name() == form.gender()}">男性</option>
+      </select>
+      <span th:replace="~{fragments/common :: field-error('gender')}"></span>
+    </div>
+    <div>
+      <label for="postalCode">郵便番号</label>
+      <input type="text" id="postalCode" name="postalCode" maxlength="16" required
+             th:value="${form.postalCode()}">
+      <span th:replace="~{fragments/common :: field-error('postalCode')}"></span>
+    </div>
+    <div>
+      <label for="address">住所</label>
+      <input type="text" id="address" name="address" maxlength="255" required th:value="${form.address()}">
+      <span th:replace="~{fragments/common :: field-error('address')}"></span>
+    </div>
+    <div>
+      <label for="phone">電話番号</label>
+      <input type="text" id="phone" name="phone" maxlength="20" required th:value="${form.phone()}">
+      <span th:replace="~{fragments/common :: field-error('phone')}"></span>
+    </div>
+    <div>
+      <label for="email">メールアドレス</label>
+      <input type="email" id="email" name="email" maxlength="254" required th:value="${form.email()}">
+      <span th:replace="~{fragments/common :: field-error('email')}"></span>
+    </div>
+    <fieldset>
+      <legend>パスワード変更（変更しない場合は空欄）</legend>
+      <div>
+        <label for="currentPassword">現在のパスワード</label>
+        <input type="password" id="currentPassword" name="currentPassword" maxlength="64"
+               autocomplete="current-password">
+        <span th:replace="~{fragments/common :: field-error('currentPassword')}"></span>
+      </div>
+      <div>
+        <label for="password">新しいパスワード（半角英字と半角数字を含む8〜64文字）</label>
+        <input type="password" id="password" name="password" maxlength="64" autocomplete="new-password">
+        <span th:replace="~{fragments/common :: field-error('password')}"></span>
+      </div>
+      <div>
+        <label for="passwordConfirm">新しいパスワード（確認）</label>
+        <input type="password" id="passwordConfirm" name="passwordConfirm" maxlength="64"
+               autocomplete="new-password">
+        <span th:replace="~{fragments/common :: field-error('passwordConfirm')}"></span>
+      </div>
+    </fieldset>
+    <button type="submit">確認へ進む</button>
+  </form>
+</main>
+<script>
+  const password = document.getElementById('password');
+  const currentPassword = document.getElementById('currentPassword');
+  const passwordConfirm = document.getElementById('passwordConfirm');
+  const updatePasswordRequirements = () => {
+    const changing = password.value.length > 0;
+    currentPassword.required = changing;
+    passwordConfirm.required = changing;
+  };
+  password.addEventListener('input', updatePasswordRequirements);
+  updatePasswordRequirements();
+</script>
+</body>
+</html>
