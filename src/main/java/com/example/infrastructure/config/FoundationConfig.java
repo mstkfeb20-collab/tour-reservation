@@ -13,7 +13,6 @@ import com.example.application.tx.RetryPolicy;
 import com.example.application.tx.Retrier;
 import com.example.application.tx.Sleeper;
 import com.example.application.tx.TransactionBoundary;
-import com.example.application.tour.TourSearch;
 import com.example.domain.auth.CredentialStore;
 import com.example.domain.auth.PasswordHasher;
 import com.example.domain.lock.RowLocker;
@@ -30,7 +29,6 @@ import com.example.domain.session.SessionStore;
 import com.example.domain.security.ReceptionTokenStore;
 import com.example.domain.time.BusinessTime;
 import com.example.domain.time.BankCalendar;
-import com.example.domain.tour.TourSearchStore;
 import com.example.infrastructure.member.JdbcMemberStore;
 import com.example.infrastructure.outbound.JdbcOutboundRequestStore;
 import com.example.infrastructure.persistence.BankHolidayRepository;
@@ -167,11 +165,6 @@ public class FoundationConfig {
     public MemberRegistration memberRegistration(MemberStore store, PasswordHasher hasher, OutboundRequests outbound,
                                                  TransactionBoundary tx, OperationLogger operationLogger) {
         return new MemberRegistration(store, hasher, outbound, tx, operationLogger);
-    }
-
-    @Bean
-    public TourSearch tourSearch(TourSearchStore store, Clock clock, ReservationParameters parameters) {
-        return new TourSearch(store, clock, parameters);
     }
 
     @Bean
