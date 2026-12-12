@@ -19,7 +19,7 @@
 - 業務の不変条件とセキュリティは上書きできない。
 - 命名・作法は、理由をこのファイルに書けば上書きできる。
 
-<!-- tazuna:design S-11-001 begin src=540adba5685f（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-11-001 begin src=a589d3766e55（scripts/design/transcribe.py が作る。手で直さない） -->
 ## 設計から転記した決まり（S-11-001 方式設計書：方式設計書）
 
 - 会員情報の削除はS-20-001/D-05009/4を参照する。（S-11-001/D-05009/2・論理削除・物理削除）
