@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.example.domain.code.PaymentMethod;
+import java.time.LocalDate;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -142,6 +143,31 @@ class ReservationBookingTest extends ReservationConfirmationTestSupport {
             Integer.class, flow.memberId())).isEqualTo(1);
     }
 
+    @Test
+    @Tag("S-26-006/D-15001/11")
+    @DisplayName("確認後に振込期限が変わったら同意を取り直す")
+    void requiresAgreementAgainWhenPaymentDeadlineChanges() throws Exception {
+        ReservationFlow flow = confirmation(PaymentMethod.BANK_TRANSFER, true);
+        Map<String, String> fields = completionFields(flow);
+        LocalDate confirmedDeadline = LocalDate.parse(fields.get("_confirmedPaymentDeadline"));
+        jdbc.update("""
+            INSERT INTO bank_holiday (holiday_date, holiday_name, created_by, updated_by)
+            VALUES (?, 'テスト休業日', 'reservation-booking-test', 'reservation-booking-test')
+            ON CONFLICT (holiday_date) DO NOTHING
+            """, confirmedDeadline);
+
+        var response = complete(flow, true);
+        assertThat(response.getResponse().getStatus()).isEqualTo(200);
+        String changed = response.getResponse().getContentAsString();
+        assertThat(changed).contains("振込支払期限が変わりました。内容を確認して、もう一度同意してください。");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM reservation WHERE member_id = ?",
+            Integer.class, flow.memberId())).isZero();
+        assertThat(jdbc.queryForObject("""
+            SELECT count(*) FROM reservation_hold
+             WHERE reservation_hold_id = ? AND status = 'ACTIVE'
+            """, Integer.class, flow.holdId())).isEqualTo(1);
+    }
+
     private static Map<String, String> fields(String body, Pattern formPattern) {
         Matcher form = formPattern.matcher(body);
         assertThat(form.find()).as("matching form in response").isTrue();
@@ -156,4 +182,5 @@ class ReservationBookingTest extends ReservationConfirmationTestSupport {
         }
         return values;
     }
+
 }
