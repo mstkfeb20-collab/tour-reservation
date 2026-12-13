@@ -41,8 +41,8 @@ class SecurityCommonTest {
     @DisplayName("メッセージIDは種別接頭辞と5桁の連番で、重複しない")
     void messageIdFormat() {
         assertThat(MessageId.values()).extracting(MessageId::id).allMatch(id -> MessageId.FORMAT.matcher(id).matches());
-        assertThat(new HashSet<>(Arrays.stream(MessageId.values()).map(MessageId::id).toList())).hasSize(12);
-        assertThat(new HashSet<>(Arrays.stream(MessageId.values()).map(MessageId::text).toList())).hasSize(12);
+        assertThat(new HashSet<>(Arrays.stream(MessageId.values()).map(MessageId::id).toList())).hasSize(13);
+        assertThat(new HashSet<>(Arrays.stream(MessageId.values()).map(MessageId::text).toList())).hasSize(13);
         assertThat(MessageId.S_00001.isSystemError()).isTrue();
         assertThat(MessageId.E_00001.isSystemError()).isFalse();
     }

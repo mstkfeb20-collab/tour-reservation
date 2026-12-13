@@ -8,6 +8,7 @@ import com.example.application.member.MemberProfileChange;
 import com.example.application.member.MemberWithdrawal;
 import com.example.application.outbound.OutboundPolicy;
 import com.example.application.outbound.OutboundRequests;
+import com.example.application.reservation.ReservationEntry;
 import com.example.application.session.SharedSessions;
 import com.example.application.session.ReceptionTokens;
 import com.example.application.tx.LockedExecutor;
@@ -36,6 +37,7 @@ import com.example.domain.time.BankCalendar;
 import com.example.infrastructure.member.JdbcMemberStore;
 import com.example.infrastructure.member.JdbcMemberWithdrawalStore;
 import com.example.infrastructure.outbound.JdbcOutboundRequestStore;
+import com.example.infrastructure.reservation.JdbcReservationEntryStore;
 import com.example.infrastructure.persistence.BankHolidayRepository;
 import com.example.infrastructure.session.JdbcSessionStore;
 import com.example.infrastructure.tx.JdbcRowLocker;
@@ -143,6 +145,20 @@ public class FoundationConfig {
     @Bean
     public ReceptionTokens receptionTokens(ReceptionTokenStore store, TransactionBoundary tx) {
         return new ReceptionTokens(store, tx);
+    }
+
+    @Bean
+    public JdbcReservationEntryStore reservationEntryStore(JdbcTemplate jdbc) {
+        return new JdbcReservationEntryStore(jdbc);
+    }
+
+    @Bean
+    public ReservationEntry reservationEntry(JdbcReservationEntryStore store, SessionStore sessions,
+                                               TransactionBoundary tx, RowLocker locker,
+                                               ReceptionTokens receptionTokens,
+                                               ReservationParameters parameters, BankCalendar bankCalendar,
+                                               Clock clock) {
+        return new ReservationEntry(store, sessions, tx, locker, receptionTokens, parameters, bankCalendar, clock);
     }
 
     @Bean

@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/common :: head('予約入力')}"></head>
+<body>
+<header th:replace="~{fragments/common :: public-header}"></header>
+<main>
+  <h1>予約入力</h1>
+  <div class="error" role="alert">
+    <p th:text="${errorMessage}">予約入力を開始できません。</p>
+  </div>
+  <p><a th:href="@{/tours}">ツアーを選び直す</a></p>
+</main>
+</body>
+</html>

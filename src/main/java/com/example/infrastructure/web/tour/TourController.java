@@ -1,6 +1,7 @@
 package com.example.infrastructure.web.tour;
 
 import com.example.application.session.ReceptionTokens;
+import com.example.application.reservation.ReservationEntry;
 import com.example.application.tour.TourSearch;
 import com.example.domain.code.TourType;
 import com.example.domain.input.ErrorSummary;
@@ -108,9 +109,12 @@ public class TourController {
         addHeader(model, visitor);
         model.addAttribute("tour", detail);
         model.addAttribute("searchForm", input);
+        String csrfToken = visitors.csrfToken(visitor);
+        String startReceiptToken = visitor.isLoggedIn()
+            ? receptionTokens.issue(visitor.sessionId(), ReservationEntry.START_ACTION) : null;
         model.addAttribute("departureRows", detail.departures().stream()
             .map(departure -> departureRow(departure, criteria.adultCount(), criteria.childCount(),
-                tours.today(), tours.bookingDaysBeforeDeparture())).toList());
+                tours.today(), tours.bookingDaysBeforeDeparture(), csrfToken, startReceiptToken)).toList());
         model.addAttribute("today", tours.today());
         model.addAttribute("bookingDaysBeforeDeparture", tours.bookingDaysBeforeDeparture());
         model.addAttribute("departurePage", detail.page());
@@ -120,12 +124,14 @@ public class TourController {
     }
 
     private static DepartureRowView departureRow(DepartureInfo departure, int adultCount, int childCount,
-                                                  java.time.LocalDate today, int bookingDays) {
+                                                  java.time.LocalDate today, int bookingDays, String csrfToken,
+                                                  String receiptToken) {
         return new DepartureRowView(departure.departureId(), TourSearchResultView.format(departure.departureDate()),
             departure.adultPrice(),
             departure.childPrice(), departure.remainingSeats(),
             departure.displayStatus(today, bookingDays),
-            departure.acceptsReservations(today, bookingDays, adultCount, childCount, 0));
+            departure.acceptsReservations(today, bookingDays, adultCount, childCount, 0),
+            csrfToken, receiptToken);
     }
 
     private static TourSearchInput displayDefaults(TourSearchInput input) {
