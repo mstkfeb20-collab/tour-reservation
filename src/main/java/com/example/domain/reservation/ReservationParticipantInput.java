@@ -4,7 +4,6 @@ import com.example.domain.code.Gender;
 import com.example.domain.code.ParticipantType;
 import com.example.domain.input.InputNormalizer;
 import com.example.domain.input.TextInput;
-import java.text.Normalizer;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.Optional;
@@ -43,7 +42,6 @@ public record ReservationParticipantInput(String lastName, String firstName, Str
 
     private static Optional<String> name(String value) {
         return InputNormalizer.strippedText(value)
-            .map(text -> Normalizer.normalize(text, Normalizer.Form.NFKC).strip())
             .filter(text -> !text.isEmpty() && text.codePointCount(0, text.length()) <= 50);
     }
 

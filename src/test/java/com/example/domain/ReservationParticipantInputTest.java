@@ -15,7 +15,7 @@ class ReservationParticipantInputTest {
     @Test
     @Tag("S-21-007/D-02005/3")
     @Tag("S-26-006/D-15003/6")
-    @DisplayName("氏名とカナはNFKC正規化と前後空白除去後に1〜50文字で受け付ける")
+    @DisplayName("氏名とカナは前後空白を除いて1〜50文字で受け付ける")
     void acceptsTrimmedNamesAtLengthBoundaries() {
         assertThat(input(" a ", "b", "カ", "ナ")).isPresent();
         assertThat(input("a", "名", "セ", "イ")).isPresent();
