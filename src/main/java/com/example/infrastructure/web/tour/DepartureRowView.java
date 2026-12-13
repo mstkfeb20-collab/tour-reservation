@@ -7,5 +7,7 @@ public record DepartureRowView(
     int childPrice,
     int remainingSeats,
     String displayStatus,
-    boolean bookable) {
+    boolean bookable,
+    String csrfToken,
+    String receiptToken) {
 }
