@@ -47,6 +47,18 @@ class ReservationParametersTest {
     }
 
     @Test
+    @Tag("S-26-006/D-15003/3")
+    @DisplayName("振込選択は出発日の21日前まで受け付ける")
+    void transferAvailabilityIncludesTwentyFirstDayBeforeDeparture() {
+        Clock clock = Clock.fixed(Instant.parse("2026-06-01T03:00:00Z"), ZoneOffset.UTC);
+        BankCalendar calendar = new BankCalendar(date -> false);
+
+        assertThat(parameters.bankTransferTerms(clock, LocalDate.of(2026, 6, 22), calendar).available()).isTrue();
+        assertThat(parameters.bankTransferTerms(clock, LocalDate.of(2026, 6, 23), calendar).available()).isTrue();
+        assertThat(parameters.bankTransferTerms(clock, LocalDate.of(2026, 6, 21), calendar).available()).isFalse();
+    }
+
+    @Test
     @Tag("S-26-006/D-15003/4")
     @DisplayName("通常の支払期限が銀行休業日なら前の営業日にする")
     void movesHolidayDeadlineToPreviousBusinessDay() {

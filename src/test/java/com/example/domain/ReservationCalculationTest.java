@@ -26,12 +26,12 @@ class ReservationCalculationTest {
     @Test
     @Tag("S-26-006/D-15001/2")
     @Tag("S-26-006/D-15003/2")
-    @DisplayName("出発日時点の年齢から参加者区分を決める")
+    @DisplayName("出発日時点の0・2・3・11・12歳を参加者区分に分ける")
     void classifiesByAgeOnDepartureDate() {
         LocalDate departure = LocalDate.of(2027, 4, 1);
         assertThat(ParticipantType.atDeparture(LocalDate.of(2027, 4, 1), departure))
             .isEqualTo(ParticipantType.INFANT);
-        assertThat(ParticipantType.atDeparture(LocalDate.of(2025, 4, 2), departure))
+        assertThat(ParticipantType.atDeparture(LocalDate.of(2024, 4, 2), departure))
             .isEqualTo(ParticipantType.INFANT);
         assertThat(ParticipantType.atDeparture(LocalDate.of(2024, 4, 1), departure))
             .isEqualTo(ParticipantType.CHILD);

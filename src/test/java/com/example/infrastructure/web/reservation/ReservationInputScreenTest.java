@@ -71,6 +71,31 @@ class ReservationInputScreenTest extends ReservationInputTestSupport {
     }
 
     @Test
+    @Tag("S-21-007/D-02002/1")
+    @Tag("S-21-007/D-02006/1")
+    @Tag("S-21-007/D-02007/1")
+    @Tag("S-21-007/D-03001/1")
+    @Tag("S-21-007/D-11012/1")
+    @Tag("S-21-007/D-02009/1")
+    @DisplayName("予約入力は会員本人を先頭に参加者数分の必須欄と支払方法を表示する")
+    void rendersRequiredInputsForEachParticipantWithoutFileUpload() throws Exception {
+        long memberId = member();
+        long departureId = departure(today().plusDays(30), 30_000, 20_000, 5, "RECRUITING");
+        CookieAndTokens input = startInput(memberId, departureId, "2", "1", "1");
+        String body = input.result().getResponse().getContentAsString();
+
+        assertThat(body).contains("予約入力", "予約テストツアー", "出発日", "大人料金", "子供料金",
+            "旅行代金", "参加者1（大人）", "山田 太郎", "代表者連絡先", "カード", "振込",
+            "男性", "女性", "回答しない", "type=\"date\"", "type=\"tel\"", "type=\"email\"", "required");
+        assertThat(body.split("<fieldset", -1)).hasSize(5);
+        assertThat(body).contains("name=\"adultCount\" value=\"2\"", "name=\"childCount\" value=\"1\"",
+            "name=\"infantCount\" value=\"1\"", "name=\"participants[0].lastName\"",
+            "name=\"participants[1].lastName\"", "name=\"participants[2].lastName\"",
+            "name=\"contactPhone\"", "name=\"contactEmail\"", "name=\"paymentMethod\"");
+        assertThat(body).doesNotContain("participants[-1]", "type=\"file\"");
+    }
+
+    @Test
     @Tag("S-26-006/D-15001/2")
     @Tag("S-26-006/D-15003/2")
     @DisplayName("会員本人の参加者区分と料金を表示し、残席を仮押さえする")
@@ -124,7 +149,37 @@ class ReservationInputScreenTest extends ReservationInputTestSupport {
     }
 
     @Test
+    @Tag("S-26-006/D-15003/2")
+    @DisplayName("受付期限10日前と必要残席ちょうどを受け付け、期限11日前と残席不足を拒否する")
+    void checksBookingCutoffAndExactRemainingSeats() throws Exception {
+        long acceptedMember = member();
+        long exactSeatsDeparture = departure(today().plusDays(10), 30_000, 20_000, 1, "RECRUITING");
+        String accepted = startInput(acceptedMember, exactSeatsDeparture, "1", "0", "0")
+            .result().getResponse().getContentAsString();
+        assertThat(accepted).contains("予約入力");
+        assertThat(jdbc.queryForObject("SELECT remaining_seats FROM departure WHERE departure_id = ?",
+            Integer.class, exactSeatsDeparture)).isZero();
+
+        long shortSeatsMember = member();
+        long shortSeatsDeparture = departure(today().plusDays(10), 30_000, 20_000, 0, "RECRUITING");
+        String shortSeats = startInput(shortSeatsMember, shortSeatsDeparture, "1", "0", "0")
+            .result().getResponse().getContentAsString();
+        assertThat(shortSeats).doesNotContain("name=\"participants[0].lastName\"");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM reservation_hold WHERE member_id = ?",
+            Integer.class, shortSeatsMember)).isZero();
+
+        long lateMember = member();
+        long lateDeparture = departure(today().plusDays(9), 30_000, 20_000, 1, "RECRUITING");
+        String tooLate = startInput(lateMember, lateDeparture, "1", "0", "0")
+            .result().getResponse().getContentAsString();
+        assertThat(tooLate).doesNotContain("name=\"participants[0].lastName\"");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM reservation_hold WHERE member_id = ?",
+            Integer.class, lateMember)).isZero();
+    }
+
+    @Test
     @Tag("S-26-006/D-15001/6")
+    @Tag("S-21-007/D-02005/2")
     @DisplayName("参加者の入力を検証し、確認画面に正規化済みの内容を表示する")
     void validatesParticipantsAndMovesToConfirmation() throws Exception {
         long memberId = member();
@@ -298,11 +353,26 @@ class ReservationInputScreenTest extends ReservationInputTestSupport {
     }
 
     @Test
+    @Tag("S-21-007/D-02007/2")
+    @Tag("S-26-006/D-15001/11")
+    @DisplayName("期限内でも空き口座がない場合は振込不可の理由を表示する")
+    void displaysNoAccountReasonWithinTransferPeriod() throws Exception {
+        long memberId = member();
+        long departureId = departure(today().plusDays(30), 30_000, 20_000, 5, "RECRUITING");
+        CookieAndTokens input = startInput(memberId, departureId, "1", "0", "0");
+        String body = input.result().getResponse().getContentAsString();
+
+        assertThat(body).contains("現在、振込先の空きがないため振込を選べません。")
+            .doesNotContain("振込支払期限");
+    }
+
+    @Test
     @Tag("S-26-006/D-15001/11")
     @Tag("S-26-006/D-15001/12")
     @DisplayName("振込選択期限を過ぎている場合は口座不足より期限超過を表示する")
     void prioritizesTransferDeadlineOverAccountAvailability() throws Exception {
         long memberId = member();
+        availableAccount();
         long departureId = departure(today().plusDays(20), 30_000, 20_000, 5, "RECRUITING");
         var session = session(memberId);
         Tokens tokens = startTokens(mvc.perform(get("/tours/{tourId}", tourId(departureId)).cookie(session))
@@ -319,30 +389,53 @@ class ReservationInputScreenTest extends ReservationInputTestSupport {
     }
 
     @Test
+    @Tag("S-26-006/D-15001/12")
+    @DisplayName("期限内で空き口座がある場合は理由を表示せず振込を選べる")
+    void allowsTransferWithinPeriodWhenAccountIsAvailable() throws Exception {
+        long memberId = member();
+        availableAccount();
+        CookieAndTokens input = startInput(memberId,
+            departure(today().plusDays(30), 30_000, 20_000, 5, "RECRUITING"), "1", "0", "0");
+        String body = input.result().getResponse().getContentAsString();
+
+        assertThat(body).contains("id=\"paymentMethodBankTransfer\"", "振込支払期限")
+            .doesNotContain("現在、振込先の空きがない", "21日前までしか選べません");
+    }
+
+    @Test
     @Tag("S-26-006/D-15003/7")
     @DisplayName("振込期限が予約日より前なら期限不成立の理由を表示する")
     void rejectsTransferWhenBusinessDayAdjustmentMovesDeadlineBeforeToday() throws Exception {
         long memberId = member();
         LocalDate departureDate = today().plusDays(21);
         long departureId = departure(departureDate, 30_000, 20_000, 5, "RECRUITING");
+        List<LocalDate> insertedHolidays = new java.util.ArrayList<>();
         for (int day = 1; day <= 7; day++) {
             LocalDate holiday = today().plusDays(day);
-            if (holiday.getDayOfWeek().getValue() < 6) {
+            if (holiday.getDayOfWeek().getValue() < 6
+                && jdbc.queryForObject("SELECT count(*) FROM bank_holiday WHERE holiday_date = ?",
+                    Integer.class, holiday) == 0) {
                 bankHoliday(holiday);
+                insertedHolidays.add(holiday);
             }
         }
-        var session = session(memberId);
-        Tokens tokens = startTokens(mvc.perform(get("/tours/{tourId}", tourId(departureId)).cookie(session))
-            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        try {
+            var session = session(memberId);
+            Tokens tokens = startTokens(mvc.perform(get("/tours/{tourId}", tourId(departureId)).cookie(session))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
 
-        String body = mvc.perform(post("/reservations/new").cookie(session)
-                .param("_csrf", tokens.csrf()).param("_receiptToken", tokens.receipt())
-                .param("departureId", Long.toString(departureId))
-                .param("adultCount", "1").param("childCount", "0").param("infantCount", "0"))
-            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            String body = mvc.perform(post("/reservations/new").cookie(session)
+                    .param("_csrf", tokens.csrf()).param("_receiptToken", tokens.receipt())
+                    .param("departureId", Long.toString(departureId))
+                    .param("adultCount", "1").param("childCount", "0").param("infantCount", "0"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 
-        assertThat(body).contains("銀行の休業日の都合")
-            .doesNotContain("現在、振込先の空きがない", "21日前までしか選べません");
+            assertThat(body).contains("銀行の休業日の都合")
+                .doesNotContain("現在、振込先の空きがない", "21日前までしか選べません");
+        } finally {
+            insertedHolidays.forEach(date ->
+                jdbc.update("DELETE FROM bank_holiday WHERE holiday_date = ?", date));
+        }
     }
 
     @Test
