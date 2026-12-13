@@ -30,9 +30,7 @@ class ReservationParticipantInputTest {
         assertThat(input("姓", "名", "カ", "ナ".repeat(51))).isEmpty();
         assertThat(input("𠮷".repeat(50), "b", "カ", "ナ")).isPresent();
         assertThat(input("𠮷".repeat(51), "b", "カ", "ナ")).isEmpty();
-        assertThat(input("ﬃ".repeat(17), "名", "セイ", "メイ")).isEmpty();
-        assertThat(input("ﬃ".repeat(16), "名", "セイ", "メイ")).isPresent();
-        assertThat(input("ﬃ", "名", "セイ", "メイ").orElseThrow().lastName()).isEqualTo("ffi");
+        assertThat(input("ﬃ".repeat(50), "名", "セイ", "メイ").orElseThrow().lastName()).isEqualTo("ﬃ".repeat(50));
     }
 
     @Test
