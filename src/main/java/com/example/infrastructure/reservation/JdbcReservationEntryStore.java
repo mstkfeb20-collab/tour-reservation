@@ -3,9 +3,16 @@ package com.example.infrastructure.reservation;
 import com.example.domain.code.Codes;
 import com.example.domain.code.DepartureStatus;
 import com.example.domain.code.Gender;
+import com.example.domain.code.PaymentMethod;
+import com.example.domain.code.TourType;
 import com.example.domain.reservation.ReservationEntryStore;
 import com.example.domain.reservation.ReservationParty;
+import com.example.domain.reservation.ReservationContact;
+import java.sql.Date;
 import java.sql.Timestamp;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.jdbc.core.JdbcTemplate;
 
@@ -36,13 +43,14 @@ public final class JdbcReservationEntryStore implements ReservationEntryStore {
     public Optional<Departure> findDeparture(long departureId) {
         return jdbc.query("""
             SELECT d.departure_id, t.tour_name, d.departure_date, d.adult_price, d.child_price, d.remaining_seats,
-                   d.status
+                   d.status, t.tour_type
               FROM departure d
               JOIN tour t ON t.tour_id = d.tour_id
              WHERE d.departure_id = ?
             """, (rs, row) -> new Departure(rs.getLong("departure_id"), rs.getString("tour_name"),
             rs.getDate("departure_date").toLocalDate(), rs.getInt("adult_price"), rs.getInt("child_price"),
-            rs.getInt("remaining_seats"), Codes.of(DepartureStatus.class, rs.getString("status"))),
+            rs.getInt("remaining_seats"), Codes.of(DepartureStatus.class, rs.getString("status")),
+            Codes.of(TourType.class, rs.getString("tour_type"))),
             departureId).stream().findFirst();
     }
 
@@ -60,6 +68,122 @@ public final class JdbcReservationEntryStore implements ReservationEntryStore {
     @Override
     public int availableAccountCount() {
         return jdbc.queryForObject("SELECT count(*) FROM virtual_account WHERE status = 'AVAILABLE'", Integer.class);
+    }
+
+    @Override
+    public List<Long> availableAccountIds() {
+        return jdbc.queryForList(
+            "SELECT virtual_account_id FROM virtual_account WHERE status = 'AVAILABLE' ORDER BY virtual_account_id",
+            Long.class);
+    }
+
+    @Override
+    public boolean accountAvailable(long virtualAccountId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+            "SELECT EXISTS (SELECT 1 FROM virtual_account WHERE virtual_account_id = ? AND status = 'AVAILABLE')",
+            Boolean.class, virtualAccountId));
+    }
+
+    @Override
+    public Optional<Reservation> createReservation(String reservationNo, long memberId, long departureId,
+                                                    ReservationParty party, int totalPrice,
+                                                    ReservationContact contact, PaymentMethod paymentMethod,
+                                                    LocalDate paymentDueDate, String actor) {
+        return jdbc.query("""
+            INSERT INTO reservation (reservation_no, member_id, departure_id, adult_count, child_count, infant_count,
+                                     total_price, contact_phone, contact_email, payment_method, payment_due_date,
+                                     created_by, updated_by)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT ON CONSTRAINT uq_reservation_no DO NOTHING
+            RETURNING reservation_id, reservation_no
+            """, (rs, row) -> new Reservation(rs.getLong("reservation_id"), rs.getString("reservation_no").trim()),
+            reservationNo, memberId, departureId, party.adults(), party.children(), party.infants(), totalPrice,
+            contact.phone(), contact.email(), paymentMethod.name(), Date.valueOf(paymentDueDate), actor, actor)
+            .stream().findFirst();
+    }
+
+    @Override
+    public void createParticipants(long reservationId, List<Participant> participants, String actor) {
+        jdbc.batchUpdate("""
+            INSERT INTO participant (reservation_id, display_order, last_name, first_name, last_name_kana,
+                                     first_name_kana, gender, birth_date, participant_type, created_by, updated_by)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, participants, participants.size(), (statement, participant) -> {
+            statement.setLong(1, reservationId);
+            statement.setInt(2, participant.order());
+            statement.setString(3, participant.lastName());
+            statement.setString(4, participant.firstName());
+            statement.setString(5, participant.lastNameKana());
+            statement.setString(6, participant.firstNameKana());
+            statement.setString(7, participant.gender().name());
+            statement.setDate(8, Date.valueOf(participant.birthDate()));
+            statement.setString(9, participant.type().name());
+            statement.setString(10, actor);
+            statement.setString(11, actor);
+        });
+    }
+
+    @Override
+    public void createUnpaidPayment(long reservationId, int amount, String actor) {
+        jdbc.update("""
+            INSERT INTO payment (reservation_id, payment_method, amount, paid_amount, status, created_by, updated_by)
+            VALUES (?, 'BANK_TRANSFER', ?, 0, 'UNPAID', ?, ?)
+            """, reservationId, amount, actor, actor);
+    }
+
+    @Override
+    public boolean assignVirtualAccount(long virtualAccountId, long reservationId, Instant assignedAt, String actor) {
+        if (jdbc.update("""
+            UPDATE virtual_account
+               SET status = 'ASSIGNED', reservation_id = ?, updated_at = clock_timestamp(), updated_by = ?
+             WHERE virtual_account_id = ? AND status = 'AVAILABLE'
+            """, reservationId, actor, virtualAccountId) != 1) {
+            return false;
+        }
+        jdbc.update("""
+            INSERT INTO account_assignment (virtual_account_id, reservation_id, assigned_at, created_by, updated_by)
+            VALUES (?, ?, ?, ?, ?)
+            """, virtualAccountId, reservationId, Timestamp.from(assignedAt), actor, actor);
+        return true;
+    }
+
+    @Override
+    public boolean convertHold(long reservationHoldId, String actor) {
+        return jdbc.update("""
+            UPDATE reservation_hold
+               SET status = 'CONVERTED', ended_at = clock_timestamp(), updated_at = clock_timestamp(),
+                   updated_by = ?
+             WHERE reservation_hold_id = ? AND status = 'ACTIVE' AND NOT in_payment
+            """, actor, reservationHoldId) == 1;
+    }
+
+    @Override
+    public boolean releaseHoldAndRestoreSeats(long reservationHoldId, long departureId, int seats, String actor) {
+        if (releaseHold(reservationHoldId, actor)) {
+            return restoreSeats(departureId, seats, actor);
+        }
+        return false;
+    }
+
+    @Override
+    public Optional<Completion> findCompletion(String reservationNo) {
+        return jdbc.query("""
+            SELECT r.member_id, r.reservation_no, t.tour_name, d.departure_date, r.total_price,
+                   r.payment_method, r.payment_due_date, va.account_number,
+                   EXISTS (SELECT 1 FROM outbound_request o
+                            WHERE o.request_key = 'reservation-confirmed:' || r.reservation_id
+                              AND o.status = 'DONE') AS confirmation_email_sent
+              FROM reservation r
+              JOIN departure d ON d.departure_id = r.departure_id
+              JOIN tour t ON t.tour_id = d.tour_id
+              LEFT JOIN virtual_account va ON va.reservation_id = r.reservation_id AND va.status = 'ASSIGNED'
+             WHERE r.reservation_no = ? AND r.status = 'RESERVED'
+            """, (rs, row) -> new Completion(rs.getLong("member_id"), rs.getString("reservation_no").trim(),
+            rs.getString("tour_name"), rs.getDate("departure_date").toLocalDate(), rs.getInt("total_price"),
+            PaymentMethod.valueOf(rs.getString("payment_method")),
+            rs.getDate("payment_due_date") == null ? null : rs.getDate("payment_due_date").toLocalDate(),
+            rs.getString("account_number"), rs.getBoolean("confirmation_email_sent")),
+            reservationNo).stream().findFirst();
     }
 
     @Override

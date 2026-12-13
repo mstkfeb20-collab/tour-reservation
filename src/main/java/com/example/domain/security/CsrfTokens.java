@@ -49,6 +49,38 @@ public final class CsrfTokens {
             token.getBytes(StandardCharsets.UTF_8));
     }
 
+    public String sign(String sessionId, String purpose, String content) {
+        return signature(sessionId, purpose, content);
+    }
+
+    public boolean isValidSignature(String sessionId, String purpose, String content, String signature) {
+        if (signature == null) {
+            return false;
+        }
+        return MessageDigest.isEqual(
+            signature(sessionId, purpose, content).getBytes(StandardCharsets.US_ASCII),
+            signature.getBytes(StandardCharsets.US_ASCII));
+    }
+
+    private String signature(String sessionId, String purpose, String content) {
+        if (sessionId == null || sessionId.isEmpty() || purpose == null || purpose.isBlank() || content == null) {
+            throw new IllegalArgumentException("署名対象が正しくありません");
+        }
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(secret, "HmacSHA256"));
+            mac.update("signed-request:v1\0".getBytes(StandardCharsets.US_ASCII));
+            mac.update(sessionId.getBytes(StandardCharsets.UTF_8));
+            mac.update((byte) 0);
+            mac.update(purpose.getBytes(StandardCharsets.UTF_8));
+            mac.update((byte) 0);
+            return Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(mac.doFinal(content.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException | InvalidKeyException e) {
+            throw new IllegalStateException("HmacSHA256 が使えません", e);
+        }
+    }
+
     /** トークンの検証が必要な要求か。GET などの参照では更新しない前提（更新するGETは作らない）。 */
     public static boolean requiresToken(String httpMethod) {
         return httpMethod == null || !SAFE_METHODS.contains(httpMethod.toUpperCase(java.util.Locale.ROOT));
