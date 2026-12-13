@@ -7,11 +7,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.example.domain.code.PaymentMethod;
 import jakarta.servlet.http.Cookie;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.junit.jupiter.api.AfterEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -31,9 +34,33 @@ abstract class ReservationConfirmationTestSupport extends ReservationInputTestSu
     private static final Pattern CHECKED = Pattern.compile("\\bchecked(?:\\s|=|$)");
 
     @Autowired MockMvc mvc;
+    private final List<Long> testMemberIds = new ArrayList<>();
+
+    @AfterEach
+    void cleanUpReservationTestData() {
+        for (long memberId : testMemberIds) {
+            jdbc.update("""
+                DELETE FROM outbound_request
+                 WHERE request_key IN (
+                     SELECT 'reservation-confirmed:' || reservation_id
+                       FROM reservation WHERE member_id = ?)
+                """, memberId);
+            jdbc.update("DELETE FROM payment WHERE reservation_id IN "
+                + "(SELECT reservation_id FROM reservation WHERE member_id = ?)", memberId);
+            jdbc.update("DELETE FROM participant WHERE reservation_id IN "
+                + "(SELECT reservation_id FROM reservation WHERE member_id = ?)", memberId);
+            jdbc.update("DELETE FROM account_assignment WHERE reservation_id IN "
+                + "(SELECT reservation_id FROM reservation WHERE member_id = ?)", memberId);
+            jdbc.update("DELETE FROM virtual_account WHERE reservation_id IN "
+                + "(SELECT reservation_id FROM reservation WHERE member_id = ?)", memberId);
+            jdbc.update("DELETE FROM reservation_hold WHERE member_id = ?", memberId);
+            jdbc.update("DELETE FROM reservation WHERE member_id = ?", memberId);
+        }
+    }
 
     ReservationFlow confirmation(PaymentMethod paymentMethod, boolean withAccount) throws Exception {
         long memberId = member();
+        testMemberIds.add(memberId);
         long departureId = departure(today().plusDays(30), 30_000, 20_000, 5, "RECRUITING");
         long accountId = withAccount ? availableAccountId() : 0;
         Cookie session = session(memberId);
