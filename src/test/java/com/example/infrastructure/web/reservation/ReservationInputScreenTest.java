@@ -357,6 +357,7 @@ class ReservationInputScreenTest extends ReservationInputTestSupport {
     @Tag("S-26-006/D-15001/11")
     @DisplayName("期限内でも空き口座がない場合は振込不可の理由を表示する")
     void displaysNoAccountReasonWithinTransferPeriod() throws Exception {
+        jdbc.update("DELETE FROM virtual_account WHERE status = 'AVAILABLE'");
         long memberId = member();
         long departureId = departure(today().plusDays(30), 30_000, 20_000, 5, "RECRUITING");
         CookieAndTokens input = startInput(memberId, departureId, "1", "0", "0");
