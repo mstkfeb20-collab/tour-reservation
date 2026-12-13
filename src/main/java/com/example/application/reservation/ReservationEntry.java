@@ -19,6 +19,8 @@ import com.example.domain.session.SessionPolicy;
 import com.example.domain.session.SessionStore;
 import com.example.domain.time.BankCalendar;
 import com.example.domain.time.BusinessTime;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -78,7 +80,10 @@ public final class ReservationEntry {
         return tx.required(() -> {
             String sessionHash = SessionIds.hash(sessionId);
             var hold = store.findActiveHold(memberId).orElse(null);
-            if (hold == null || !sessionHash.equals(hold.sessionHash()) || !hold.expiresAt().isAfter(clock.instant())) {
+            if (hold == null || hold.sessionHash() == null
+                || !MessageDigest.isEqual(sessionHash.getBytes(StandardCharsets.UTF_8),
+                    hold.sessionHash().getBytes(StandardCharsets.UTF_8))
+                || !hold.expiresAt().isAfter(clock.instant())) {
                 return new ReservationEntryResult.Rejected(
                     ReservationEntryResult.Reason.SESSION_EXPIRED, hold == null ? 0 : hold.departureId());
             }

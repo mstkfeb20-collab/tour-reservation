@@ -5,7 +5,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.example.application.reservation.ReservationEntry;
+import com.example.application.reservation.ReservationEntryResult;
 import com.example.domain.code.DepartureStatus;
+import com.example.domain.session.SessionIds;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -39,6 +42,33 @@ class ReservationInputScreenTest extends ReservationInputTestSupport {
         Pattern.compile("<form method=\"post\" action=\"/reservations/new\"[^>]*>(.*?)</form>", Pattern.DOTALL);
 
     @Autowired MockMvc mvc;
+    @Autowired ReservationEntry reservationEntry;
+
+    @Test
+    @DisplayName("仮押さえは同じセッションで期限内にのみ再開できる")
+    void resumesOnlyForMatchingUnexpiredSession() throws Exception {
+        long memberId = member();
+        long departureId = departure(today().plusDays(30), 30_000, 20_000, 5, "RECRUITING");
+        CookieAndTokens input = startInput(memberId, departureId, "1", "0", "0");
+        String sessionId = input.session().getValue();
+
+        assertThat(reservationEntry.resume(sessionId, memberId, 0))
+            .isInstanceOf(ReservationEntryResult.Started.class);
+        assertThat(reservationEntry.resume(session(memberId).getValue(), memberId, 0))
+            .isEqualTo(new ReservationEntryResult.Rejected(
+                ReservationEntryResult.Reason.SESSION_EXPIRED, departureId));
+
+        jdbc.update("UPDATE reservation_hold SET session_hash = NULL WHERE member_id = ?", memberId);
+        assertThat(reservationEntry.resume(sessionId, memberId, 0))
+            .isEqualTo(new ReservationEntryResult.Rejected(
+                ReservationEntryResult.Reason.SESSION_EXPIRED, departureId));
+
+        jdbc.update("UPDATE reservation_hold SET session_hash = ?, expires_at = clock_timestamp() - interval '1 second'"
+            + " WHERE member_id = ?", SessionIds.hash(sessionId), memberId);
+        assertThat(reservationEntry.resume(sessionId, memberId, 0))
+            .isEqualTo(new ReservationEntryResult.Rejected(
+                ReservationEntryResult.Reason.SESSION_EXPIRED, departureId));
+    }
 
     @Test
     @Tag("S-26-006/D-15001/2")
