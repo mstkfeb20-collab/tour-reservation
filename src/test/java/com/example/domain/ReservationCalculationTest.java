@@ -48,6 +48,10 @@ class ReservationCalculationTest {
         assertThatThrownBy(() -> ParticipantType.atDeparture(
             LocalDate.of(2027, 4, 2), LocalDate.of(2027, 4, 1)))
             .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> ParticipantType.atDeparture(null, LocalDate.of(2027, 4, 1)))
+            .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> ParticipantType.atDeparture(LocalDate.of(2027, 4, 1), null))
+            .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
@@ -56,6 +60,21 @@ class ReservationCalculationTest {
     void rejectsTotalPriceOverflow() {
         assertThatThrownBy(() -> ReservationPrice.calculate(
             Integer.MAX_VALUE, Integer.MAX_VALUE, new ReservationParty(2, 0, 0)))
+            .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @Tag("S-26-006/D-15001/2")
+    @DisplayName("負の料金と金額を拒否する")
+    void rejectsNegativePrices() {
+        var party = new ReservationParty(1, 0, 0);
+        assertThatThrownBy(() -> ReservationPrice.calculate(-1, 0, party))
+            .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> ReservationPrice.calculate(0, -1, party))
+            .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> ReservationPrice.calculate(0, 0, null))
+            .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new ReservationPrice(-1))
             .isInstanceOf(IllegalArgumentException.class);
     }
 }

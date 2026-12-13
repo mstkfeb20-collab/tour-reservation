@@ -8,13 +8,18 @@ import java.time.LocalDate;
 
 public sealed interface ReservationEntryResult {
 
-    record Started(long reservationHoldId, String tourName, LocalDate departureDate, int adultPrice, int childPrice,
+    record Started(long reservationHoldId, long departureId, String tourName, LocalDate departureDate,
+                   int adultPrice, int childPrice,
                    ReservationParty party, ReservationPrice price, MemberView member, boolean bankTransferAvailable,
                    LocalDate paymentDeadline, String bankTransferError, Instant expiresAt)
         implements ReservationEntryResult {
     }
 
     record Rejected(Reason reason, long departureId) implements ReservationEntryResult {
+    }
+
+    record ExistingHold(long requestedDepartureId, ReservationParty party, String tourName, LocalDate departureDate)
+        implements ReservationEntryResult {
     }
 
     enum Reason {

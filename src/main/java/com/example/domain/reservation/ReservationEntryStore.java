@@ -19,6 +19,10 @@ public interface ReservationEntryStore {
 
     boolean takeSeats(long departureId, int seats, String actor);
 
+    boolean restoreSeats(long departureId, int seats, String actor);
+
+    boolean releaseHold(long reservationHoldId, String actor);
+
     long createHold(long memberId, long departureId, ReservationParty party, String sessionHash,
                     Instant expiresAt, String actor);
 
@@ -31,6 +35,6 @@ public interface ReservationEntryStore {
     }
 
     record ActiveHold(long reservationHoldId, long departureId, int adultSeats, int childSeats,
-                      String sessionHash, Instant expiresAt) {
+                      String sessionHash, Instant expiresAt, boolean inPayment) {
     }
 }

@@ -26,11 +26,19 @@ class ReservationPartyTest {
     @DisplayName("大人なし、席数超過、幼児数超過を拒否する")
     void rejectsInvalidPartyCounts() {
         assertThatThrownBy(() -> new ReservationParty(0, 1, 0)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new ReservationParty(10, 0, 0)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new ReservationParty(1, -1, 0)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new ReservationParty(1, 9, 0)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new ReservationParty(1, 0, -1)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new ReservationParty(1, 0, 2)).isInstanceOf(IllegalArgumentException.class);
         assertThat(ReservationParty.parse("-1", "0", "0")).isEmpty();
         assertThat(ReservationParty.parse("1.0", "0", "0")).isEmpty();
         assertThat(ReservationParty.parse("1e0", "0", "0")).isEmpty();
+        assertThat(ReservationParty.parse("10", "0", "0")).isEmpty();
+        assertThat(ReservationParty.parse("1", "10", "0")).isEmpty();
+        assertThat(ReservationParty.parse("1", "0", "10")).isEmpty();
+        assertThat(ReservationParty.parse("999999999999999999999", "0", "0")).isEmpty();
+        assertThat(ReservationParty.parse(null, "0", "0")).isEmpty();
     }
 
     @Test

@@ -49,12 +49,12 @@ public final class JdbcReservationEntryStore implements ReservationEntryStore {
     @Override
     public Optional<ActiveHold> findActiveHold(long memberId) {
         return jdbc.query("""
-            SELECT reservation_hold_id, departure_id, adult_seats, child_seats, session_hash, expires_at
+            SELECT reservation_hold_id, departure_id, adult_seats, child_seats, session_hash, expires_at, in_payment
               FROM reservation_hold
              WHERE member_id = ? AND status = 'ACTIVE'
             """, (rs, row) -> new ActiveHold(rs.getLong("reservation_hold_id"), rs.getLong("departure_id"),
             rs.getInt("adult_seats"), rs.getInt("child_seats"), rs.getString("session_hash"),
-            rs.getTimestamp("expires_at").toInstant()), memberId).stream().findFirst();
+            rs.getTimestamp("expires_at").toInstant(), rs.getBoolean("in_payment")), memberId).stream().findFirst();
     }
 
     @Override
@@ -69,6 +69,25 @@ public final class JdbcReservationEntryStore implements ReservationEntryStore {
                SET remaining_seats = remaining_seats - ?, updated_at = clock_timestamp(), updated_by = ?
              WHERE departure_id = ? AND remaining_seats >= ?
             """, seats, actor, departureId, seats) == 1;
+    }
+
+    @Override
+    public boolean restoreSeats(long departureId, int seats, String actor) {
+        return jdbc.update("""
+            UPDATE departure
+               SET remaining_seats = remaining_seats + ?, updated_at = clock_timestamp(), updated_by = ?
+             WHERE departure_id = ?
+            """, seats, actor, departureId) == 1;
+    }
+
+    @Override
+    public boolean releaseHold(long reservationHoldId, String actor) {
+        return jdbc.update("""
+            UPDATE reservation_hold
+               SET status = 'RELEASED', ended_at = clock_timestamp(), updated_at = clock_timestamp(),
+                   updated_by = ?
+             WHERE reservation_hold_id = ? AND status = 'ACTIVE' AND NOT in_payment
+            """, actor, reservationHoldId) == 1;
     }
 
     @Override
