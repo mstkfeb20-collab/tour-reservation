@@ -132,7 +132,7 @@ class MemberRegistrationFlowTest {
         assertThat(jdbc.queryForObject("SELECT postal_code FROM member WHERE email = 'flow1@example.com'",
             String.class)).isEqualTo("1000001");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM outbound_request WHERE request_key LIKE 'member-registered:%'"
-            + " AND payload::text LIKE '%MEMBER_REGISTERED%'", Integer.class)).isGreaterThanOrEqualTo(1);
+            + " AND payload::text LIKE '%M-00001%'", Integer.class)).isGreaterThanOrEqualTo(1);
     }
 
     @Test
