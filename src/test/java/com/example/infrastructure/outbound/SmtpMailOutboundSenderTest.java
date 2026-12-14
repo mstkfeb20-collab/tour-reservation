@@ -109,19 +109,36 @@ class SmtpMailOutboundSenderTest {
 
     @Test
     @DisplayName("要求形式の誤りはSMTPへ送らず確定した未配信として返す")
-    void malformedRequestIsNotSent() {
-        SendResult result = sender.send(request("{\"template\":\"M-00001\",\"to\":\"bad@\"}"));
-
-        assertThat(result).isEqualTo(new SendResult.NotDelivered("MAIL_INVALID_REQUEST"));
+    void malformedRequestIsNotSent() throws Exception {
+        assertNotDelivered("not JSON");
+        assertNotDelivered("[]");
+        assertNotDelivered("{\"template\":\"UNKNOWN\",\"to\":\"member@example.com\"}");
+        assertNotDelivered("{\"template\":\"M-00001\",\"to\":\"member@example.com\"}");
+        assertNotDelivered(objectMapper.writeValueAsString(Map.of(
+            "template", "M-00001", "to", "bad@", "email", "member@example.com",
+            "lastName", "山田", "firstName", "太郎")));
+        assertNotDelivered(objectMapper.writeValueAsString(Map.of(
+            "template", "M-00001", "to", "member@example.com", "email", "member@example.com",
+            "lastName", "", "firstName", "太郎")));
+        assertNotDelivered(objectMapper.writeValueAsString(Map.of(
+            "template", "M-00001", "to", "member@example.com", "email", "member@example.com",
+            "lastName", 1, "firstName", "太郎")));
+        for (Object participantCount : new Object[] {null, "2", 2_147_483_648L, -1}) {
+            assertNotDelivered(objectMapper.writeValueAsString(reservationPayload(participantCount)));
+        }
         org.mockito.Mockito.verifyNoInteractions(mailSender);
     }
 
     @Test
     @DisplayName("メール要求のJSONは引用符や改行を安全にエスケープする")
     void mailPayloadEscapesStringValues() throws Exception {
-        String payload = com.example.application.outbound.OutboundMailPayload.json("name", "山田\"\\\n太郎");
+        String name = "山田\"\\\b\f\n\r\t" + (char) 1 + "太郎";
+        String payload = com.example.application.outbound.OutboundMailPayload.json("name", name);
 
-        assertThat(objectMapper.readTree(payload).get("name").textValue()).isEqualTo("山田\"\\\n太郎");
+        assertThat(objectMapper.readTree(payload).get("name").textValue()).isEqualTo(name);
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+            () -> com.example.application.outbound.OutboundMailPayload.json("orphan"))
+            .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
@@ -143,6 +160,21 @@ class SmtpMailOutboundSenderTest {
         var captor = org.mockito.ArgumentCaptor.forClass(MimeMessage.class);
         verify(mailSender).send(captor.capture());
         return captor.getValue();
+    }
+
+    private void assertNotDelivered(String payload) {
+        assertThat(sender.send(request(payload))).isEqualTo(new SendResult.NotDelivered("MAIL_INVALID_REQUEST"));
+    }
+
+    private static Map<String, Object> reservationPayload(Object participantCount) {
+        Map<String, Object> payload = new java.util.HashMap<>(Map.of(
+            "template", "M-00003", "to", "member@example.com", "representativeName", "山田太郎",
+            "reservationNo", "ABC234567890", "tourName", "京都の旅", "departureDate", "2030-01-19",
+            "totalPrice", 123456, "accountNumber", "1234567890", "paymentDueDate", "2029-12-01"));
+        if (participantCount != null) {
+            payload.put("participantCount", participantCount);
+        }
+        return payload;
     }
 
     private static OutboundRequest request(String payload) {

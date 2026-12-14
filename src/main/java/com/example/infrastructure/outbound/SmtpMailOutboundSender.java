@@ -47,10 +47,12 @@ public final class SmtpMailOutboundSender implements OutboundSender {
         try {
             JsonNode payload = objectMapper.readTree(request.payload());
             RenderedMail rendered = render(payload);
+            InternetAddress from = address(settings.from());
+            InternetAddress to = address(rendered.to());
             message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, false, "UTF-8");
-            helper.setFrom(address(settings.from()));
-            helper.setTo(address(rendered.to()));
+            helper.setFrom(from);
+            helper.setTo(to);
             helper.setSubject(rendered.subject());
             helper.setText(rendered.body(), false);
         } catch (JsonProcessingException | IllegalArgumentException | MessagingException e) {
@@ -208,7 +210,9 @@ public final class SmtpMailOutboundSender implements OutboundSender {
     }
 
     private static InternetAddress address(String value) throws MessagingException {
-        return new InternetAddress(value, true);
+        InternetAddress address = new InternetAddress(value, true);
+        address.validate();
+        return address;
     }
 
     public record Settings(String from, String serviceName, String contact, String siteUrl, String bankName,
