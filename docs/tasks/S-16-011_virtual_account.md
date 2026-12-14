@@ -2,7 +2,7 @@
 
 > ID 設計から転記した作業。実装の issue から参照する。
 
-<!-- tazuna:design S-16-011 begin src=a9625f2022dd（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-16-011 begin src=02eb19e24ee7（scripts/design/transcribe.py が作る。手で直さない） -->
 ## Lint を足す
 
 - [ ] 共通の監査項目はS-11-001/D-05010に従う。（S-16-011/D-05010/1・監査項目）
