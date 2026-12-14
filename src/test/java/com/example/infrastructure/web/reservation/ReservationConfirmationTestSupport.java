@@ -7,11 +7,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.example.domain.code.PaymentMethod;
 import jakarta.servlet.http.Cookie;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.LongConsumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.AfterEach;
@@ -59,9 +61,19 @@ abstract class ReservationConfirmationTestSupport extends ReservationInputTestSu
     }
 
     ReservationFlow confirmation(PaymentMethod paymentMethod, boolean withAccount) throws Exception {
+        return confirmationForDeparture(paymentMethod, withAccount, today().plusDays(30));
+    }
+
+    ReservationFlow confirmationForDeparture(PaymentMethod paymentMethod, boolean withAccount, LocalDate departureDate)
+        throws Exception {
+        return confirmationForDeparture(paymentMethod, withAccount, departureDate, ignored -> { });
+    }
+
+    ReservationFlow confirmationForDeparture(PaymentMethod paymentMethod, boolean withAccount, LocalDate departureDate,
+                                               LongConsumer beforeConfirmation) throws Exception {
         long memberId = member();
         testMemberIds.add(memberId);
-        long departureId = departure(today().plusDays(30), 30_000, 20_000, 5, "RECRUITING");
+        long departureId = departure(departureDate, 30_000, 20_000, 5, "RECRUITING");
         long accountId = withAccount ? availableAccountId() : 0;
         Cookie session = session(memberId);
         String tourBody = mvc.perform(get("/tours/{tourId}", tourId(departureId)).cookie(session))
@@ -72,6 +84,7 @@ abstract class ReservationConfirmationTestSupport extends ReservationInputTestSu
                 .param("departureId", Long.toString(departureId))
                 .param("adultCount", "1").param("childCount", "0").param("infantCount", "0"))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        beforeConfirmation.accept(memberId);
         Map<String, String> confirmFields = fields(inputBody, INPUT_FORM);
         String confirmationBody = mvc.perform(post("/reservations/confirm").cookie(session)
                 .param("_csrf", confirmFields.get("_csrf"))

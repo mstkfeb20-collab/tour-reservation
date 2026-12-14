@@ -32,6 +32,21 @@ class ReservationConfirmationScreenTest extends ReservationConfirmationTestSuppo
     }
 
     @Test
+    @Tag("S-26-006/D-15001/4")
+    @Tag("S-21-008/D-02003/1")
+    @DisplayName("確認画面で予約変更不可と取消料を確定操作より前に目立つ位置へ表示する")
+    void showsNoChangeTermsBeforeBookingAction() throws Exception {
+        ReservationFlow flow = confirmation(com.example.domain.code.PaymentMethod.BANK_TRANSFER, true);
+        String body = flow.confirmationBody();
+
+        assertThat(body).contains("予約内容の変更はできません。変更する場合は取消料が発生する取消と再予約が必要です。");
+        assertThat(body.indexOf("予約内容の変更はできません。"))
+            .isLessThan(body.indexOf("振込で予約を確定する"));
+        assertThat(body.indexOf("旅行代金の100%"))
+            .isLessThan(body.indexOf("振込で予約を確定する"));
+    }
+
+    @Test
     @Tag("S-21-008/D-02006/1")
     @Tag("S-21-008/D-03001/1")
     @DisplayName("同意なしまたは改変された確認内容では予約を確定しない")
