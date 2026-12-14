@@ -79,6 +79,9 @@ class MemberRegistrationTest {
         assertThat(row.refundId()).isNull();
         assertThat(row.paymentOrderNo()).isNull();
         assertThat(row.requestKey()).isEqualTo("member-registered:1");
+        assertThat(row.payload()).contains("\"template\":\"M-00001\"", "\"to\":\"taro@example.com\"",
+            "\"lastName\":\"山田\"", "\"firstName\":\"太郎\"", "\"email\":\"taro@example.com\"")
+            .doesNotContain("Passw0rd!");
         assertThat(tx.committed).isPositive();
         assertThat(auditLines).singleElement().satisfies(line -> {
             assertThat(line).contains("action=MEMBER_REGISTER", "targetId=1", "beforeState=ABSENT",

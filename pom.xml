@@ -49,6 +49,10 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-web</artifactId>
     </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-mail</artifactId>
+    </dependency>
     <!-- 画面は Thymeleaf。テンプレートは src/main/resources/templates/（版は Spring Boot の BOM で固定される） -->
     <dependency>
       <groupId>org.springframework.boot</groupId>
