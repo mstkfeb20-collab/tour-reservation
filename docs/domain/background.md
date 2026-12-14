@@ -211,10 +211,11 @@
 - reception_token（受付トークン）もトランザクションとする。セッション・操作に紐づく一回限りの受付トークンを保存する。（S-20-001/D-05014/3・マスタとトランザクションの区別）
 <!-- tazuna:design S-20-001 end -->
 
-<!-- tazuna:design S-21-001 begin src=c37bb8493be6（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-21-001 begin src=30b6c71e6970（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-21-001 画面設計書：SC-04会員登録
 
 - 文言は「会員登録」「利用規約」「個人情報の取扱い」を使用し、上流01第7節の用語に合わせる。（S-21-001/D-02011/1・文言・ラベル）
+- 完了画面の文言は「会員登録のお申し込みを受け付けました。入力したメールアドレスにご案内をお送りしました。メールをご確認のうえ、ログインしてください。」とする。新規登録と登録済みで同じ文言にする（D-02003/2）。（S-21-001/D-02011/2・文言・ラベル）
 <!-- tazuna:design S-21-001 end -->
 
 <!-- tazuna:design S-21-002 begin src=4cb10558cbbc（scripts/design/transcribe.py が作る。手で直さない） -->
@@ -297,7 +298,7 @@
 - 取消料・返金額と返金方法（カード返金・返金対象リスト・請求対象リスト）を明示する（上流02 SC-11）。（S-21-013/D-02011/1・文言・ラベル）
 <!-- tazuna:design S-21-013 end -->
 
-<!-- tazuna:design S-22-001 begin src=929bf526829f（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-22-001 begin src=a08cab7e8ca9（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-22-001 処理設計書：会員登録
 
 - 訪問者が会員情報を登録し、登録後ログイン可能な会員になる。（S-22-001/D-01002/1・処理の目的・利用者）
