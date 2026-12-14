@@ -128,9 +128,7 @@ public class FoundationConfig {
     }
 
     @Bean
-    @ConditionalOnBean(JavaMailSender.class)
-    public SmtpMailOutboundSender smtpMailOutboundSender(
-        JavaMailSender mailSender, ObjectMapper objectMapper,
+    public SmtpMailOutboundSender.Settings mailSettings(
         @Value("${app.mail.from}") String from,
         @Value("${app.mail.service-name}") String serviceName,
         @Value("${app.mail.contact}") String contact,
@@ -139,8 +137,15 @@ public class FoundationConfig {
         @Value("${app.mail.bank-branch}") String bankBranch,
         @Value("${app.mail.bank-account-type}") String bankAccountType,
         @Value("${app.mail.bank-account-holder}") String bankAccountHolder) {
-        return new SmtpMailOutboundSender(mailSender, objectMapper, new SmtpMailOutboundSender.Settings(
-            from, serviceName, contact, siteUrl, bankName, bankBranch, bankAccountType, bankAccountHolder));
+        return new SmtpMailOutboundSender.Settings(
+            from, serviceName, contact, siteUrl, bankName, bankBranch, bankAccountType, bankAccountHolder);
+    }
+
+    @Bean
+    @ConditionalOnBean(JavaMailSender.class)
+    public SmtpMailOutboundSender smtpMailOutboundSender(
+        JavaMailSender mailSender, ObjectMapper objectMapper, SmtpMailOutboundSender.Settings mailSettings) {
+        return new SmtpMailOutboundSender(mailSender, objectMapper, mailSettings);
     }
 
     @Bean

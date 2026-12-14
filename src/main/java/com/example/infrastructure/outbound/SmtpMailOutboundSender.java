@@ -16,6 +16,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
+import org.springframework.mail.MailSendException;
 
 /** SMTP implementation of the persisted mail request sender. */
 public final class SmtpMailOutboundSender implements OutboundSender {
@@ -23,6 +24,7 @@ public final class SmtpMailOutboundSender implements OutboundSender {
     private static final DateTimeFormatter JAPANESE_DATE =
         DateTimeFormatter.ofPattern("yyyy年M月d日（E）", Locale.JAPANESE);
     private static final String INVALID_REQUEST = "MAIL_INVALID_REQUEST";
+    private static final String CONNECTION_FAILED = "MAIL_CONNECTION_FAILED";
     private static final String DELIVERY_UNKNOWN = "MAIL_DELIVERY_UNKNOWN";
     private static final String ACCEPTED = "MAIL_ACCEPTED";
 
@@ -61,6 +63,11 @@ public final class SmtpMailOutboundSender implements OutboundSender {
         try {
             mailSender.send(message);
             return new SendResult.Succeeded(ACCEPTED);
+        } catch (MailSendException e) {
+            if (e.getMessage() != null && e.getMessage().startsWith("Mail server connection failed")) {
+                return new SendResult.NotDelivered(CONNECTION_FAILED);
+            }
+            return new SendResult.Unknown(DELIVERY_UNKNOWN);
         } catch (RuntimeException e) {
             return new SendResult.Unknown(DELIVERY_UNKNOWN);
         }

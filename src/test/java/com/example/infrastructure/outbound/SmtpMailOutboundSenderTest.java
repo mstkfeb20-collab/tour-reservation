@@ -11,8 +11,12 @@ import com.example.domain.code.OutboundRequestType;
 import com.example.domain.outbound.OutboundRequest;
 import com.example.domain.outbound.SendResult;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.mail.MessagingException;
 import jakarta.mail.Session;
 import jakarta.mail.internet.MimeMessage;
+import java.net.ConnectException;
+import java.net.SocketTimeoutException;
+import java.net.UnknownHostException;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Properties;
@@ -41,6 +45,7 @@ class SmtpMailOutboundSenderTest {
 
     @Test
     @Tag("S-26-001/D-15001/11")
+    @Tag("S-17-001/D-14006/2")
     @DisplayName("会員登録メールは必要な値を含みパスワードを含めず配信サービスの受付を成功とする")
     void registrationMailIsRenderedAndAccepted() throws Exception {
         String payload = objectMapper.writeValueAsString(Map.of(
@@ -59,6 +64,7 @@ class SmtpMailOutboundSenderTest {
 
     @Test
     @Tag("S-26-006/D-15001/1")
+    @Tag("S-17-001/D-14006/1")
     @DisplayName("振込予約メールに予約情報とダミー振込先を差し込む")
     void reservationMailContainsAllRequiredInformation() throws Exception {
         String payload = objectMapper.writeValueAsString(Map.of(
@@ -142,11 +148,35 @@ class SmtpMailOutboundSenderTest {
     }
 
     @Test
-    @DisplayName("SMTPの応答が不明なときは無条件再送しない結果を返す")
+    @DisplayName("SMTP接続前に失敗したときは未配信を返す")
+    void smtpConnectionFailureIsNotDelivered() {
+        Exception[] connectionFailures = {
+            new ConnectException("Connection refused"),
+            new UnknownHostException("mail.invalid"),
+            new SocketTimeoutException("Connection timed out")
+        };
+        for (Exception failure : connectionFailures) {
+            doThrow(new MailSendException("Mail server connection failed",
+                new MessagingException("SMTP connection failed", failure)))
+                .when(mailSender).send(any(MimeMessage.class));
+
+            SendResult result = sender.send(request("""
+                {"template":"M-00001","to":"member@example.com","email":"member@example.com",
+                 "lastName":"山田","firstName":"太郎"}
+                """));
+
+            assertThat(result).isEqualTo(new SendResult.NotDelivered("MAIL_CONNECTION_FAILED"));
+        }
+    }
+
+    @Test
+    @DisplayName("SMTPの会話中に応答が不明なときは無条件再送しない結果を返す")
     void smtpFailureIsUnknown() {
         when(mailSender.createMimeMessage())
             .thenReturn(new MimeMessage(Session.getInstance(new Properties())));
-        doThrow(new MailSendException("delivery response unavailable")).when(mailSender).send(any(MimeMessage.class));
+        doThrow(new MailSendException("Failed to send message",
+            new MessagingException("SMTP response timed out", new SocketTimeoutException("Read timed out"))))
+            .when(mailSender).send(any(MimeMessage.class));
 
         SendResult result = sender.send(request("""
             {"template":"M-00001","to":"member@example.com","email":"member@example.com",
