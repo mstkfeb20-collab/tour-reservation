@@ -154,11 +154,12 @@ public class FoundationConfig {
 
     @Bean
     public ReservationEntry reservationEntry(JdbcReservationEntryStore store, SessionStore sessions,
-                                               TransactionBoundary tx, RowLocker locker,
+                                               OutboundRequests outbound, TransactionBoundary tx, RowLocker locker,
                                                ReceptionTokens receptionTokens,
                                                ReservationParameters parameters, BankCalendar bankCalendar,
                                                Clock clock) {
-        return new ReservationEntry(store, sessions, tx, locker, receptionTokens, parameters, bankCalendar, clock);
+        return new ReservationEntry(store, sessions, outbound, tx, locker, receptionTokens, parameters,
+            bankCalendar, clock);
     }
 
     @Bean

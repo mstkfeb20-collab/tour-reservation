@@ -2,21 +2,28 @@ package com.example.infrastructure.web.reservation;
 
 import com.example.application.reservation.ReservationEntry;
 import com.example.application.reservation.ReservationEntryResult;
+import com.example.application.reservation.ReservationBooking;
+import com.example.application.reservation.ReservationConfirmationResult;
 import com.example.application.session.ReceptionTokens;
 import com.example.domain.code.ParticipantType;
 import com.example.domain.code.Gender;
 import com.example.domain.code.PaymentMethod;
+import com.example.domain.code.TourType;
 import com.example.domain.message.MessageId;
+import com.example.domain.security.CsrfTokens;
 import com.example.domain.reservation.ReservationContact;
 import com.example.domain.reservation.ReservationParticipantInput;
 import com.example.domain.reservation.ReservationParty;
 import com.example.infrastructure.web.MemberRequired;
+import com.example.infrastructure.web.MemberDataAuthorization;
 import com.example.infrastructure.web.VisitorSession;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -27,15 +34,21 @@ import org.springframework.util.MultiValueMap;
 public class ReservationController {
 
     private static final String CONFIRM_ACTION = "RESERVATION_CONFIRM";
+    private static final String CONFIRMATION_SIGNATURE_PURPOSE = "RESERVATION_CONFIRM";
 
     private final ReservationEntry entry;
     private final VisitorSession visitors;
     private final ReceptionTokens receptionTokens;
+    private final CsrfTokens confirmationSignatures;
+    private final MemberDataAuthorization authorization;
 
-    public ReservationController(ReservationEntry entry, VisitorSession visitors, ReceptionTokens receptionTokens) {
+    public ReservationController(ReservationEntry entry, VisitorSession visitors, ReceptionTokens receptionTokens,
+                                 CsrfTokens confirmationSignatures, MemberDataAuthorization authorization) {
         this.entry = entry;
         this.visitors = visitors;
         this.receptionTokens = receptionTokens;
+        this.confirmationSignatures = confirmationSignatures;
+        this.authorization = authorization;
     }
 
     @MemberRequired
@@ -145,7 +158,8 @@ public class ReservationController {
                 formValues, fieldErrors);
         }
 
-        var confirmation = new Confirmation(started, participants, contact, paymentMethod);
+        var confirmation = new Confirmation(started, participants, contact, paymentMethod,
+            started.paymentDeadline());
         var accepted = receptionTokens.execute(visitor.sessionId(), CONFIRM_ACTION,
             values.getFirst("_receiptToken"), () -> confirmation);
         if (accepted.isEmpty()) {
@@ -153,10 +167,87 @@ public class ReservationController {
             return showInput(model, response, visitor, started,
                 receptionTokens.issue(visitor.sessionId(), CONFIRM_ACTION), formValues, fieldErrors);
         }
-        model.addAttribute("confirmation", accepted.get());
+        String action = accepted.get().paymentMethod() == PaymentMethod.BANK_TRANSFER
+            ? ReservationEntry.BOOK_ACTION : ReservationEntry.CARD_ACTION;
+        return showConfirmation(model, response, visitor, accepted.get(),
+            receptionTokens.issue(visitor.sessionId(), action), null, null, null, null);
+    }
+
+    @MemberRequired
+    @PostMapping("/reservations/complete")
+    public String complete(@RequestParam MultiValueMap<String, String> values,
+                           jakarta.servlet.http.HttpServletRequest request, HttpServletResponse response, Model model) {
+        VisitorSession.Current visitor = visitors.resolve(request, response);
+        visitors.requireCsrf(visitor, values.getFirst(VisitorSession.CSRF_PARAMETER));
+        Map<String, String> fieldErrors = new LinkedHashMap<>();
+        Confirmation confirmation = submittedConfirmation(visitor, values, fieldErrors);
+        if (confirmation == null || !fieldErrors.isEmpty()
+            || confirmation.paymentMethod() != PaymentMethod.BANK_TRANSFER
+            || !confirmationSignatures.isValidSignature(visitor.sessionId(), CONFIRMATION_SIGNATURE_PURPOSE,
+                signatureContent(confirmation), values.getFirst("_confirmationSignature"))) {
+            return unavailable(model, response, visitor, MessageId.E_00001.text());
+        }
+        String receiptToken = values.getFirst("_receiptToken");
+        if (!"true".equals(values.getFirst("termsAgreed"))) {
+            return showConfirmation(model, response, visitor, confirmation, receiptToken, null,
+                "旅行条件書への同意が必要です。", null, null);
+        }
+
+        ReservationBooking booking = booking(confirmation);
+        ReservationConfirmationResult result = entry.confirmBankTransfer(
+            visitor.sessionId(), visitor.memberId(), booking, receiptToken);
+        if (result instanceof ReservationConfirmationResult.Completed completed) {
+            noStore(response);
+            return "redirect:/reservations/completed/" + completed.reservationNo();
+        }
+        if (result instanceof ReservationConfirmationResult.TransferUnavailable unavailable) {
+            Confirmation current = new Confirmation(confirmation.reservation(), confirmation.participants(),
+                confirmation.contact(), confirmation.paymentMethod(), confirmation.reservation().paymentDeadline());
+            return showConfirmation(model, response, visitor, current, null,
+                bankTransferMessage(unavailable.messageId()), null,
+                receptionTokens.issue(visitor.sessionId(), ReservationEntry.CARD_ACTION),
+                receptionTokens.issue(visitor.sessionId(), ReservationEntry.CANCEL_ACTION));
+        }
+        if (result instanceof ReservationConfirmationResult.TermsChanged) {
+            Confirmation updated = new Confirmation(confirmation.reservation(), confirmation.participants(),
+                confirmation.contact(), confirmation.paymentMethod(), confirmation.reservation().paymentDeadline());
+            return showConfirmation(model, response, visitor, updated,
+                receptionTokens.issue(visitor.sessionId(), ReservationEntry.BOOK_ACTION),
+                "振込支払期限が変わりました。内容を確認して、もう一度同意してください。", null, null, null);
+        }
+        ReservationConfirmationResult.Rejected rejected = (ReservationConfirmationResult.Rejected) result;
+        return unavailable(model, response, visitor, confirmationRejectionMessage(rejected.reason()));
+    }
+
+    @MemberRequired
+    @PostMapping("/reservations/cancel")
+    public String cancel(@RequestParam MultiValueMap<String, String> values,
+                         jakarta.servlet.http.HttpServletRequest request, HttpServletResponse response, Model model) {
+        VisitorSession.Current visitor = visitors.resolve(request, response);
+        visitors.requireCsrf(visitor, values.getFirst(VisitorSession.CSRF_PARAMETER));
+        long holdId = com.example.domain.input.WholeNumberInput.parse(values.getFirst("reservationHoldId"))
+            .orElse(0);
+        ReservationConfirmationResult result = entry.cancelHold(visitor.sessionId(), visitor.memberId(), holdId,
+            values.getFirst("_receiptToken"));
+        noStore(response);
+        if (result instanceof ReservationConfirmationResult.Cancelled) {
+            return "redirect:/tours";
+        }
+        return unavailable(model, response, visitor,
+            confirmationRejectionMessage(((ReservationConfirmationResult.Rejected) result).reason()));
+    }
+
+    @MemberRequired
+    @org.springframework.web.bind.annotation.GetMapping("/reservations/completed/{reservationNo}")
+    public String completed(@org.springframework.web.bind.annotation.PathVariable String reservationNo,
+                            jakarta.servlet.http.HttpServletRequest request, HttpServletResponse response, Model model) {
+        VisitorSession.Current visitor = visitors.resolve(request, response);
+        var completion = entry.completion(reservationNo);
+        authorization.requireOwner(visitor, completion == null ? null : completion.memberId());
+        model.addAttribute("completion", completion);
         addHeader(model, visitor);
         noStore(response);
-        return "reservation/confirm";
+        return "reservation/completed";
     }
 
     private String showInput(Model model, HttpServletResponse response, VisitorSession.Current visitor,
@@ -186,6 +277,118 @@ public class ReservationController {
         addHeader(model, visitor);
         noStore(response);
         return "reservation/unavailable";
+    }
+
+    private String showConfirmation(Model model, HttpServletResponse response, VisitorSession.Current visitor,
+                                    Confirmation confirmation, String receiptToken, String transferError,
+                                    String consentError, String cardReceiptToken, String cancelReceiptToken) {
+        model.addAttribute("confirmation", confirmation);
+        model.addAttribute("receiptToken", receiptToken);
+        model.addAttribute("confirmationSignature", confirmationSignatures.sign(
+            visitor.sessionId(), CONFIRMATION_SIGNATURE_PURPOSE, signatureContent(confirmation)));
+        model.addAttribute("transferUnavailableMessage", transferError);
+        model.addAttribute("consentError", consentError);
+        model.addAttribute("cardReceiptToken", cardReceiptToken);
+        model.addAttribute("cancelReceiptToken", cancelReceiptToken);
+        model.addAttribute("cancellationTerms", cancellationTerms(confirmation.reservation().tourType()));
+        addHeader(model, visitor);
+        noStore(response);
+        return "reservation/confirm";
+    }
+
+    private Confirmation submittedConfirmation(VisitorSession.Current visitor, MultiValueMap<String, String> values,
+                                               Map<String, String> errors) {
+        var requestedParty = ReservationParty.parse(values.getFirst("adultCount"), values.getFirst("childCount"),
+            values.getFirst("infantCount")).orElse(null);
+        if (requestedParty == null) {
+            return null;
+        }
+        ReservationEntryResult entryResult = entry.resume(visitor.sessionId(), visitor.memberId(),
+            requestedParty.infants());
+        if (!(entryResult instanceof ReservationEntryResult.Started started)
+            || started.party().adults() != requestedParty.adults()
+            || started.party().children() != requestedParty.children()
+            || started.departureId() != com.example.domain.input.WholeNumberInput
+                .parse(values.getFirst("departureId")).orElse(0)) {
+            return null;
+        }
+        List<ParticipantView> participants = validateParticipants(started, values, errors);
+        ReservationContact contact = ReservationContact.parse(
+            values.getFirst("contactPhone"), values.getFirst("contactEmail")).orElse(null);
+        if (contact == null) {
+            errors.put("contact", MessageId.E_00001.text());
+        }
+        PaymentMethod method = paymentMethod(values.getFirst("paymentMethod"));
+        if (method == null) {
+            errors.put("paymentMethod", MessageId.E_00001.text());
+        }
+        LocalDate confirmedDeadline;
+        try {
+            confirmedDeadline = LocalDate.parse(values.getFirst("_confirmedPaymentDeadline"));
+        } catch (DateTimeParseException | NullPointerException e) {
+            errors.put("paymentDeadline", MessageId.E_00001.text());
+            return null;
+        }
+        if (!errors.isEmpty() || contact == null || method == null) {
+            return null;
+        }
+        return new Confirmation(started, participants, contact, method, confirmedDeadline);
+    }
+
+    private static ReservationBooking booking(Confirmation confirmation) {
+        return new ReservationBooking(confirmation.reservation().reservationHoldId(),
+            confirmation.reservation().departureId(), confirmation.reservation().party(), confirmation.contact(),
+            confirmation.confirmedPaymentDeadline(), confirmation.participants().stream()
+                .map(p -> new ReservationBooking.Participant(p.order(), p.type(), p.lastName(), p.firstName(),
+                    p.lastNameKana(), p.firstNameKana(), p.gender(), p.birthDate()))
+                .toList());
+    }
+
+    private static String signatureContent(Confirmation confirmation) {
+        StringBuilder content = new StringBuilder();
+        var reservation = confirmation.reservation();
+        appendSigned(content, reservation.reservationHoldId());
+        appendSigned(content, reservation.departureId());
+        appendSigned(content, reservation.tourName());
+        appendSigned(content, reservation.departureDate());
+        appendSigned(content, reservation.tourType().name());
+        appendSigned(content, reservation.adultPrice());
+        appendSigned(content, reservation.childPrice());
+        appendSigned(content, reservation.price().yen());
+        appendSigned(content, reservation.party().adults());
+        appendSigned(content, reservation.party().children());
+        appendSigned(content, reservation.party().infants());
+        appendSigned(content, confirmation.paymentMethod().name());
+        appendSigned(content, confirmation.contact().phone());
+        appendSigned(content, confirmation.contact().email());
+        appendSigned(content, confirmation.confirmedPaymentDeadline());
+        for (ParticipantView participant : confirmation.participants()) {
+            appendSigned(content, participant.order());
+            appendSigned(content, participant.type().name());
+            appendSigned(content, participant.lastName());
+            appendSigned(content, participant.firstName());
+            appendSigned(content, participant.lastNameKana());
+            appendSigned(content, participant.firstNameKana());
+            appendSigned(content, participant.gender().name());
+            appendSigned(content, participant.birthDate());
+        }
+        return content.toString();
+    }
+
+    private static void appendSigned(StringBuilder target, Object value) {
+        String text = value.toString();
+        target.append(text.length()).append(':').append(text);
+    }
+
+    private static List<String> cancellationTerms(TourType tourType) {
+        int noFeeDays = tourType == TourType.OVERNIGHT ? 21 : 11;
+        return List.of(
+            "出発日の" + noFeeDays + "日前まで：無料",
+            "出発日の" + (noFeeDays - 1) + "〜8日前：旅行代金の20%",
+            "出発日の7〜2日前：旅行代金の30%",
+            "出発日の前日：旅行代金の40%",
+            "出発日当日：旅行代金の50%",
+            "出発後：旅行代金の100%");
     }
 
     private List<ParticipantView> validateParticipants(ReservationEntryResult.Started started,
@@ -302,6 +505,9 @@ public class ReservationController {
         if (messageId == null) {
             return null;
         }
+        if (MessageId.E_00010.id().equals(messageId)) {
+            return MessageId.E_00010.text();
+        }
         if (MessageId.E_00006.id().equals(messageId)) {
             return MessageId.E_00006.text();
         }
@@ -309,6 +515,21 @@ public class ReservationController {
             return MessageId.E_00011.text();
         }
         return MessageId.E_00012.id().equals(messageId) ? MessageId.E_00012.text() : null;
+    }
+
+    private static String confirmationRejectionMessage(ReservationConfirmationResult.Reason reason) {
+        return switch (reason) {
+            case DEPARTURE_UNAVAILABLE, SEATS_UNAVAILABLE ->
+                MessageId.E_00003.text();
+            case SESSION_EXPIRED, MEMBER_UNAVAILABLE ->
+                "セッションが切れました。ログインし直してください。";
+            case REQUEST_ALREADY_USED, HOLD_UNAVAILABLE ->
+                MessageId.E_00004.text();
+            case INVALID_REQUEST ->
+                MessageId.E_00001.text();
+            case RESERVATION_NUMBER_UNAVAILABLE ->
+                MessageId.S_00001.text();
+        };
     }
 
     private static void noStore(HttpServletResponse response) {
@@ -323,6 +544,7 @@ public class ReservationController {
     }
 
     public record Confirmation(ReservationEntryResult.Started reservation, List<ParticipantView> participants,
-                              ReservationContact contact, PaymentMethod paymentMethod) {
+                              ReservationContact contact, PaymentMethod paymentMethod,
+                              LocalDate confirmedPaymentDeadline) {
     }
 }

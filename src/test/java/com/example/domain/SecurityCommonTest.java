@@ -37,6 +37,19 @@ import org.junit.jupiter.api.Test;
 class SecurityCommonTest {
 
     @Test
+    @Tag("S-14-001/D-11006/1")
+    @DisplayName("確認内容の署名はセッション・用途・内容の変更や署名なしを拒否する")
+    void confirmationSignatureIsBoundToSessionPurposeAndContent() {
+        CsrfTokens tokens = new CsrfTokens("0123456789abcdef0123456789abcdef".getBytes(StandardCharsets.UTF_8));
+        String signature = tokens.sign("session", "confirmation", "content");
+        assertThat(tokens.isValidSignature("session", "confirmation", "content", signature)).isTrue();
+        assertThat(tokens.isValidSignature("other-session", "confirmation", "content", signature)).isFalse();
+        assertThat(tokens.isValidSignature("session", "other-purpose", "content", signature)).isFalse();
+        assertThat(tokens.isValidSignature("session", "confirmation", "changed", signature)).isFalse();
+        assertThat(tokens.isValidSignature("session", "confirmation", "content", null)).isFalse();
+    }
+
+    @Test
     @Tag("S-13-001/D-09010/1")
     @DisplayName("メッセージIDは種別接頭辞と5桁の連番で、重複しない")
     void messageIdFormat() {

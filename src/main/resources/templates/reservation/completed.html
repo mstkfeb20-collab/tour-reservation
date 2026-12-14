@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/common :: head('予約完了')}"></head>
+<body>
+<header th:replace="~{fragments/common :: public-header}"></header>
+<main>
+  <h1>予約が完了しました</h1>
+  <dl>
+    <dt>予約番号</dt><dd th:text="${completion.reservationNo()}">予約番号</dd>
+    <dt>ツアー</dt><dd th:text="${completion.tourName()}">ツアー</dd>
+    <dt>出発日</dt>
+    <dd th:text="${#temporals.format(completion.departureDate(), 'yyyy/MM/dd')}">出発日</dd>
+    <dt>旅行代金</dt><dd th:text="|${completion.totalPrice()}円|">旅行代金</dd>
+    <dt>支払方法</dt><dd th:text="${completion.paymentMethod().label()}">支払方法</dd>
+  </dl>
+  <section th:if="${completion.paymentMethod().name() == 'BANK_TRANSFER'}" aria-labelledby="transfer-heading">
+    <h2 id="transfer-heading">振込先</h2>
+    <p th:text="|仮想口座番号: ${completion.accountNumber()}|">仮想口座番号</p>
+    <p th:text="|振込支払期限: ${#temporals.format(completion.paymentDueDate(), 'yyyy/MM/dd')}|">
+      振込支払期限
+    </p>
+  </section>
+  <p th:if="${completion.confirmationEmailSent()}">予約確認メールを送信しました。</p>
+  <p th:unless="${completion.confirmationEmailSent()}">予約確認メールは未送信です。</p>
+</main>
+</body>
+</html>

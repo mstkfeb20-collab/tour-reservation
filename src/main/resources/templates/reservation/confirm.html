@@ -5,6 +5,10 @@
 <header th:replace="~{fragments/common :: public-header}"></header>
 <main>
   <h1>予約内容の確認</h1>
+  <div th:if="${transferUnavailableMessage != null}" class="error" role="alert">
+    <p th:text="${transferUnavailableMessage}">振込では予約できません。</p>
+    <p>仮押さえを保ったままカードに切り替えるか、予約をやめてください。</p>
+  </div>
   <dl>
     <dt>ツアー</dt><dd th:text="${confirmation.reservation().tourName()}">ツアー</dd>
     <dt>出発日</dt>
@@ -18,9 +22,14 @@
     <dt>代表者のメールアドレス</dt><dd th:text="${confirmation.contact().email()}">メール</dd>
   </dl>
   <p th:if="${confirmation.paymentMethod().name() == 'BANK_TRANSFER'}"
-     th:text="|振込支払期限: ${#temporals.format(confirmation.reservation().paymentDeadline(), 'yyyy/MM/dd')}|">
+     th:text="|振込支払期限: ${#temporals.format(confirmation.confirmedPaymentDeadline(), 'yyyy/MM/dd')}|">
     振込支払期限
   </p>
+  <section aria-labelledby="cancellation-heading">
+    <h2 id="cancellation-heading">取消料の規定</h2>
+    <ul><li th:each="term : ${cancellationTerms}" th:text="${term}">取消料</li></ul>
+    <p>旅行契約は予約時点で成立します。予約内容の変更はできません。変更する場合は取消料が発生する取消と再予約が必要です。</p>
+  </section>
   <section aria-labelledby="participants-heading">
     <h2 id="participants-heading">参加者</h2>
     <ol>
@@ -35,6 +44,113 @@
     </ol>
   </section>
   <p>入力内容を確認してください。</p>
+  <p th:if="${consentError != null}" class="error" role="alert" th:text="${consentError}">同意が必要です。</p>
+  <form th:if="${transferUnavailableMessage == null and confirmation.paymentMethod().name() == 'BANK_TRANSFER'}"
+        method="post" action="/reservations/complete" th:action="@{/reservations/complete}"
+        onsubmit="var b=this.querySelector('button[type=submit]'); if (b.disabled) { return false; } b.disabled=true;">
+    <input type="hidden" name="_csrf" th:value="${csrfToken}">
+    <input type="hidden" name="_receiptToken" th:value="${receiptToken}">
+    <input type="hidden" name="_confirmationSignature" th:value="${confirmationSignature}">
+    <input type="hidden" name="_confirmedPaymentDeadline" th:value="${confirmation.confirmedPaymentDeadline()}">
+    <input type="hidden" name="departureId" th:value="${confirmation.reservation().departureId()}">
+    <input type="hidden" name="adultCount" th:value="${confirmation.reservation().party().adults()}">
+    <input type="hidden" name="childCount" th:value="${confirmation.reservation().party().children()}">
+    <input type="hidden" name="infantCount" th:value="${confirmation.reservation().party().infants()}">
+    <input type="hidden" name="contactPhone" th:value="${confirmation.contact().phone()}">
+    <input type="hidden" name="contactEmail" th:value="${confirmation.contact().email()}">
+    <input type="hidden" name="paymentMethod" th:value="${confirmation.paymentMethod().name()}">
+    <th:block th:each="participant,stat : ${confirmation.participants()}" th:if="${stat.index > 0}">
+      <input type="hidden" th:name="|participants[${stat.index - 1}].lastName|"
+             th:value="${participant.lastName()}">
+      <input type="hidden" th:name="|participants[${stat.index - 1}].firstName|"
+             th:value="${participant.firstName()}">
+      <input type="hidden" th:name="|participants[${stat.index - 1}].lastNameKana|"
+             th:value="${participant.lastNameKana()}">
+      <input type="hidden" th:name="|participants[${stat.index - 1}].firstNameKana|"
+             th:value="${participant.firstNameKana()}">
+      <input type="hidden" th:name="|participants[${stat.index - 1}].gender|"
+             th:value="${participant.gender().name()}">
+      <input type="hidden" th:name="|participants[${stat.index - 1}].birthDate|"
+             th:value="${participant.birthDate()}">
+    </th:block>
+    <label for="termsAgreed">
+      <input id="termsAgreed" type="checkbox" name="termsAgreed" value="true" required>
+      旅行条件書に同意する
+    </label>
+    <button type="submit">振込で予約を確定する</button>
+  </form>
+  <form th:if="${transferUnavailableMessage == null and confirmation.paymentMethod().name() == 'CARD'}"
+        method="post" action="/reservations/card" th:action="@{/reservations/card}">
+    <input type="hidden" name="_csrf" th:value="${csrfToken}">
+    <input type="hidden" name="_receiptToken" th:value="${receiptToken}">
+    <input type="hidden" name="_confirmationSignature" th:value="${confirmationSignature}">
+    <input type="hidden" name="_confirmedPaymentDeadline" th:value="${confirmation.confirmedPaymentDeadline()}">
+    <input type="hidden" name="departureId" th:value="${confirmation.reservation().departureId()}">
+    <input type="hidden" name="adultCount" th:value="${confirmation.reservation().party().adults()}">
+    <input type="hidden" name="childCount" th:value="${confirmation.reservation().party().children()}">
+    <input type="hidden" name="infantCount" th:value="${confirmation.reservation().party().infants()}">
+    <input type="hidden" name="contactPhone" th:value="${confirmation.contact().phone()}">
+    <input type="hidden" name="contactEmail" th:value="${confirmation.contact().email()}">
+    <input type="hidden" name="paymentMethod" th:value="${confirmation.paymentMethod().name()}">
+    <th:block th:each="participant,stat : ${confirmation.participants()}" th:if="${stat.index > 0}">
+      <input type="hidden" th:name="|participants[${stat.index - 1}].lastName|"
+             th:value="${participant.lastName()}">
+      <input type="hidden" th:name="|participants[${stat.index - 1}].firstName|"
+             th:value="${participant.firstName()}">
+      <input type="hidden" th:name="|participants[${stat.index - 1}].lastNameKana|"
+             th:value="${participant.lastNameKana()}">
+      <input type="hidden" th:name="|participants[${stat.index - 1}].firstNameKana|"
+             th:value="${participant.firstNameKana()}">
+      <input type="hidden" th:name="|participants[${stat.index - 1}].gender|"
+             th:value="${participant.gender().name()}">
+      <input type="hidden" th:name="|participants[${stat.index - 1}].birthDate|"
+             th:value="${participant.birthDate()}">
+    </th:block>
+    <label for="cardTermsAgreed">
+      <input id="cardTermsAgreed" type="checkbox" name="termsAgreed" value="true" required>
+      旅行条件書に同意する
+    </label>
+    <button type="submit">カードで予約を確定する</button>
+  </form>
+  <div th:if="${transferUnavailableMessage != null}">
+    <form method="post" action="/reservations/card" th:action="@{/reservations/card}">
+      <input type="hidden" name="_csrf" th:value="${csrfToken}">
+      <input type="hidden" name="_receiptToken" th:value="${cardReceiptToken}">
+      <input type="hidden" name="_confirmationSignature" th:value="${confirmationSignature}">
+      <input type="hidden" name="_confirmedPaymentDeadline"
+             th:value="${confirmation.confirmedPaymentDeadline()}">
+      <input type="hidden" name="departureId" th:value="${confirmation.reservation().departureId()}">
+      <input type="hidden" name="adultCount" th:value="${confirmation.reservation().party().adults()}">
+      <input type="hidden" name="childCount" th:value="${confirmation.reservation().party().children()}">
+      <input type="hidden" name="infantCount" th:value="${confirmation.reservation().party().infants()}">
+      <input type="hidden" name="contactPhone" th:value="${confirmation.contact().phone()}">
+      <input type="hidden" name="contactEmail" th:value="${confirmation.contact().email()}">
+      <input type="hidden" name="paymentMethod" th:value="${confirmation.paymentMethod().name()}">
+      <input type="hidden" name="switchToCard" value="true">
+      <input type="hidden" name="termsAgreed" value="true">
+      <th:block th:each="participant,stat : ${confirmation.participants()}" th:if="${stat.index > 0}">
+        <input type="hidden" th:name="|participants[${stat.index - 1}].lastName|"
+               th:value="${participant.lastName()}">
+        <input type="hidden" th:name="|participants[${stat.index - 1}].firstName|"
+               th:value="${participant.firstName()}">
+        <input type="hidden" th:name="|participants[${stat.index - 1}].lastNameKana|"
+               th:value="${participant.lastNameKana()}">
+        <input type="hidden" th:name="|participants[${stat.index - 1}].firstNameKana|"
+               th:value="${participant.firstNameKana()}">
+        <input type="hidden" th:name="|participants[${stat.index - 1}].gender|"
+               th:value="${participant.gender().name()}">
+        <input type="hidden" th:name="|participants[${stat.index - 1}].birthDate|"
+               th:value="${participant.birthDate()}">
+      </th:block>
+      <button type="submit">カードに切り替える</button>
+    </form>
+    <form method="post" action="/reservations/cancel" th:action="@{/reservations/cancel}">
+      <input type="hidden" name="_csrf" th:value="${csrfToken}">
+      <input type="hidden" name="_receiptToken" th:value="${cancelReceiptToken}">
+      <input type="hidden" name="reservationHoldId" th:value="${confirmation.reservation().reservationHoldId()}">
+      <button type="submit">予約をやめる</button>
+    </form>
+  </div>
 </main>
 </body>
 </html>

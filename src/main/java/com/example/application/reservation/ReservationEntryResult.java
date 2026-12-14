@@ -1,6 +1,7 @@
 package com.example.application.reservation;
 
 import com.example.domain.code.ParticipantType;
+import com.example.domain.code.TourType;
 import com.example.domain.reservation.ReservationParty;
 import com.example.domain.reservation.ReservationPrice;
 import java.time.Instant;
@@ -9,6 +10,7 @@ import java.time.LocalDate;
 public sealed interface ReservationEntryResult {
 
     record Started(long reservationHoldId, long departureId, String tourName, LocalDate departureDate,
+                   TourType tourType,
                    int adultPrice, int childPrice,
                    ReservationParty party, ReservationPrice price, MemberView member, boolean bankTransferAvailable,
                    LocalDate paymentDeadline, String bankTransferError, Instant expiresAt)
