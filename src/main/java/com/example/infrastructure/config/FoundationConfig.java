@@ -34,9 +34,11 @@ import com.example.domain.session.SessionStore;
 import com.example.domain.security.ReceptionTokenStore;
 import com.example.domain.time.BusinessTime;
 import com.example.domain.time.BankCalendar;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.example.infrastructure.member.JdbcMemberStore;
 import com.example.infrastructure.member.JdbcMemberWithdrawalStore;
 import com.example.infrastructure.outbound.JdbcOutboundRequestStore;
+import com.example.infrastructure.outbound.SmtpMailOutboundSender;
 import com.example.infrastructure.reservation.JdbcReservationEntryStore;
 import com.example.infrastructure.persistence.BankHolidayRepository;
 import com.example.infrastructure.session.JdbcSessionStore;
@@ -53,8 +55,10 @@ import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -121,6 +125,27 @@ public class FoundationConfig {
     @Bean
     public OutboundRequestStore outboundRequestStore(JdbcTemplate jdbc) {
         return new JdbcOutboundRequestStore(jdbc);
+    }
+
+    @Bean
+    public SmtpMailOutboundSender.Settings mailSettings(
+        @Value("${app.mail.from}") String from,
+        @Value("${app.mail.service-name}") String serviceName,
+        @Value("${app.mail.contact}") String contact,
+        @Value("${app.mail.site-url}") String siteUrl,
+        @Value("${app.mail.bank-name}") String bankName,
+        @Value("${app.mail.bank-branch}") String bankBranch,
+        @Value("${app.mail.bank-account-type}") String bankAccountType,
+        @Value("${app.mail.bank-account-holder}") String bankAccountHolder) {
+        return new SmtpMailOutboundSender.Settings(
+            from, serviceName, contact, siteUrl, bankName, bankBranch, bankAccountType, bankAccountHolder);
+    }
+
+    @Bean
+    @ConditionalOnBean(JavaMailSender.class)
+    public SmtpMailOutboundSender smtpMailOutboundSender(
+        JavaMailSender mailSender, ObjectMapper objectMapper, SmtpMailOutboundSender.Settings mailSettings) {
+        return new SmtpMailOutboundSender(mailSender, objectMapper, mailSettings);
     }
 
     @Bean

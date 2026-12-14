@@ -113,6 +113,13 @@ class ReservationBookingTest extends ReservationConfirmationTestSupport {
             SELECT count(*) FROM outbound_request
              WHERE request_key = ? AND request_type = 'MAIL'
             """, Integer.class, "reservation-confirmed:" + reservationId)).isEqualTo(1);
+        String mailPayload = jdbc.queryForObject("""
+            SELECT payload::text FROM outbound_request WHERE request_key = ?
+            """, String.class, "reservation-confirmed:" + reservationId);
+        assertThat(mailPayload).contains("\"template\": \"M-00003\"", "\"to\": \"booking@example.com\"",
+            "\"representativeName\": \"山田太郎\"", "\"reservationNo\": \"" + reservationNo + "\"",
+            "\"tourName\":", "\"departureDate\":", "\"participantCount\": 1", "\"totalPrice\": 30000",
+            "\"accountNumber\":", "\"paymentDueDate\":");
         assertThat(jdbc.queryForObject("""
             SELECT status FROM reservation_hold WHERE reservation_hold_id = ?
             """, String.class, flow.holdId())).isEqualTo("CONVERTED");

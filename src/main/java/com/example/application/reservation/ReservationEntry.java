@@ -1,6 +1,7 @@
 package com.example.application.reservation;
 
 import com.example.application.session.ReceptionTokens;
+import com.example.application.outbound.OutboundMailPayload;
 import com.example.application.outbound.OutboundRequests;
 import com.example.application.tx.TransactionBoundary;
 import com.example.domain.code.DepartureStatus;
@@ -384,9 +385,19 @@ public final class ReservationEntry {
             || !store.convertHold(hold.reservationHoldId(), actor)) {
             throw new IllegalStateException("予約・口座・仮押さえを一括確定できませんでした");
         }
+        var completion = store.findCompletion(reservation.reservationNo())
+            .orElseThrow(() -> new IllegalStateException("予約完了情報が見つかりません"));
+        var representative = booking.participants().stream()
+            .min(java.util.Comparator.comparingInt(ReservationBooking.Participant::order))
+            .orElseThrow(() -> new IllegalStateException("予約代表者が見つかりません"));
         outbound.record(NewOutboundRequest.mail("reservation-confirmed:" + reservation.reservationId(),
-            "{\"template\":\"RESERVATION_CONFIRMED\",\"reservationId\":" + reservation.reservationId()
-                + ",\"to\":\"" + booking.contact().email() + "\"}"), actor);
+            OutboundMailPayload.json("template", "M-00003", "reservationId", reservation.reservationId(),
+                "to", booking.contact().email(), "representativeName",
+                representative.lastName() + representative.firstName(), "reservationNo", reservation.reservationNo(),
+                "tourName", departure.tourName(), "departureDate", departure.departureDate().toString(),
+                "participantCount", booking.party().totalParticipants(), "totalPrice", price.yen(),
+                "accountNumber", completion.accountNumber(), "paymentDueDate",
+                completion.paymentDueDate().toString())), actor);
         return new ReservationConfirmationResult.Completed(reservation.reservationNo());
     }
 

@@ -1,6 +1,7 @@
 package com.example.application.member;
 
 import com.example.application.log.OperationLogger;
+import com.example.application.outbound.OutboundMailPayload;
 import com.example.application.outbound.OutboundRequests;
 import com.example.application.tx.TransactionBoundary;
 import com.example.domain.input.ErrorSummary;
@@ -63,7 +64,7 @@ public final class MemberRegistration {
             if (memberId.isEmpty()) {
                 result = new RegistrationResult.Rejected(MemberRegistrationRules.emailAlreadyRegistered());
             } else {
-                UUID mailRequestId = outbound.record(registrationMail(memberId.getAsLong()), ACTOR);
+                UUID mailRequestId = outbound.record(registrationMail(memberId.getAsLong(), member), ACTOR);
                 result = new RegistrationResult.Registered(memberId.getAsLong(), mailRequestId);
             }
             tx.afterCommit(() -> logOperation(result));
@@ -81,8 +82,10 @@ public final class MemberRegistration {
         }
     }
 
-    private static NewOutboundRequest registrationMail(long memberId) {
+    private static NewOutboundRequest registrationMail(long memberId, NewMember member) {
         return NewOutboundRequest.mail("member-registered:" + memberId,
-            "{\"template\":\"MEMBER_REGISTERED\",\"memberId\":" + memberId + "}");
+            OutboundMailPayload.json("template", "M-00001", "memberId", memberId,
+                "to", member.email(), "lastName", member.lastName(), "firstName", member.firstName(),
+                "email", member.email()));
     }
 }

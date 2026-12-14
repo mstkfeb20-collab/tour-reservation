@@ -25,6 +25,7 @@ class ReservationCompletionScreenTest extends ReservationConfirmationTestSupport
     @Tag("S-21-010/D-02004/1")
     @Tag("S-21-010/D-03001/1")
     @Tag("S-21-010/D-02009/1")
+    @Tag("S-16-011/D-05014/2")
     @DisplayName("予約所有者だけが予約番号から完了内容を再表示できる")
     void showsReservationAndTransferDetailsOnlyToOwner() throws Exception {
         ReservationFlow flow = confirmation(PaymentMethod.BANK_TRANSFER, true);
@@ -41,7 +42,8 @@ class ReservationCompletionScreenTest extends ReservationConfirmationTestSupport
         String completed = mvc.perform(get(location).cookie(flow.session()))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertThat(completed).contains(reservationNo, "予約テストツアー", "旅行代金",
-            "振込支払期限", "仮想口座番号", "予約確認メールは未送信です。")
+            "振込支払期限", "仮想口座番号", "サンプル銀行", "サンプル支店", "普通",
+            "口座名義: サンプルツアー", "予約確認メールは未送信です。")
             .doesNotContain("カード番号");
 
         mvc.perform(get(location).cookie(session(member())))

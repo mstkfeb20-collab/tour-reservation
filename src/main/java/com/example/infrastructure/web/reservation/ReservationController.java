@@ -17,6 +17,7 @@ import com.example.domain.reservation.ReservationParty;
 import com.example.infrastructure.web.MemberRequired;
 import com.example.infrastructure.web.MemberDataAuthorization;
 import com.example.infrastructure.web.VisitorSession;
+import com.example.infrastructure.outbound.SmtpMailOutboundSender;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -41,14 +42,17 @@ public class ReservationController {
     private final ReceptionTokens receptionTokens;
     private final CsrfTokens confirmationSignatures;
     private final MemberDataAuthorization authorization;
+    private final SmtpMailOutboundSender.Settings mailSettings;
 
     public ReservationController(ReservationEntry entry, VisitorSession visitors, ReceptionTokens receptionTokens,
-                                 CsrfTokens confirmationSignatures, MemberDataAuthorization authorization) {
+                                 CsrfTokens confirmationSignatures, MemberDataAuthorization authorization,
+                                 SmtpMailOutboundSender.Settings mailSettings) {
         this.entry = entry;
         this.visitors = visitors;
         this.receptionTokens = receptionTokens;
         this.confirmationSignatures = confirmationSignatures;
         this.authorization = authorization;
+        this.mailSettings = mailSettings;
     }
 
     @MemberRequired
@@ -245,6 +249,7 @@ public class ReservationController {
         var completion = entry.completion(reservationNo);
         authorization.requireOwner(visitor, completion == null ? null : completion.memberId());
         model.addAttribute("completion", completion);
+        model.addAttribute("mailSettings", mailSettings);
         addHeader(model, visitor);
         noStore(response);
         return "reservation/completed";
