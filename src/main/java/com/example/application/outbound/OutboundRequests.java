@@ -60,6 +60,12 @@ public final class OutboundRequests {
         return id;
     }
 
+    /** 呼び出し側でメールアドレスの同時登録を直列化してから判定する。 */
+    public boolean hasRecentRegistrationNotice(String email) {
+        tx.requireTransaction();
+        return store.hasRecentRegistrationNotice(email, clock.instant().minus(Duration.ofHours(24)));
+    }
+
     /** 要求を1件送る。送信できる状態でなければ何もせず false。トランザクションの外から呼ぶ。 */
     public boolean dispatch(UUID requestId, String actor) {
         tx.requireNoTransaction();

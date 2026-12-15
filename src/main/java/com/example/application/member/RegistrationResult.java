@@ -9,7 +9,10 @@ public sealed interface RegistrationResult {
     record Registered(long memberId, UUID mailRequestId) implements RegistrationResult {
     }
 
-    /** 入力の誤りまたはメールアドレスの登録済み。会員は作らず、メールも要求しない。 */
+    record AlreadyRegistered() implements RegistrationResult {
+    }
+
+    /** 入力の誤り。 */
     record Rejected(ErrorSummary errors) implements RegistrationResult {
     }
 }

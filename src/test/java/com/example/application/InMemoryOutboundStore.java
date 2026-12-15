@@ -17,6 +17,7 @@ public class InMemoryOutboundStore implements OutboundRequestStore {
     public final Map<UUID, OutboundRequest> rows = new LinkedHashMap<>();
     public final Map<UUID, Instant> updatedAt = new LinkedHashMap<>();
     public Instant clockNow = Instant.EPOCH;
+    public final Map<UUID, Instant> createdAt = new LinkedHashMap<>();
 
     @Override
     public Registration register(NewOutboundRequest r, String actor) {
@@ -26,9 +27,17 @@ public class InMemoryOutboundStore implements OutboundRequestStore {
             }
         }
         UUID id = UUID.randomUUID();
+        createdAt.put(id, clockNow);
         put(new OutboundRequest(id, r.requestKey(), r.type(), r.refundId(), r.paymentOrderNo(), r.payload(),
             OutboundRequestStatus.PENDING, 0, null, null, null));
         return new Registration(id, true);
+    }
+
+    @Override
+    public boolean hasRecentRegistrationNotice(String email, Instant since) {
+        return rows.values().stream().anyMatch(row -> row.payload().contains("\"template\":\"M-00002\"")
+            && row.payload().contains("\"to\":\"" + email + "\"")
+            && createdAt.get(row.requestId()).isAfter(since));
     }
 
     private void put(OutboundRequest row) {

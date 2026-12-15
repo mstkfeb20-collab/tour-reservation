@@ -6,6 +6,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.example.infrastructure.web.VisitorSession;
+import com.example.application.member.MemberRegistration;
+import com.example.application.session.ReceptionTokens;
+import com.example.domain.session.SessionIds;
 import jakarta.servlet.http.Cookie;
 import java.util.ArrayList;
 import java.util.List;
@@ -27,6 +30,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.testcontainers.containers.PostgreSQLContainer;
 
 @SpringBootTest(properties = "app.security.csrf-secret=0123456789abcdef0123456789abcdef")
@@ -52,6 +56,9 @@ class MemberRegistrationFlowTest {
 
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
+    @Autowired MemberRegistration registration;
+    @Autowired ReceptionTokens tokens;
+    @Autowired VisitorSession visitors;
 
     private record Visit(Cookie session, String csrf, String receiptToken) {
     }
@@ -137,16 +144,62 @@ class MemberRegistrationFlowTest {
 
     @Test
     @Tag("REQ-22001")
-    @Tag("S-26-001/D-15001/2")
-    void 登録済みのメールアドレスは入力画面に戻し二重に作らない() throws Exception {
+    @Tag("S-26-001/D-15001/9")
+    void 登録済みのメールアドレスも同じ完了画面に進みお知らせを作る() throws Exception {
         Visit visit = open();
         assertThat(confirmAndRegister(visit, "dup@example.com").getResponse().getStatus()).isEqualTo(302);
 
         MvcResult again = confirmAndRegister(open(visit.session()), "dup@example.com");
-        assertThat(again.getResponse().getStatus()).isEqualTo(200);
-
-        assertThat(again.getResponse().getContentAsString()).contains("role=\"alert\"");
+        assertThat(again.getResponse().getStatus()).isEqualTo(302);
+        assertThat(again.getResponse().getRedirectedUrl()).isEqualTo("/members/complete");
         assertThat(memberCount("dup@example.com")).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM outbound_request "
+            + "WHERE payload ->> 'template' = 'M-00002' AND payload ->> 'to' = 'dup@example.com'",
+            Integer.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM registration_draft WHERE session_hash = ?",
+            Integer.class, SessionIds.hash(visit.session().getValue()))).isZero();
+    }
+
+    @Test
+    @Tag("REQ-22001")
+    void 別インスタンスで確認待ちを読み登録できる() throws Exception {
+        Visit visit = open();
+        MvcResult confirm = mvc.perform(form("/members/new/confirm", visit, "shared@example.com", "1000001",
+            "Passw0rd!")).andExpect(status().isOk()).andReturn();
+        String sessionHash = SessionIds.hash(visit.session().getValue());
+        String passwordHash = jdbc.queryForObject(
+            "SELECT password_hash FROM registration_draft WHERE session_hash = ?", String.class, sessionHash);
+        assertThat(passwordHash).startsWith("$2").doesNotContain("Passw0rd!");
+
+        MockMvc other = MockMvcBuilders.standaloneSetup(
+            new MemberRegistrationController(registration, tokens, visitors, new PendingRegistrations(jdbc))).build();
+        other.perform(post("/members").cookie(visit.session()).param("_csrf", csrf(confirm))
+            .param("_receiptToken", receiptToken(confirm))).andExpect(status().is3xxRedirection());
+        assertThat(memberCount("shared@example.com")).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM registration_draft WHERE session_hash = ?",
+            Integer.class, sessionHash)).isZero();
+    }
+
+    @Test
+    @Tag("REQ-22001")
+    void 古い確認画面と期限切れの確認待ちは登録できない() throws Exception {
+        Visit visit = open();
+        MvcResult old = mvc.perform(form("/members/new/confirm", visit, "old@example.com", "1000001",
+            "Passw0rd!")).andExpect(status().isOk()).andReturn();
+        Visit second = open(visit.session());
+        MvcResult latest = mvc.perform(form("/members/new/confirm", second, "latest@example.com", "1000001",
+            "Passw0rd!")).andExpect(status().isOk()).andReturn();
+        MvcResult stale = mvc.perform(post("/members").cookie(visit.session()).param("_csrf", csrf(old))
+            .param("_receiptToken", receiptToken(old))).andReturn();
+        assertThat(stale.getResponse().getRedirectedUrl()).isEqualTo("/members/new");
+        assertThat(memberCount("old@example.com")).isZero();
+        assertThat(memberCount("latest@example.com")).isZero();
+        jdbc.update("UPDATE registration_draft SET expires_at = clock_timestamp() - interval '1 second' "
+            + "WHERE session_hash = ?", SessionIds.hash(visit.session().getValue()));
+        MvcResult expired = mvc.perform(post("/members").cookie(visit.session()).param("_csrf", csrf(latest))
+            .param("_receiptToken", receiptToken(latest))).andReturn();
+        assertThat(expired.getResponse().getRedirectedUrl()).isEqualTo("/members/new");
+        assertThat(memberCount("latest@example.com")).isZero();
     }
 
     @Test
@@ -207,8 +260,11 @@ class MemberRegistrationFlowTest {
         }
         pool.shutdown();
 
-        assertThat(redirects).isEqualTo(2);
+        assertThat(redirects).isEqualTo(4);
         assertThat(memberCount("race@example.com")).isEqualTo(1);
         assertThat(memberCount("Race@example.com")).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM outbound_request "
+            + "WHERE payload ->> 'template' = 'M-00002' AND payload ->> 'to' = 'race@example.com'",
+            Integer.class)).isEqualTo(1);
     }
 }
