@@ -16,7 +16,7 @@ import java.util.UUID;
 
 /**
  * 会員登録（S-22-001）。入力をサーバ側で検査し、会員の保存と完了メールの送信要求の記録を1つのトランザクションで行う。
- * メールの送信はコミット後（S-11-001/D-06001/3）。メールアドレスが登録済みなら会員もメール要求も作らない。
+ * メールの送信はコミット後（S-11-001/D-06001/3）。
  */
 public final class MemberRegistration {
 
@@ -62,7 +62,11 @@ public final class MemberRegistration {
             OptionalLong memberId = members.createIfEmailAbsent(member, pending.passwordHash(), ACTOR);
             RegistrationResult result;
             if (memberId.isEmpty()) {
-                result = new RegistrationResult.Rejected(MemberRegistrationRules.emailAlreadyRegistered());
+                if (!outbound.hasRecentRegistrationNotice(member.email())) {
+                    outbound.record(NewOutboundRequest.mail("member-notice:" + UUID.randomUUID(),
+                        OutboundMailPayload.json("template", "M-00002", "to", member.email())), ACTOR);
+                }
+                result = new RegistrationResult.AlreadyRegistered();
             } else {
                 UUID mailRequestId = outbound.record(registrationMail(memberId.getAsLong(), member), ACTOR);
                 result = new RegistrationResult.Registered(memberId.getAsLong(), mailRequestId);
@@ -76,6 +80,9 @@ public final class MemberRegistration {
         if (result instanceof RegistrationResult.Registered registered) {
             operationLog.recordBestEffort("visitor", "MEMBER_REGISTER", "member",
                 Long.toString(registered.memberId()), "ABSENT", "ACTIVE", "SUCCESS");
+        } else if (result instanceof RegistrationResult.AlreadyRegistered) {
+            operationLog.recordBestEffort("visitor", "MEMBER_REGISTER", "member", "-",
+                "UNKNOWN", "UNCHANGED", "SUCCESS");
         } else {
             operationLog.recordBestEffort("visitor", "MEMBER_REGISTER", "member", "-",
                 "UNKNOWN", "UNCHANGED", "REJECTED");

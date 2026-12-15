@@ -14,6 +14,8 @@ public interface OutboundRequestStore {
     /** 要求キーが未登録なら PENDING で作る。登録済みなら作らず、既存の要求IDを返す（再実行で二重に作らない）。 */
     Registration register(NewOutboundRequest request, String actor);
 
+    boolean hasRecentRegistrationNotice(String email, Instant since);
+
     Optional<OutboundRequest> find(UUID requestId);
 
     /** 送信してよい要求（未送信、または次回予定に達した再送待ち）を送信中にして試行回数を1増やす。取れなければ空。 */

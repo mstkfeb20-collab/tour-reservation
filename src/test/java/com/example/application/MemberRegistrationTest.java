@@ -32,6 +32,7 @@ class MemberRegistrationTest {
     private final List<NewMember> created = new ArrayList<>();
     private final List<String> hashed = new ArrayList<>();
     private final List<String> auditLines = new ArrayList<>();
+    private final MutableClock clock = new MutableClock(Instant.parse("2025-01-01T00:00:00Z"));
     private final OperationLogger operationLog = new OperationLogger(auditLines::add,
         new MutableClock(Instant.parse("2025-01-01T00:00:00Z")), () -> "correlation-1");
 
@@ -55,7 +56,7 @@ class MemberRegistrationTest {
         }
     };
     private final OutboundRequests outbound = new OutboundRequests(outboundStore, List.of(), tx,
-        new MutableClock(Instant.parse("2025-01-01T00:00:00Z")), new OutboundPolicy(4, Duration.ofMinutes(30)),
+        clock, new OutboundPolicy(4, Duration.ofMinutes(30)),
         message -> { });
     private final MemberRegistration registration = new MemberRegistration(members, hasher, outbound, tx,
         operationLog);
@@ -92,15 +93,37 @@ class MemberRegistrationTest {
 
     @Test
     @Tag("REQ-22001")
-    @Tag("S-26-001/D-15001/2")
-    void 登録済みのメールアドレスは拒否し会員もメール要求も作らない() {
+    @Tag("S-26-001/D-15001/9")
+    @Tag("S-26-001/D-15001/11")
+    void 登録済みのメールアドレスは会員を作らずお知らせを要求する() {
+        outboundStore.clockNow = clock.instant();
         registration.register(input("taro@example.com", "Passw0rd!"));
         var again = registration.register(input("taro@example.com", "Passw0rd!"));
 
-        assertThat(again).isInstanceOf(RegistrationResult.Rejected.class);
+        assertThat(again).isInstanceOf(RegistrationResult.AlreadyRegistered.class);
         assertThat(created).hasSize(1);
-        assertThat(outboundStore.rows).hasSize(1);
+        assertThat(outboundStore.rows).hasSize(2);
+        assertThat(outboundStore.rows.values()).filteredOn(r -> r.payload().contains("M-00002"))
+            .singleElement().satisfies(r -> assertThat(r.payload())
+                .contains("\"to\":\"taro@example.com\"").doesNotContain("Passw0rd!"));
+        assertThat(hashed).hasSize(2);
         assertThat(auditLines).hasSize(2);
+    }
+
+    @Test
+    @Tag("REQ-22001")
+    @Tag("S-26-001/D-15001/10")
+    void 登録済みのお知らせは最後の要求から24時間後に再び作る() {
+        outboundStore.clockNow = clock.instant();
+        registration.register(input("limit@example.com", "Passw0rd!"));
+        registration.register(input("limit@example.com", "Passw0rd!"));
+        clock.advance(Duration.ofHours(24).minusSeconds(1));
+        registration.register(input("limit@example.com", "Passw0rd!"));
+        assertThat(outboundStore.rows).hasSize(2);
+        clock.advance(Duration.ofSeconds(1));
+        outboundStore.clockNow = clock.instant();
+        registration.register(input("limit@example.com", "Passw0rd!"));
+        assertThat(outboundStore.rows).hasSize(3);
     }
 
     @Test
@@ -123,7 +146,7 @@ class MemberRegistrationTest {
         var again = registration.register(input(" taro@EXAMPLE.com ", "Passw0rd!"));
         var other = registration.register(input("Taro@example.com", "Passw0rd!"));
 
-        assertThat(again).isInstanceOf(RegistrationResult.Rejected.class);
+        assertThat(again).isInstanceOf(RegistrationResult.AlreadyRegistered.class);
         assertThat(other).isInstanceOf(RegistrationResult.Registered.class);
     }
 

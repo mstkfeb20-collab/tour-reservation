@@ -86,12 +86,13 @@ public class MemberRegistrationController {
         if (visitor.isLoggedIn()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
-        pending.put(visitor.sessionId(), prepared.pending());
+        String registerToken = receptionTokens.issue(visitor.sessionId(), REGISTER_ACTION);
+        pending.put(visitor.sessionId(), registerToken, prepared.pending());
         noStore(response);
         model.addAttribute("member", prepared.pending().member());
         model.addAttribute("genderLabel", prepared.pending().member().gender().label());
         model.addAttribute("csrfToken", visitors.csrfToken(visitor));
-        model.addAttribute("receiptToken", receptionTokens.issue(visitor.sessionId(), REGISTER_ACTION));
+        model.addAttribute("receiptToken", registerToken);
         return VIEW_CONFIRM;
     }
 
@@ -102,22 +103,35 @@ public class MemberRegistrationController {
                            HttpServletRequest request, HttpServletResponse response, Model model) {
         var visitor = visitor(request, response);
         visitors.requireCsrf(visitor, csrf);
-        var waiting = pending.get(visitor.sessionId());
+        var waiting = pending.get(visitor.sessionId(), receiptToken);
         if (waiting.isEmpty()) {
             return "redirect:/members/new";
         }
-        var accepted = receptionTokens.execute(visitor.sessionId(), REGISTER_ACTION, receiptToken,
-            () -> registration.register(waiting.get()));
+        java.util.Optional<RegistrationResult> accepted;
+        try {
+            accepted = receptionTokens.execute(visitor.sessionId(), REGISTER_ACTION, receiptToken, () -> {
+                RegistrationResult result = registration.register(waiting.get());
+                if (!pending.consume(visitor.sessionId(), receiptToken)) {
+                    throw new DraftAlreadyUsed();
+                }
+                return result;
+            });
+        } catch (DraftAlreadyUsed e) {
+            return "redirect:/members/new";
+        }
         if (accepted.isEmpty()) {
             return "redirect:/members/new";
         }
-        pending.remove(visitor.sessionId(), waiting.get());
         RegistrationResult result = accepted.get();
         if (result instanceof RegistrationResult.Rejected rejected) {
             return showInput(model, visitor, MemberRegistrationForm.from(waiting.get().member()),
                 rejected.errors());
         }
+
         return "redirect:/members/complete";
+    }
+
+    private static final class DraftAlreadyUsed extends RuntimeException {
     }
 
     @GetMapping("/members/complete")

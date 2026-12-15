@@ -68,6 +68,15 @@ public final class JdbcOutboundRequestStore implements OutboundRequestStore {
     }
 
     @Override
+    public boolean hasRecentRegistrationNotice(String email, Instant since) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+            SELECT EXISTS (SELECT 1 FROM outbound_request
+                WHERE request_type = 'MAIL' AND payload ->> 'template' = 'M-00002'
+                AND payload ->> 'to' = ? AND created_at > ?)
+            """, Boolean.class, email, ts(since)));
+    }
+
+    @Override
     public Optional<OutboundRequest> find(UUID requestId) {
         return jdbc.query("SELECT " + COLUMNS + " FROM outbound_request WHERE request_id = ?", MAPPER, requestId)
             .stream().findFirst();
