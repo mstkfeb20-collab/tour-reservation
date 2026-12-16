@@ -198,20 +198,21 @@
 - J140は30分ごと、J170は5分ごとに日次ジョブ系列と独立して起動する。J170はセッション切れの仮押さえを片付ける（S-11-001/D-06003/13、上流03 J140・J170）。（S-18-001/D-08001/5・ジョブ一覧・ジョブネット）
 <!-- tazuna:design S-18-001 end -->
 
-<!-- tazuna:design S-19-001 begin src=202a21bf0f7c（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-19-001 begin src=8055782f281c（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-19-001 非機能設計書：非機能設計書
 
 - 性能測定は本番相当データ量・100同時リクエスト・通常時間帯と朝バッチ並行の2条件で行う。（S-19-001/D-12007/1・性能測定の条件）
 - 外部決済の待ち時間は画面処理の応答目標から除外し、別途外部応答時間を記録する。（S-19-001/D-12007/2・性能測定の条件）
 <!-- tazuna:design S-19-001 end -->
 
-<!-- tazuna:design S-20-001 begin src=fbf711082938（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-20-001 begin src=e21da36a1dfa（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-20-001 データモデル設計書：データモデル設計書
 
 - マスタは tour（ツアー）、departure（出発日）、virtual_account（振込口座）、bank_holiday（銀行休業日）とする。（S-20-001/D-05014/1・マスタとトランザクションの区別）
 - トランザクションは member（会員）、reservation（予約）、participant（参加者）、payment（支払）、refund（返金）、claim（請求）、bank_deposit（入金明細）、arrangement（手配連携）、reservation_hold（仮押さえ）、payment_order（決済注文）、outbound_request（メール・返金等の送信要求）、account_assignment（口座割当履歴）、job_execution（ジョブ実行状態）、report_output（帳票出力履歴）、app_session（共有セッション）とする。（S-20-001/D-05014/2・マスタとトランザクションの区別）
 - reception_token（受付トークン）もトランザクションとする。セッション・操作に紐づく一回限りの受付トークンを保存する。（S-20-001/D-05014/3・マスタとトランザクションの区別）
 - registration_draft（会員登録の確認待ち）もトランザクションとする。共有セッションに紐づき、確定か期限切れで削除する（S-16-021/D-05012/1）。（S-20-001/D-05014/4・マスタとトランザクションの区別）
+- profile_change_draft（会員情報変更の確認待ち）もトランザクションとする。共有セッションに紐づき、確定か期限切れで削除する（S-16-022/D-05012/1）。（S-20-001/D-05014/5・マスタとトランザクションの区別）
 <!-- tazuna:design S-20-001 end -->
 
 <!-- tazuna:design S-21-001 begin src=30b6c71e6970（scripts/design/transcribe.py が作る。手で直さない） -->
@@ -313,7 +314,7 @@
 - 会員がメールアドレスとパスワードで認証し、ログイン・ログアウトする。（S-22-002/D-01002/1・処理の目的・利用者）
 <!-- tazuna:design S-22-002 end -->
 
-<!-- tazuna:design S-22-003 begin src=1949186021ce（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-22-003 begin src=61d7d9eae957（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-22-003 処理設計書：会員情報変更
 
 - ログイン会員が自身の会員情報とパスワードを変更する。（S-22-003/D-01002/1・処理の目的・利用者）
@@ -479,3 +480,10 @@
 - 行数は確認中の利用者の数に限られる（期限30分、確定・期限切れで削除）。同時ログイン会員1,000人（S-19-001/D-12002/1）を超えない見込みとし、容量の積算には含めない。（S-16-021/D-05011/1・データ量・増加見込み）
 - トランザクションとする（S-20-001/D-05014/4）。（S-16-021/D-05014/1・マスタとトランザクションの区別）
 <!-- tazuna:design S-16-021 end -->
+
+<!-- tazuna:design S-16-022 begin src=a56a5ac1d103（scripts/design/transcribe.py が作る。手で直さない） -->
+## S-16-022 テーブル設計書：profile_change_draft
+
+- 行数は確認中の会員の数に限られる（期限30分、確定・期限切れで削除）。同時ログイン会員1,000人（S-19-001/D-12002/1）を超えない見込みとし、容量の積算には含めない。（S-16-022/D-05011/1・データ量・増加見込み）
+- トランザクションとする（S-20-001/D-05014/5）。（S-16-022/D-05014/1・マスタとトランザクションの区別）
+<!-- tazuna:design S-16-022 end -->
