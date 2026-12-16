@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<title>AIに手綱をつけて作ってみた</title>
+<meta name="claude:search" content="社内勉強会用の30分・17枚のHTMLスライド。開発リポジトリのひな形「tazuna」と、それで国内ツアーの予約システムを作った途中経過を、初めて聞く人向けに、ハーネスとは何かから紹介する。役割分担、進め方、PRの切り方、ルールに寄せる考え方、失敗談を、走る馬と手綱のポップな動くイラストで見せる。プレゼン、スライドデッキ。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
+<style>
+:root{color-scheme:light;--ink:#1d1638;--yel:#ffd93b;--pink:#ff6f9b;--blue:#4cc9f5;--wh:#fff;--mint:#7be0b5;--t:"Dela Gothic One","Hiragino Kaku Gothic StdN","Noto Sans JP","Noto Sans CJK JP","Yu Gothic",sans-serif;--b:"M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Noto Sans JP","Noto Sans CJK JP","Yu Gothic",sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}body{background:var(--yel);color:var(--ink);font-family:var(--b);font-weight:500;overflow:hidden}
+#deck{display:flex;height:100%;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none}#deck::-webkit-scrollbar{display:none}
+.s{flex:0 0 100%;height:100%;scroll-snap-align:start;scroll-snap-stop:always;position:relative;overflow:hidden auto;font-size:clamp(15px,min(1.6vw,2.85vh),40px);line-height:1.55;background:var(--c)}
+.in{position:relative;min-height:100%;max-width:66em;margin:auto;padding:2.2em 2em 4.2em;display:flex;flex-direction:column;justify-content:center;gap:1.3em}
+h1,h2,.big{font-weight:900;font-synthesis:none}h1,h2{font-family:var(--t);line-height:1.2;margin:0;word-break:auto-phrase;text-wrap:balance}
+h2{font-size:2.35em}p{margin:0}b{font-weight:800}small{font-size:max(.72em,13px)}
+code{font-family:ui-monospace,Consolas,Menlo,monospace;font-weight:700;overflow-wrap:anywhere}
+.card{background:var(--wh);border:.17em solid var(--ink);border-radius:1.1em;box-shadow:.32em .32em 0 var(--ink);padding:1em 1.2em}
+.row{display:grid;grid-template-columns:repeat(var(--n,2),minmax(0,1fr));gap:1.3em;align-items:stretch}
+.lead{font-size:1.15em;font-weight:800}
+button{font:inherit;font-weight:800;color:var(--ink);background:var(--wh);border:.16em solid var(--ink);border-radius:2em;min-height:44px;padding:.35em 1em;cursor:pointer;box-shadow:.2em .2em 0 var(--ink);transition:transform .12s,box-shadow .12s}
+button:hover{transform:translate(-.08em,-.08em)}button:active{transform:translate(.2em,.2em);box-shadow:none}
+:focus-visible{outline:4px solid var(--ink);outline-offset:3px}
+.js .s:not(.on) .p{opacity:0}.s.on .p{animation:pop .55s cubic-bezier(.3,1.6,.5,1) both;animation-delay:calc(var(--i,0)*110ms + 120ms)}
+@keyframes pop{from{opacity:0;transform:translateY(1.6em) scale(.86) rotate(-2deg)}to{opacity:1;transform:none}}
+.dots{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.dots i{position:absolute;width:var(--w);height:var(--w);left:var(--x);top:var(--y);background:var(--k);border-radius:50%;animation:fl 7s ease-in-out infinite alternate}
+.dots i:nth-child(2){border-radius:22%;animation-duration:9s}.dots i:nth-child(3){background:radial-gradient(var(--k) 34%,transparent 37%) 0 0/1.1em 1.1em;border-radius:0}
+@keyframes fl{to{transform:translate(1.2em,-1.8em) rotate(38deg)}}
+.horse{display:block;width:100%;overflow:visible}.horse g{transform-box:view-box}
+.bob{animation:bob .5s ease-in-out infinite alternate}@keyframes bob{to{transform:translateY(-12px) rotate(-1.5deg)}}
+.leg{animation:leg .5s ease-in-out infinite alternate}.leg.r{animation-direction:alternate-reverse}@keyframes leg{from{transform:rotate(-30deg)}to{transform:rotate(34deg)}}
+.tail{transform-origin:85px 140px;animation:tail .5s ease-in-out infinite alternate}@keyframes tail{from{transform:rotate(-8deg)}to{transform:rotate(14deg)}}
+nav{position:fixed;right:12px;bottom:10px;display:flex;gap:8px;align-items:center;font-size:15px;z-index:5}
+nav button{min-width:44px;padding:0 .7em}#no{font-weight:800;background:var(--wh);border-radius:2em;padding:.3em .8em}
+#bar{position:fixed;left:0;bottom:0;height:7px;background:var(--ink);width:0;transition:width .4s;z-index:4}
+#memo{position:fixed;left:12px;right:12px;bottom:66px;max-width:760px;margin:auto;background:var(--ink);color:#fff;border-radius:16px;padding:14px 18px;font-size:16px;line-height:1.65;z-index:6}#memo[hidden]{display:none}
+@media(max-width:720px){.row{--n:1!important;gap:1em}.in{padding:1.6em 1.2em 76px;gap:1.1em}h2{font-size:1.75em}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.js .s .p{opacity:1!important}}
+</style></head><body>
+<main id="deck" tabindex="-1">
+<style>
+#a1 .in{display:grid;grid-template-columns:1.05fr 1fr;align-items:center;max-width:72em}#a1 h1{font-size:3em;line-height:1.16}
+#a1 .sub{display:inline-block;background:var(--ink);color:#fff;border-radius:2em;padding:.35em 1.2em;font-weight:800;margin-top:1.5em}
+.road{position:absolute;left:0;right:0;bottom:0;height:22%;background:var(--pink);border-top:.2em solid var(--ink)}
+.road::after{content:"";position:absolute;inset:38% 0 auto;height:.5em;background:repeating-linear-gradient(90deg,#fff 0 4em,transparent 4em 8em);animation:road .9s linear infinite}@keyframes road{to{background-position-x:-8em}}
+@media(max-width:720px){#a1 .in{grid-template-columns:1fr;align-content:center}#a1 h1{font-size:2.5em}#a1 .horse{max-width:340px;margin:auto}}
+</style>
+<section class="s" id="a1" style="--c:var(--yel)" data-m="1" data-n="今日は、AIに設計から実装まで手伝ってもらって業務システムを1本作っている、その途中経過の紹介。馬がAI、手綱が今日の主役のtazuna、乗っているのが人。">
+<div class="road"></div>
+<div class="in"><div><h1 class="p">AIに手綱をつけて、<br>業務システムを<br>作ってみた</h1><p class="sub p" style="--i:2">tazuna とツアー予約システムの取り組み紹介</p></div><div class="hs" data-r="1"></div></div></section>
+<style>.hn .horse{max-width:88%;margin:1.6em auto 0}.hn{display:grid;grid-template-columns:1fr 1.25fr;gap:2em;align-items:center}.hn .g{display:grid;grid-template-columns:1fr 1fr;gap:1em}.hn .g b{font-family:var(--t);font-weight:900;font-synthesis:none;font-size:1.4em;display:block}.hn .g .card{background:var(--k)}
+@media(max-width:720px){.hn{grid-template-columns:1fr;gap:.6em}.hn .horse{max-width:200px;margin:.8em auto 0}.hn .g{gap:.7em}.hn .g .card{padding:.8em}}</style>
+<section class="s" id="c1" style="--c:var(--mint)" data-m="1" data-n="ハーネスはもともと馬具のこと。馬の力はそのままに、行き先を伝え、危ないときは止める道具。AIも同じで、AIそのものではなく、AIの周りに人が用意する仕組みを指す。プロンプトの工夫だけの話ではない。tazunaの名前もここから。">
+<div class="in"><h2 class="p">ハーネスとは、AIにつける「馬具」のこと</h2>
+<div class="hn"><div class="p hs" data-r="1" style="--i:1"></div><div class="g"><div class="card p" style="--i:2;--k:#fff"><b>伝える</b>業務ルール、用語、作業の手順</div><div class="card p" style="--i:3;--k:#fff"><b>動けるようにする</b>AIが自分でビルドとテストを回せる環境</div><div class="card p" style="--i:4;--k:var(--yel)"><b>止める</b>危ない操作を、実行する前に</div><div class="card p" style="--i:5;--k:var(--yel)"><b>確かめる</b>Lint、テスト、CIで合否を出す</div></div></div>
+<p class="lead p" style="--i:6">AIそのものではなく、AIの周りに人が用意する仕組みの全部。</p></div></section>
+<style>.vs{display:grid;grid-template-columns:6.2em 1fr 1fr;gap:.6em}.vs>*{border-radius:.8em;padding:.6em 1em}.vs .l{font-weight:800;padding-left:0;align-self:center}.vs .x{background:#fff;border:.15em solid var(--ink)}.vs .y{background:var(--pink);border:.15em solid var(--ink);font-weight:800}.vs .t{font-family:var(--t);font-weight:900;font-synthesis:none;font-size:1.5em;padding:.1em .2em;line-height:1.3}
+@media(max-width:720px){.vs{grid-template-columns:1fr 1fr;gap:.45em}.vs .l{grid-column:1/-1;padding:.3em 0 0}.vs .e{display:none}.vs>*{padding:.5em .7em}}</style>
+<section class="s" id="c2" style="--c:var(--yel)" data-m="2" data-n="会場に聞く：「ふだんAIを使うとき、ハーネスなんて気にしたことありますか？」。気にならないのは、自分がその場で全部読んで直しているから。つまり人がハーネスの役をしている。開発では量が多く、長く続くので、人の目だけでは追いつかない。">
+<div class="in"><h2 class="p">ふだんは気にならない。でも開発では必要になる</h2>
+<div class="vs"><span class="e"></span><div class="t p" style="--i:1">ふだん使い</div><div class="t p" style="--i:2">システム開発</div><div class="l p" style="--i:2">頼むこと</div><div class="x p" style="--i:2">メールの下書き、要約、調べもの</div><div class="y p" style="--i:3">システムの設計、実装、テスト</div><div class="l p" style="--i:3">できる量</div><div class="x p" style="--i:3">返事が1つ</div><div class="y p" style="--i:4">Javaだけで約300ファイル（今回の例）</div><div class="l p" style="--i:4">確かめ方</div><div class="x p" style="--i:4">その場で全部読める</div><div class="y p" style="--i:5">人が全部は読み切れない</div><div class="l p" style="--i:5">間違えたら</div><div class="x p" style="--i:5">聞き直せばいい</div><div class="y p" style="--i:6">気づかないまま、次の作業の土台になる</div></div>
+<p class="lead p" style="--i:7">ふだんは、読んで直す「あなた」がハーネス役。開発では、その役を仕組みに持たせる。</p></div></section>
+<style>.lane{height:9.5em;position:relative;overflow:hidden;border-radius:.7em;margin-bottom:.9em;background:var(--blue)}.lane .horse{position:absolute;width:11em;left:calc(50% - 5.5em);bottom:.5em}
+.wild{position:absolute;inset:0;animation:wild 3.2s ease-in-out infinite}@keyframes wild{0%{transform:translate(-5em,0)}25%{transform:translate(3em,-1.4em) rotate(-16deg)}50%{transform:translate(5em,.6em) rotate(12deg)}75%{transform:translate(-2em,-1.8em) rotate(-20deg)}100%{transform:translate(-5em,0)}}</style>
+<section class="s" id="a2" style="--c:var(--wh)" data-m="1" data-n="きっかけの話。業務システムでは「動いた」は「正しい」ではない。怖いのは間違えることより、もっともらしいのでレビューで止まりにくいこと。だから走る環境のほうを整えることにした。">
+<div class="dots"><i style="--k:var(--yel);--w:13em;--x:-4em;--y:-4em"></i><i style="--k:var(--pink);--w:5em;--x:92%;--y:8%"></i></div>
+<div class="in"><h2 class="p">同じAIなのに、なぜ結果が違う？</h2>
+<div class="row"><div class="card p" style="--i:1"><div class="lane" style="background:var(--pink)"><div class="wild hs"></div></div><p class="lead">手綱なし</p><p>書かれていないルールを、<b>もっともらしく</b>補う。自分でテストを書いて「確かめました」と言う。</p></div>
+<div class="card p" style="--i:2"><div class="lane"><div class="hs" data-r="1"></div></div><p class="lead">手綱あり</p><p>決まっていないことは<b>質問で返す</b>。外れたら機械が止め、自分で直して走り直す。</p></div></div>
+<p class="lead p" style="--i:4">差がつくのは、AIの賢さより「走る環境」。</p></div></section>
+<style>.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.5em}.steps .card{position:relative;text-align:center;padding:1em .6em}.steps .card+.card::before{content:"";position:absolute;left:-1.45em;top:50%;margin-top:-.6em;border:.6em solid transparent;border-left:.9em solid var(--ink);animation:nud .7s ease-in-out infinite alternate}@keyframes nud{to{transform:translateX(.3em)}}.steps b{font-family:var(--t);font-weight:900;font-synthesis:none;font-size:1.25em;display:block}.yn{display:grid;gap:.5em}
+@media(max-width:720px){.steps{grid-template-columns:1fr 1fr;gap:.8em}.steps .card+.card::before{display:none}}</style>
+<section class="s" id="b3" style="--c:var(--blue)" data-m="2" data-n="tazunaは新しいツールではなく、開発を始めるときにコピーして使うリポジトリのひな形。肝は、設計書の1行ごとにIDが付いていて、要件・テストまで同じIDでたどれること。範囲は単体テストまで。作る人と試験する人を分けるため、結合からは別チームの想定。">
+<div class="in"><h2 class="p">tazuna（手綱）って、なに？</h2><p class="lead p" style="--i:1">AIに業務システムを安全に作らせるための、開発リポジトリの「ひな形」です。</p>
+<div class="steps p" style="--i:2"><div class="card"><b>設計</b>決めたことを1行ずつ書く</div><div class="card"><b>要件</b>AIに渡す形へ自動で転記</div><div class="card"><b>実装</b>GitHub Copilot が書く</div><div class="card"><b>単体テスト</b>設計のどの行を確かめたか残す</div></div>
+<p class="p" style="--i:3"><b>設計の1行ごとにIDが付き、テストまで同じIDでたどれます。</b>結合テストから先は、作る人と試験する人を分けるため範囲外です。</p>
+<div class="row p" style="--i:4"><div class="card"><b>向いている</b><br>業務ルールの正しさが価値のシステム。お金、状態、締切、他システム連携</div><div class="card"><b>向いていない</b><br>動けば十分なもの。PoC、画面の試作、小さな社内ツール</div></div></div></section>
+
+<style>#a3{background:linear-gradient(90deg,var(--pink) 50%,var(--blue) 50%)}#a3 h2{background:var(--wh);border:.07em solid var(--ink);border-radius:.5em;padding:.3em .6em;align-self:center;text-align:center}
+#a3 .big{font-family:var(--t);font-size:2.3em;line-height:1.2}#a3 ul{margin:.7em 0;padding:0;list-style:none;display:grid;gap:.45em}#a3 li{background:#f3f0fb;border-radius:.6em;padding:.4em .8em}
+@media(max-width:720px){#a3{background:linear-gradient(var(--pink) 55%,var(--blue) 55%)}}</style>
+<section class="s" id="a3" data-m="1" data-n="さっきのハーネスを、効き方で分けると2種類。お願いは、読まれても守られるとは限らない。判断が要ることはお願い、○×がはっきりすることは強制へ。">
+<div class="in"><h2 class="p">中身は「お願い」と「強制」の2種類</h2>
+<div class="row"><div class="card p" style="--i:1"><p class="big">お願い</p><p>読んでもらう。守るかはAI次第。</p><ul><li><code>AGENTS.md</code>　いつも読む索引</li><li><code>skills</code>　作業ごとの手順書</li><li><code>docs</code>　業務ルール・用語・方式</li></ul><p><b>向くもの：</b>判断が要ること</p></div>
+<div class="card p" style="--i:3"><p class="big">強制</p><p>機械が止める。例外なく効く。</p><ul><li><code>hooks</code>　危ない操作を実行前に止める</li><li><code>Lint</code>　書いた直後に違反を返す</li><li><code>CI</code>　通らなければマージしない</li></ul><p><b>向くもの：</b>○×がはっきりすること</p></div></div></div></section>
+<style>#term{background:var(--ink);color:#fff;border-radius:1em;padding:1.1em 1.3em;min-height:9.2em;font-size:1.05em;position:relative}#term code{color:var(--yel)}
+#out{margin-top:.6em;font-weight:800}.stamp{position:absolute;right:.5em;bottom:.35em;font-weight:900;font-synthesis:none;font-family:var(--t);font-size:2.1em;border:.12em solid;border-radius:.3em;padding:0 .35em;animation:st .35s cubic-bezier(.3,1.7,.5,1) both}@keyframes st{from{transform:scale(3) rotate(20deg);opacity:0}to{transform:rotate(-8deg)}}
+@media(max-width:720px){#term{padding-bottom:4.6em}}
+.cmds{display:flex;flex-wrap:wrap;gap:.7em}.cmds code{font-size:.9em}</style>
+<section class="s" id="a4" style="--c:var(--yel)" data-m="1" data-n="ボタンを1つ2つ押して見せる。4つ目だけ通る。止めるだけでなく理由と次の手を返すので、AIが自分でやり直せる。画面は再現デモ、ルールと文言は実物。">
+<div class="in"><h2 class="p">AIが危ない操作をしたら？</h2>
+<div class="cmds p" style="--i:1" id="cmds"></div>
+<div class="p" style="--i:2"><div id="term" aria-live="polite"><div>AI &gt; <code id="cl">git push --force</code></div><div id="out">上のコマンドを押すと、hooks が判定します。</div></div></div>
+<p class="lead p" style="--i:3">止めて終わりではなく「理由と、次にどうするか」を返す。だからAIが自分で直せる。</p><small>ルールと文言は tazuna の <code>.github/hooks/deny-commands.txt</code> から。画面は再現です。</small></div></section>
+<style>.trip{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.7em;position:relative}.trip div{background:#fff;border:.17em solid var(--ink);border-radius:1em;padding:.7em .4em;text-align:center;font-weight:800;line-height:1.35;animation:hop 2.4s ease-in-out infinite;animation-delay:calc(var(--j)*.25s)}@keyframes hop{0%,30%,100%{transform:none}12%{transform:translateY(-.8em);background:var(--yel)}}.nums{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.7em;text-align:center}.nums b{display:block;font-family:var(--t);font-weight:900;font-synthesis:none;font-size:2.7em;line-height:1.15}
+@media(max-width:720px){.trip,.nums{grid-template-columns:repeat(3,minmax(0,1fr))}}</style>
+<section class="s" id="b6" style="--c:var(--pink)" data-m="2" data-n="実案件ではなく疑似プロジェクト。でも業務は本物らしく難しくした。例：最後の1席を2人が同時に押さえる、振込の期限が連休に当たる、催行中止と取消が重なる。簡単な画面アプリだとtazunaの良し悪しが分からないため。">
+<div class="in"><h2 class="p">題材：国内ツアーの予約システム</h2>
+<div class="trip p" style="--i:1"><div style="--j:0">会員登録</div><div style="--j:1">ツアー検索</div><div style="--j:2">予約と<br>仮押さえ</div><div style="--j:3">カード<br>銀行振込</div><div style="--j:4">催行判定</div><div style="--j:5">取消<br>返金</div></div>
+<div class="card p nums" style="--i:2"><div><b>15</b>機能</div><div><b>13</b>画面</div><div><b>7</b>バッチ</div><div><b>3</b>外部連携</div><div><b>4</b>帳票</div><div><b>21</b>テーブル</div></div>
+<div class="row p" style="--i:3"><div class="card"><b>わざと難しくした</b><br>同時に最後の1席、振込の期限と休業日、取消料、催行中止と返金</div><div class="card"><b>実案件ではありません</b><br>検証用の疑似プロジェクト。決済代行や手配会社などの接続先はダミー</div></div></div></section>
+
+<style>.tl{display:grid;grid-template-columns:9fr 9fr;border:.17em solid var(--ink);border-radius:1em;overflow:hidden;background:#fff}.tl div{padding:.6em 1em;position:relative}.tl div:first-child{background:var(--yel);border-right:.17em solid var(--ink)}.tl div:last-child{background:var(--mint)}.fe{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.45em}.fe span{border:.14em solid var(--ink);border-radius:.6em;text-align:center;padding:.22em .2em;font-weight:800;font-size:max(.85em,13px);background:#fff}.fe .d{background:var(--mint)}.fe .h{background:linear-gradient(90deg,var(--mint) 66%,#fff 66%)}#b7 .nums{grid-template-columns:repeat(5,minmax(0,1fr))}#b7 .nums b{font-size:2.1em}
+@media(max-width:720px){#b7 .nums{grid-template-columns:repeat(3,minmax(0,1fr))}.fe{grid-template-columns:repeat(3,minmax(0,1fr))}}</style>
+<section class="s" id="b7" style="--c:var(--wh)" data-m="2" data-n="数字は12/15時点で、リポジトリから数えたもの。行数は空行とコメントも含む。半分の時間を設計に使ったのがポイント。設計を全部終えて、出口を通ってから実装に入った。予約登録は3分割のうち2つまで完了、残りはカード払い。完成はしていないので、途中経過として話す。">
+<div class="in"><h2 class="p">18日間でここまで来た</h2>
+<div class="tl p" style="--i:1"><div><b>11/28〜12/6　設計</b><br>全機能を設計し、出口を通す</div><div><b>12/7〜　実装</b><br>土台を4つのPRで、その後は機能ごと</div></div>
+<div class="card p nums" style="--i:2"><div><b>91</b>設計書（冊）</div><div><b>90</b>マージしたPR</div><div><b>1.1万</b>本体のJava（行）</div><div><b>1.1万</b>テストのJava（行）</div><div><b>462</b>テスト（件）</div></div>
+<div class="p" style="--i:3"><p class="lead" style="margin-bottom:.5em">15機能のうち5つが完成、6つ目の予約登録が3分の2まで</p><div class="fe"><span class="d">会員登録</span><span class="d">ログイン</span><span class="d">会員情報変更</span><span class="d">退会</span><span class="d">ツアー検索</span><span class="h">予約登録</span><span class="">予約照会</span><span class="">予約取消</span><span class="">振込取込</span><span class="">期限切れ取消</span><span class="">催行判定</span><span class="">送り直し</span><span class="">社内リスト</span><span class="">保持期限削除</span><span class="">仮押さえ片付け</span></div></div><small>2026年12月15日時点。行数は空行・コメントを含みます。</small></div></section>
+
+<style>.cast{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1em}.cast .card{padding:1em}.cast svg{display:block;width:5em;margin:0 auto .5em;animation:bob2 1.1s ease-in-out infinite alternate;animation-delay:var(--j)}@keyframes bob2{to{transform:translateY(-.5em) rotate(3deg)}}.cast .lead{text-align:center}.cast .who{display:block;text-align:center;margin-bottom:.5em}.cast ul{margin:0;padding-left:1.1em}
+@media(max-width:720px){.cast{grid-template-columns:1fr 1fr;gap:.7em}.cast .card{padding:.7em}.cast svg{width:3.6em}}</style>
+<section class="s" id="b8" style="--c:var(--yel)" data-m="3" data-n="一番聞かれそうなところ。人は自分ひとりで、業務担当と案件リーダーの二役。コードを書くのはCopilot。ClaudeはPRを読み、次の指示文を作り、tazunaの穴を直す役。点検役を分けるのは、書いた本人に採点させると甘くなるから。">
+<div class="in"><h2 class="p">登場人物：人は1人、AIは役割で分ける</h2><div class="cast"><div class="card p" style="--i:1;--j:-0.0s"><svg viewBox="0 0 104 98" aria-hidden="true"><circle cx="50" cy="54" r="30" fill="#ffe0c2" stroke="#1d1638" stroke-width="5"/><path d="M18 42a32 32 0 0 1 64 0z" fill="#4cc9f5" stroke="#1d1638" stroke-width="5"/><path d="M12 42h76" stroke="#1d1638" stroke-width="6" stroke-linecap="round"/><circle cx="38" cy="50" r="5" fill="#1d1638"/><circle cx="62" cy="50" r="5" fill="#1d1638"/><path d="M40 64q10 8 20 0" fill="none" stroke="#1d1638" stroke-width="4" stroke-linecap="round"/></svg><p class="lead">人</p><span class="who">Masato</span><ul><li>業務の判断</li><li>（案）への回答</li><li>承認とマージ</li></ul></div><div class="card p" style="--i:2;--j:-0.4s"><svg viewBox="0 0 104 98" aria-hidden="true"><path d="M50 22V8" stroke="#1d1638" stroke-width="5"/><circle cx="50" cy="8" r="6" fill="#ff9d6e" stroke="#1d1638" stroke-width="4"/><rect x="18" y="22" width="64" height="60" rx="18" fill="#ff9d6e" stroke="#1d1638" stroke-width="5"/><circle cx="38" cy="50" r="5" fill="#1d1638"/><circle cx="62" cy="50" r="5" fill="#1d1638"/><path d="M40 64q10 8 20 0" fill="none" stroke="#1d1638" stroke-width="4" stroke-linecap="round"/><path d="M72 70h24v22H72z" fill="#fff" stroke="#1d1638" stroke-width="4"/><path d="M76 86l6-10 5 6 5-8" fill="none" stroke="#ff3d78" stroke-width="3"/></svg><p class="lead">Claude</p><span class="who">案内役</span><ul><li>PRを読み、次にやることを示す</li><li>issueと指示文を作る</li><li>tazunaの穴を直す</li></ul></div><div class="card p" style="--i:3;--j:-0.8s"><svg viewBox="0 0 104 98" aria-hidden="true"><path d="M50 22V8" stroke="#1d1638" stroke-width="5"/><circle cx="50" cy="8" r="6" fill="#7be0b5" stroke="#1d1638" stroke-width="4"/><rect x="18" y="22" width="64" height="60" rx="18" fill="#7be0b5" stroke="#1d1638" stroke-width="5"/><circle cx="38" cy="50" r="5" fill="#1d1638"/><circle cx="62" cy="50" r="5" fill="#1d1638"/><path d="M40 64q10 8 20 0" fill="none" stroke="#1d1638" stroke-width="4" stroke-linecap="round"/><path d="M76 92l18-26" stroke="#1d1638" stroke-width="9" stroke-linecap="round"/><path d="M76 92l18-26" stroke="#ffd93b" stroke-width="3"/></svg><p class="lead">GitHub Copilot</p><span class="who">設計の相棒・実装</span><ul><li>設計書のドラフトを書く</li><li>issueを受けてコードとテストを書く</li><li>PRを出す</li></ul></div><div class="card p" style="--i:4;--j:-1.2000000000000002s"><svg viewBox="0 0 104 98" aria-hidden="true"><path d="M50 22V8" stroke="#1d1638" stroke-width="5"/><circle cx="50" cy="8" r="6" fill="#ff6f9b" stroke="#1d1638" stroke-width="4"/><rect x="18" y="22" width="64" height="60" rx="18" fill="#ff6f9b" stroke="#1d1638" stroke-width="5"/><circle cx="38" cy="50" r="5" fill="#1d1638"/><circle cx="62" cy="50" r="5" fill="#1d1638"/><path d="M40 64q10 8 20 0" fill="none" stroke="#1d1638" stroke-width="4" stroke-linecap="round"/><circle cx="80" cy="72" r="13" fill="#fff" stroke="#1d1638" stroke-width="5"/><path d="M89 82l9 11" stroke="#1d1638" stroke-width="7" stroke-linecap="round"/></svg><p class="lead">点検役</p><span class="who">Copilotの別セッション</span><ul><li>設計書だけを読む</li><li>書類どうしの食い違いを探す</li><li>技術の穴を探す。直しはしない</li></ul></div></div>
+<p class="lead p" style="--i:5">書く・点検する・作るを分ける。自分で自分を採点させない。</p></div></section>
+
+<style>.fl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.1em .9em;--or:#ffb08a}.fl div{position:relative;background:#fff;border:.17em solid var(--ink);border-radius:1em;padding:.8em .8em .7em;animation:glow 8s linear infinite;animation-delay:calc(var(--j)*1s - 8s)}@keyframes glow{0%,11%{box-shadow:.4em .4em 0 var(--ink);transform:translate(-.2em,-.35em)}14%,97%{box-shadow:0 0 0 var(--ink);transform:none}100%{box-shadow:.4em .4em 0 var(--ink);transform:translate(-.2em,-.35em)}}.fl span{display:inline-block;background:var(--k);border-radius:2em;padding:.05em .8em;font-weight:800;font-size:max(.85em,13px)}.fl b{display:block;font-size:1.15em;margin:.25em 0}
+@media(max-width:720px){.fl{grid-template-columns:1fr 1fr;gap:.7em}}</style>
+<section class="s" id="b9" style="--c:var(--blue)" data-m="2" data-n="左上から右へ、2段目も左から右へ。（案）がポイント。AIは業務の判断を勝手に決めず（案）と印を付けて置き、人がPRのコメントで番号で答える。転記はCIが自動。実装のAIは設計書ではなく転記先を根拠にする。">
+<div class="in"><h2 class="p">進め方：決めるのは人、書くのはAI</h2><div class="fl p" style="--i:1"><div style="--j:0;--k:var(--blue)"><span>人</span><b>上流をそろえる</b>要件定義と基本設計</div><div style="--j:1;--k:var(--mint)"><span>Copilot</span><b>設計を書く</b>業務の判断は（案）で置く</div><div style="--j:2;--k:var(--blue)"><span>人</span><b>（案）に答える</b>「回答: 1 それでよい」</div><div style="--j:3;--k:var(--pink)"><span>点検役</span><b>点検する</b>整合と技術の2回</div><div style="--j:4;--k:var(--blue)"><span>人</span><b>設計をマージ</b>業務として正しいか</div><div style="--j:5;--k:var(--yel)"><span>CI</span><b>要件へ転記</b>自動でPRが出る</div><div style="--j:6;--k:var(--mint)"><span>Copilot</span><b>実装する</b>1つのissueで1つのPR</div><div style="--j:7;--k:var(--or)"><span>Claude＋人</span><b>確かめてマージ</b>CIが通り、残りの行き先も明確</div></div>
+<p class="lead p" style="--i:3">AIは決まっていないことに<b>「（案）」</b>と印を付ける。人が答えるまで、実装されない。</p></div></section>
+
+<style>.big2{font-family:var(--t);font-weight:900;font-synthesis:none;font-size:2em;line-height:1.2}.gr{display:grid;grid-template-columns:1fr 1.45fr;gap:1.3em}.gr .big2{font-size:1.5em;margin-bottom:.5em}.gr .it{display:grid;gap:.55em}.gr .it div{border-radius:.7em;padding:.5em .9em;background:#efecf7}.gr .card+.card .it div{background:var(--mint);font-weight:800}.gr .it+p{margin-top:.8em}
+@media(max-width:720px){.gr{grid-template-columns:1fr;gap:.9em}}</style>
+<section class="s" id="c5" style="--c:var(--blue)" data-m="2" data-n="設計書の見た目はいつものID設計書。見出しも様式もほぼ同じなので、違いに気づきにくい。違うのは観点で、「どう作るか」ではなく「何が守られるか」を書く。右の3つはツアー予約の設計書にある決まりを短くしたもの。方針を変える前に書いた細かい行も一部残っている。">
+<div class="in"><h2 class="p">見た目はID設計書。でも、書くのは「守るべき保証」</h2>
+<div class="gr"><div class="card p" style="--i:1"><p class="big2">どう作るか</p><div class="it"><div>モジュールをどう分けるか</div><div>どの順番で処理を呼ぶか</div><div>エラーをどう処理するか</div></div><p>ふだんのID設計で書くこと。<b>tazunaでは、実装のAIに任せます。</b></p></div>
+<div class="card p" style="--i:2"><p class="big2">何が守られるか</p><div class="it"><div>残席を超える予約は、受け付けない</div><div>カード決済の結果を確かめるまで、仮押さえを放さない</div><div>同じ入金データを2回取り込んでも、二重に計上しない</div></div><p>これが<b>保証</b>。作り方が変わっても、破ってはいけないこと。</p></div></div>
+<p class="lead p" style="--i:4">保証には「どう確かめるか」をセットで書く。だから、作り方を任せてもテストで守れる。</p>
+<p class="p" style="--i:5">テーブル、外部との約束、全機能でそろえる方式は、今までどおり設計で決めます。</p></div></section>
+<style>.loop{position:relative;width:15em;height:15em;margin:0 auto}.loop svg{position:absolute;inset:0}.loop circle{animation:spin 1.2s linear infinite}@keyframes spin{to{stroke-dashoffset:-29.32}}.loop b{position:absolute;background:#fff;border:.15em solid var(--ink);border-radius:.7em;padding:.25em .7em;white-space:nowrap;transform:translate(-50%,-50%)}
+#a7 .keep{display:grid;gap:.7em}#a7 .keep div{border-radius:.8em;padding:.6em .9em;background:var(--yel)}</style>
+<section class="s" id="a7" style="--c:var(--pink)" data-m="1" data-n="前のスライドの考え方に行き着いた理由。厳しく書けば安全だと思ったが、仕組みを書き足すとその周りでまた指摘が出て終わらなかった。12/5に方針を変え、設計書は業務の判断と保証、テストの観点までにした。">
+<div class="in"><h2 class="p">はじめは細かく書いて、終わらなくなった</h2>
+<div class="row"><div class="card p" style="--i:1"><p class="lead">はじめ：技術の手順まで設計書に</p><div class="loop"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="70" fill="none" stroke="#1d1638" stroke-width="8" stroke-dasharray="18 11.32"/><path d="M-13-17L17 0L-13 17z" fill="#ff6f9b" stroke="#1d1638" stroke-width="5" stroke-linejoin="round" transform="translate(160.6 65) rotate(60)"/><path d="M-13-17L17 0L-13 17z" fill="#ff6f9b" stroke="#1d1638" stroke-width="5" stroke-linejoin="round" transform="translate(100 170) rotate(180)"/><path d="M-13-17L17 0L-13 17z" fill="#ff6f9b" stroke="#1d1638" stroke-width="5" stroke-linejoin="round" transform="translate(39.4 65) rotate(300)"/></svg><b style="left:50%;top:13%">手順を書き足す</b><b style="left:78%;top:78%">点検で指摘</b><b style="left:20%;top:78%">PRで直す</b></div></div>
+<div class="card p" style="--i:3"><p class="lead">いま：設計書に書くのは3つ</p><div class="keep" style="margin:.8em 0"><div><b>業務の判断</b><br>人が決めること</div><div><b>保証</b><br>何が守られるか。例「同じ会員の仮押さえは1件」</div><div><b>テストの観点</b><br>どう確かめるか</div></div><p>機能ごとの細かい手順は実装のAIに任せ、テストで守る。<b>全機能でそろえる方式は、設計で一度決める。</b></p></div></div></div></section>
+
+<style>.bars{display:grid;gap:.7em}.bars>div{display:grid;grid-template-columns:11em 1fr;gap:1em;align-items:center}.bars small{display:block}.bar{height:2.6em;display:flex;align-items:center}.bar i{height:100%;width:calc(var(--v)*88%);background:var(--k);border:.17em solid var(--ink);border-radius:.3em .9em .9em .3em;transform-origin:0 50%}.s.on .bar i{animation:gr .9s cubic-bezier(.3,1.4,.5,1) both;animation-delay:.5s}@keyframes gr{from{transform:scaleX(0)}}.bar b{font-family:var(--t);font-weight:900;font-synthesis:none;font-size:1.5em;margin-left:.4em}
+@media(max-width:720px){.bars>div{grid-template-columns:7.5em 1fr;gap:.6em}}</style>
+<section class="s" id="b11" style="--c:var(--wh)" data-m="2" data-n="PRは種類で分ける。1本に混ぜると、何を見ればいいPRなのか分からなくなる。実装中に設計の穴が見つかったら、実装PRでは直さず質問で返し、設計PRを別に出す。正直な数字として、一番多いのはtazuna側。育てながら走ったから。内訳はブランチ名と中身から分類したもの。">
+<div class="dots"><i style="--k:var(--yel);--w:12em;--x:90%;--y:-4em"></i></div>
+<div class="in"><h2 class="p">PRの切り方：見る目的ごとに分ける</h2>
+<div class="bars p" style="--i:1"><div><p><b>設計</b><small>業務の決定と設計書</small></p><div class="bar"><i style="--v:0.649;--k:var(--blue)"></i><b>24</b></div></div><div><p><b>転記</b><small>CIが自動で作る</small></p><div class="bar"><i style="--v:0.324;--k:var(--yel)"></i><b>12</b></div></div><div><p><b>実装</b><small>1つのissueに1本</small></p><div class="bar"><i style="--v:0.459;--k:var(--mint)"></i><b>17</b></div></div><div><p><b>tazuna・準備</b><small>ひな形の更新など</small></p><div class="bar"><i style="--v:1.000;--k:var(--pink)"></i><b>37</b></div></div></div>
+<div class="row"><div class="card p" style="--i:3"><b>混ぜない</b><br>実装中に設計の穴を見つけたら、質問で返す。直すのは別の設計PR</div><div class="card p" style="--i:4"><b>やり残しを書かせる</b><br>「未対応: 行ID（理由）」をPRに書き、行き先がないとCIが止める</div></div>
+<small>マージ済み90本の内訳（12月15日時点）。一番多いのは、tazunaを育てながら走った分です。</small></div></section>
+
+<style>.les{display:grid;gap:.75em}.les div{display:grid;grid-template-columns:1fr 2.4em 1fr;gap:.6em;align-items:stretch}.les p{border:.17em solid var(--ink);border-radius:.9em;padding:.6em 1em;background:#fff}.les p:last-child{background:var(--mint);font-weight:800}.les svg{width:100%;align-self:center;animation:nud .7s ease-in-out infinite alternate}
+@media(max-width:720px){.les div{grid-template-columns:1fr 1fr;gap:.4em}.les svg{display:none}.les p{padding:.5em .7em}}</style>
+<section class="s" id="b13" style="--c:var(--blue)" data-m="2" data-n="失敗するたびに、その場で直すだけでなく型に戻した。tazunaは11/21に始めてv0.29まで来た。4つ目はつい昨日の話で、方式・基盤の人がいれば最初に気づけたはず。ここは皆さんの知恵を借りたい。">
+<div class="in"><h2 class="p">つまずくたびに、手綱を直した</h2><div class="les"><div class="p" style="--i:1"><p>一度に頼む量が多すぎて、AIが途中で止まった</p><svg viewBox="0 0 40 24" fill="none" stroke="#1d1638" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h30M25 4l9 8-9 8"/></svg><p>分けて出し直し、大きさの目安を案内に追加</p></div><div class="p" style="--i:2"><p>一部のテストしか流さず、別の機能が壊れたのに気づかない</p><svg viewBox="0 0 40 24" fill="none" stroke="#1d1638" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h30M25 4l9 8-9 8"/></svg><p>CIで毎回全部のテストを流し、手順も直す</p></div><div class="p" style="--i:3"><p>実装のPRが、設計書まで書き換えた</p><svg viewBox="0 0 40 24" fill="none" stroke="#1d1638" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h30M25 4l9 8-9 8"/></svg><p>設計の変更は別のPRと決め、Lintが警告</p></div><div class="p" style="--i:4"><p>アプリ2台、DB1台といった構成が、設計のどこにもなかった</p><svg viewBox="0 0 40 24" fill="none" stroke="#1d1638" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h30M25 4l9 8-9 8"/></svg><p>方式を先に決める段階と「方式の相棒」を追加</p></div></div><p class="lead p" style="--i:6">同じ失敗を、次の案件でもう一度しないために。3週間あまりで v0.1 から v0.29 へ。</p></div></section>
+
+<style>.st{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:end;gap:.7em}.st div{background:var(--k);border:.17em solid var(--ink);border-radius:1em 1em .3em .3em;padding:.8em .9em;padding-bottom:calc(.9em + var(--h))}.st b{font-family:var(--t);font-weight:900;font-synthesis:none;font-size:1.25em;line-height:1.3;display:block;margin-bottom:.3em}.st p+p{margin-top:.4em;font-size:max(.88em,13px)}#c9 h2+p{margin-top:-.6em}.way{display:flex;justify-content:space-between;font-weight:800;gap:1em}.way i{flex:1;align-self:center;height:.35em;border-radius:1em;background:repeating-linear-gradient(90deg,var(--ink) 0 1em,transparent 1em 1.6em);background-size:1.6em 100%;animation:wy .8s linear infinite}@keyframes wy{to{background-position-x:1.6em}}
+@media(max-width:720px){.st{grid-template-columns:1fr}.st div{padding-bottom:.8em;border-radius:.9em}}</style>
+<section class="s" id="c9" style="--c:var(--pink)" data-m="2" data-n="今日いちばん伝えたいこと。AIがミスをすると、つい注意書きを足したくなる。でも文章は増えるほど読み落としが出やすい。だから、まず強制に近いほうで防げないかを考え、文章は最後の手段にする。実話：「最後に全部のテストを流して」と手順に書いたのに、2日後にまた抜けた。見つけたのは注意書きではなくCIだった。">
+<div class="in"><h2 class="p">AIがミスをしたら、注意書きより「ルール」を増やす</h2>
+<div class="way p" style="--i:1"><span>お願い</span><i></i><span>強制</span></div>
+<div class="st"><div class="p" style="--i:2;--k:#fff;--h:0em"><b>文章で伝える</b><p>判断が要ることだけ</p><p>例：迷ったら推測せず質問する</p></div><div class="p" style="--i:3;--k:var(--yel);--h:1.5em"><b>動かして気づかせる</b><p>AIが自分で間違いに気づく</p><p>例：テストを全部流す</p></div><div class="p" style="--i:4;--k:var(--mint);--h:3em"><b>Lintで見つける</b><p>機械が違反を見つけて返す</p><p>例：決めたロックの順番と食い違ったら警告</p></div><div class="p" style="--i:5;--k:var(--blue);--h:4.5em"><b>書けなくする</b><p>そもそも間違えられない形に</p><p>例：金額は専用の型しか受け取らない</p></div></div>
+<p class="lead p" style="--i:6">まず「書けなくする」から考える。文章で伝えるのは、最後の手段。</p>
+<p class="p" style="--i:7">今回ためた「ルール違反の記録」24件のうち、19件は文章以外の段で防ぐと決めました。</p></div></section>
+<style>#a12 .in{display:grid;grid-template-columns:1.25fr 1fr;align-items:center;max-width:72em}#a12 h2{font-size:3em}#a12 ol{margin:.3em 0 0;padding-left:1.4em;font-weight:800;font-size:1.1em}
+.cf{position:absolute;top:-2em;width:.8em;height:1.2em;animation:cf var(--d) linear infinite}@keyframes cf{to{transform:translateY(115vh) rotate(720deg)}}
+@media(max-width:720px){#a12 .in{grid-template-columns:1fr;align-content:center}#a12 h2{font-size:2.2em}#a12 .hs{max-width:300px;margin:auto}}</style>
+<section class="s" id="a12" style="--c:var(--yel)" data-m="1" data-n="まとめ。決めるのは人、書くのはAI、守らせるのはルール。人が毎回見張らなくても、安心して走らせられる状態を目指す。残りの機能を作り切ったら、振り返りのレポートにまとめる予定。試してみたい案件や、方式・環境の面での意見があればぜひ。ここから質疑2分。">
+<div class="dots" id="conf"></div><div class="road"></div>
+<div class="in"><div><h2 class="p">お願いで終わらせず、ルールで守る。</h2><p class="lead p" style="--i:1;margin-top:1.2em">これから</p><ol class="p" style="--i:2"><li>残りの機能を、最後まで作り切る</li><li>振り返りをレポートにまとめる</li><li>試してくれる案件を探す</li></ol></div><div class="hs" data-r="1"></div></div></section>
+</main>
+<div id="memo" hidden></div><div id="bar"></div>
+<nav aria-label="スライド操作"><button id="bm" aria-label="話すメモを表示">メモ</button><button id="bf">全画面</button><button id="bp" aria-label="前へ">←</button><span id="no">1 / 17</span><button id="bn" aria-label="次へ">→</button></nav>
+<script>{
+const $=q=>document.querySelector(q),$$=q=>[...document.querySelectorAll(q)],esc=t=>t.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+document.documentElement.classList.add('js');
+// 馬：data-r があると人と手綱つき
+const leg=(x,c,r)=>`<g class="leg ${r}" style="transform-origin:${x}px 185px"><path d="M${x} 185v66" stroke="${c}" stroke-width="25"/><path d="M${x} 252v6" stroke="#1d1638" stroke-width="27"/></g>`;
+const horse=r=>`<svg class="horse" viewBox="0 0 400 290" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="180" cy="276" rx="130" ry="9" fill="#1d1638" opacity=".22"/>${leg(125,'#b98550','r')}${leg(238,'#b98550','')}<g class="bob" style="transform-origin:180px 170px"><path class="tail" d="M88 140C50 130 40 170 18 182" stroke="#fff" stroke-width="30"/><path d="M130 158h92" stroke="#e0a868" stroke-width="98"/><path d="M128 192h96" stroke="#c99254" stroke-width="22"/><path d="M236 142L290 72" stroke="#e0a868" stroke-width="58"/><path d="M296 66l46 26" stroke="#e0a868" stroke-width="46"/><path d="M338 90l10 6" stroke="#f6d3a4" stroke-width="46"/><path d="M276 46l-4-30 24 20z" fill="#e0a868" stroke="#e0a868" stroke-width="8"/><path d="M268 38L214 112" stroke="#fff" stroke-width="27" stroke-dasharray="1 24"/><circle cx="308" cy="66" r="${r?7:11}" fill="${r?'#1d1638':'#fff'}"/>${r?'<circle cx="311" cy="63" r="2.5" fill="#fff"/>':'<circle cx="311" cy="69" r="5" fill="#1d1638"/>'}<circle cx="356" cy="88" r="3.5" fill="#1d1638"/>${r?`<path d="M332 64l-16 48M316 112L290 44" stroke="#1d1638" stroke-width="7"/><path d="M166 106h44" stroke="#1d1638" stroke-width="16"/><path d="M188 100v-38" stroke="#4cc9f5" stroke-width="44"/><path d="M192 106l18 46" stroke="#1d1638" stroke-width="20"/><circle cx="190" cy="14" r="25" fill="#ffe0c2"/><path d="M162 8a28 28 0 0 1 56 0z" fill="#fff" stroke="#1d1638" stroke-width="5"/><path d="M160 9h68" stroke="#1d1638" stroke-width="7"/><circle cx="203" cy="20" r="3.5" fill="#1d1638"/><path d="M198 30q6 3 10-2" stroke="#1d1638" stroke-width="3"/><path d="M194 58l44 18" stroke="#2fa9d6" stroke-width="17"/><path d="M242 78Q280 128 318 110" stroke="#ff3d78" stroke-width="7"/><circle cx="242" cy="77" r="10" fill="#ffe0c2"/>`:`<path d="M342 112q10-8 16 2" stroke="#1d1638" stroke-width="4"/>`}</g>${leg(102,'#e0a868','')}${leg(258,'#e0a868','r')}</svg>`;
+$$('.hs').forEach(e=>e.innerHTML=horse(e.dataset.r));
+// hooks デモ
+const C=[['git push --force','強制pushは他の人の変更を消します。通常の push か、PRで変更してください'],['git commit --no-verify','チェックを飛ばすとLintやテストを通らない変更が入ります。エラーを直してから実行してください'],['rm -r src/test','テストの削除は完了条件の確認手段をなくします。不要なテストは人に削除を依頼してください'],['mvn -B verify','']];
+$('#cmds').innerHTML=C.map((c,i)=>`<button data-i="${i}"><code>${c[0]}</code></button>`).join('');
+let ty;$('#cmds').onclick=e=>{const b=e.target.closest('button');if(!b)return;const[c,m]=C[b.dataset.i];let n=0;clearInterval(ty);$('#out').textContent='';$('.stamp')?.remove();ty=setInterval(()=>{$('#cl').textContent=c.slice(0,++n);if(n<c.length)return;clearInterval(ty);const s=document.createElement('div');s.className='stamp';s.textContent=m?'止めた':'通した';s.style.color=m?'#ff6f9b':'#7be0b5';$('#term').append(s);$('#out').textContent=m||'問題なし。ビルドとテストを実行します。'},32)};
+$('#conf').innerHTML=Array.from({length:26},(_,i)=>`<b class="cf" style="left:${i*3.9}%;--d:${4+i*7%5}s;animation-delay:-${i*1.7%6}s;background:${['#ff6f9b','#4cc9f5','#fff','#7be0b5'][i%4]}"></b>`).join('');
+// 移動
+const D=$('#deck'),S=$$('.s'),still=matchMedia('(prefers-reduced-motion:reduce)').matches;let cur=0;
+const show=i=>{cur=i;S.forEach((s,j)=>s.classList.toggle('on',j==i));$('#no').textContent=`${i+1} / ${S.length}`;$('#bar').style.width=(i+1)/S.length*100+'%';const to=S.slice(0,i+1).reduce((a,s)=>a+ +s.dataset.m,0);$('#memo').textContent=`【${S[i].dataset.m}分・ここまでで${to}分】${S[i].dataset.n}`};
+const go=i=>{i=Math.max(0,Math.min(S.length-1,i));D.scrollTo({left:S[i].offsetLeft,behavior:still?'auto':'smooth'});if(i!=cur)show(i);busy=Date.now()+900};
+let busy=0;D.addEventListener('scroll',()=>{if(Date.now()<busy)return;const i=Math.round(D.scrollLeft/D.clientWidth);if(i!=cur)show(i)},{passive:true});
+addEventListener('resize',()=>D.scrollTo({left:S[cur].offsetLeft,behavior:'instant'}));
+const memo=()=>$('#memo').hidden=!$('#memo').hidden,full=()=>{try{(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen())?.catch?.(()=>{})}catch{}};
+$('#bp').onclick=()=>go(cur-1);$('#bn').onclick=()=>go(cur+1);$('#bm').onclick=memo;$('#bf').onclick=full;
+addEventListener('keydown',e=>{if(e.target.matches('input')||e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key;if(k==' '&&e.target.closest('button'))return;if(['ArrowRight','PageDown',' '].includes(k)){e.preventDefault();go(cur+1)}else if(['ArrowLeft','PageUp'].includes(k)){e.preventDefault();go(cur-1)}else if(k=='Home')go(0);else if(k=='End')go(S.length-1);else if(k=='n')memo();else if(k=='f')full()});
+show(0);
+}</script></body></html>
