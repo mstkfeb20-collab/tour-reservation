@@ -176,6 +176,7 @@ class MemberProfileFlowTest extends LoginWebTestSupport {
     @Test
     @Tag("S-26-003/D-15001/1")
     @Tag("S-22-003/D-11002/1")
+    @Tag("S-16-022/D-05004/1")
     @DisplayName("本人の会員情報を確認・更新し、変更後のメールで次回ログインできる")
     void updatesOwnProfileAndUsesChangedEmailForNextLogin() throws Exception {
         String oldEmail = email("profile");
@@ -231,6 +232,9 @@ class MemberProfileFlowTest extends LoginWebTestSupport {
     @Test
     @Tag("S-09-001/D-19004/2")
     @Tag("S-22-003/D-01010/1")
+    @Tag("S-16-022/D-05001/1")
+    @Tag("S-16-022/D-05010/1")
+    @Tag("S-16-022/D-05015/1")
     @DisplayName("確認を行ったインスタンスとは別のインスタンスで会員情報を変更する")
     void updatesProfileOnAnotherInstance() throws Exception {
         String oldEmail = email("profile-shared");
@@ -243,8 +247,9 @@ class MemberProfileFlowTest extends LoginWebTestSupport {
         String sessionHash = SessionIds.hash(session.getValue());
         assertThat(jdbc.queryForObject("SELECT count(*) FROM profile_change_draft WHERE session_hash = ?",
             Integer.class, sessionHash)).isEqualTo(1);
-        assertThat(jdbc.queryForObject("SELECT created_by = ? FROM profile_change_draft WHERE session_hash = ?",
-            Boolean.class, Long.toString(memberId(oldEmail)), sessionHash)).isTrue();
+        assertThat(jdbc.queryForObject("SELECT created_by = ? AND updated_by = ? "
+                + "FROM profile_change_draft WHERE session_hash = ?", Boolean.class,
+            Long.toString(memberId(oldEmail)), Long.toString(memberId(oldEmail)), sessionHash)).isTrue();
         assertThat(jdbc.queryForObject("SELECT expires_at > clock_timestamp() + interval '29 minutes' "
             + "FROM profile_change_draft WHERE session_hash = ?", Boolean.class, sessionHash)).isTrue();
 
@@ -387,6 +392,7 @@ class MemberProfileFlowTest extends LoginWebTestSupport {
     @Test
     @Tag("S-16-022/D-05002/1")
     @Tag("S-16-022/D-05012/1")
+    @Tag("S-16-022/D-05015/1")
     @Tag("S-22-003/D-01010/1")
     @DisplayName("古い確認画面と期限切れの確認待ちは変更に使えない")
     void rejectsStaleAndExpiredDrafts() throws Exception {
