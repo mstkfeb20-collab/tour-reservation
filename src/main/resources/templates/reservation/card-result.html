@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/common :: head('カード決済結果')}"></head>
+<body>
+<header th:replace="~{fragments/common :: public-header}"></header>
+<main>
+  <h1>カード決済結果</h1>
+  <p role="status" th:text="${resultMessage}">カード決済の結果</p>
+  <a th:href="@{/tours}">ツアー一覧へ戻る</a>
+</main>
+</body>
+</html>

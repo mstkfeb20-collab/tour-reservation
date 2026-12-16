@@ -4,7 +4,9 @@ import com.example.domain.code.Codes;
 import com.example.domain.code.DepartureStatus;
 import com.example.domain.code.Gender;
 import com.example.domain.code.PaymentMethod;
+import com.example.domain.code.PaymentOrderStatus;
 import com.example.domain.code.TourType;
+import com.example.domain.reservation.CardPaymentOrderStore;
 import com.example.domain.reservation.ReservationEntryStore;
 import com.example.domain.reservation.ReservationParty;
 import com.example.domain.reservation.ReservationContact;
@@ -17,7 +19,7 @@ import java.util.Optional;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /** JDBC access for starting a reservation hold. */
-public final class JdbcReservationEntryStore implements ReservationEntryStore {
+public final class JdbcReservationEntryStore implements ReservationEntryStore, CardPaymentOrderStore {
 
     private final JdbcTemplate jdbc;
 
@@ -66,6 +68,18 @@ public final class JdbcReservationEntryStore implements ReservationEntryStore {
     }
 
     @Override
+    public Optional<ActiveHold> findActiveHoldById(long reservationHoldId) {
+        return jdbc.query("""
+            SELECT reservation_hold_id, departure_id, adult_seats, child_seats, session_hash, expires_at, in_payment
+              FROM reservation_hold
+             WHERE reservation_hold_id = ? AND status = 'ACTIVE'
+            """, (rs, row) -> new ActiveHold(rs.getLong("reservation_hold_id"), rs.getLong("departure_id"),
+            rs.getInt("adult_seats"), rs.getInt("child_seats"), rs.getString("session_hash"),
+            rs.getTimestamp("expires_at").toInstant(), rs.getBoolean("in_payment")),
+            reservationHoldId).stream().findFirst();
+    }
+
+    @Override
     public int availableAccountCount() {
         return jdbc.queryForObject("SELECT count(*) FROM virtual_account WHERE status = 'AVAILABLE'", Integer.class);
     }
@@ -98,7 +112,8 @@ public final class JdbcReservationEntryStore implements ReservationEntryStore {
             RETURNING reservation_id, reservation_no
             """, (rs, row) -> new Reservation(rs.getLong("reservation_id"), rs.getString("reservation_no").trim()),
             reservationNo, memberId, departureId, party.adults(), party.children(), party.infants(), totalPrice,
-            contact.phone(), contact.email(), paymentMethod.name(), Date.valueOf(paymentDueDate), actor, actor)
+            contact.phone(), contact.email(), paymentMethod.name(),
+            paymentDueDate == null ? null : Date.valueOf(paymentDueDate), actor, actor)
             .stream().findFirst();
     }
 
@@ -132,6 +147,17 @@ public final class JdbcReservationEntryStore implements ReservationEntryStore {
     }
 
     @Override
+    public void createPaidCardPayment(long reservationId, int amount, String paymentOrderNo, String cardPaymentNo,
+                                      Instant confirmedAt, String actor) {
+        jdbc.update("""
+            INSERT INTO payment (reservation_id, payment_method, amount, paid_amount, status, payment_order_no,
+                                 card_payment_no, payment_confirmed_at, created_by, updated_by)
+            VALUES (?, 'CARD', ?, ?, 'PAID', ?, ?, ?, ?, ?)
+            """, reservationId, amount, amount, paymentOrderNo, cardPaymentNo, Timestamp.from(confirmedAt),
+            actor, actor);
+    }
+
+    @Override
     public boolean assignVirtualAccount(long virtualAccountId, long reservationId, Instant assignedAt, String actor) {
         if (jdbc.update("""
             UPDATE virtual_account
@@ -155,6 +181,25 @@ public final class JdbcReservationEntryStore implements ReservationEntryStore {
                    updated_by = ?
              WHERE reservation_hold_id = ? AND status = 'ACTIVE' AND NOT in_payment
             """, actor, reservationHoldId) == 1;
+    }
+
+    @Override
+    public boolean convertPaymentHold(long reservationHoldId, String actor) {
+        return jdbc.update("""
+            UPDATE reservation_hold
+               SET status = 'CONVERTED', in_payment = FALSE, ended_at = clock_timestamp(),
+                   updated_at = clock_timestamp(), updated_by = ?
+             WHERE reservation_hold_id = ? AND status = 'ACTIVE' AND in_payment
+            """, actor, reservationHoldId) == 1;
+    }
+
+    @Override
+    public boolean setHoldInPayment(long reservationHoldId, boolean inPayment, String actor) {
+        return jdbc.update("""
+            UPDATE reservation_hold
+               SET in_payment = ?, updated_at = clock_timestamp(), updated_by = ?
+             WHERE reservation_hold_id = ? AND status = 'ACTIVE' AND in_payment = ?
+            """, inPayment, actor, reservationHoldId, !inPayment) == 1;
     }
 
     @Override
@@ -224,5 +269,69 @@ public final class JdbcReservationEntryStore implements ReservationEntryStore {
             RETURNING reservation_hold_id
             """, Long.class, memberId, departureId, party.adults(), party.children(), sessionHash,
             Timestamp.from(expiresAt), actor, actor);
+    }
+
+    @Override
+    public Optional<Order> find(String paymentOrderNo) {
+        return jdbc.query("""
+            SELECT po.payment_order_no, po.operation_key, po.reservation_hold_id, po.reservation_id, po.amount,
+                   po.status, po.card_payment_no, po.reservation_input::text AS reservation_input,
+                   r.reservation_no
+              FROM payment_order po
+              LEFT JOIN reservation r ON r.reservation_id = po.reservation_id
+             WHERE payment_order_no = ?
+            """, (rs, row) -> new Order(rs.getString("payment_order_no"), rs.getString("operation_key"),
+            rs.getObject("reservation_hold_id", Long.class), rs.getObject("reservation_id", Long.class),
+            rs.getInt("amount"), PaymentOrderStatus.valueOf(rs.getString("status")),
+            rs.getString("card_payment_no"), rs.getString("reservation_input"), rs.getString("reservation_no")),
+            paymentOrderNo)
+            .stream().findFirst();
+    }
+
+    @Override
+    public Optional<Order> latestForHold(long reservationHoldId) {
+        return jdbc.query("""
+            SELECT po.payment_order_no, po.operation_key, po.reservation_hold_id, po.reservation_id, po.amount,
+                   po.status, po.card_payment_no, po.reservation_input::text AS reservation_input,
+                   r.reservation_no
+              FROM payment_order po
+              LEFT JOIN reservation r ON r.reservation_id = po.reservation_id
+             WHERE po.reservation_hold_id = ?
+             ORDER BY po.created_at DESC, po.payment_order_no DESC
+             LIMIT 1
+            """, (rs, row) -> new Order(rs.getString("payment_order_no"), rs.getString("operation_key"),
+            rs.getObject("reservation_hold_id", Long.class), rs.getObject("reservation_id", Long.class),
+            rs.getInt("amount"), PaymentOrderStatus.valueOf(rs.getString("status")),
+            rs.getString("card_payment_no"), rs.getString("reservation_input"), rs.getString("reservation_no")),
+            reservationHoldId)
+            .stream().findFirst();
+    }
+
+    @Override
+    public int countByOperationKey(String operationKey) {
+        return jdbc.queryForObject("SELECT count(*) FROM payment_order WHERE operation_key = ?",
+            Integer.class, operationKey);
+    }
+
+    @Override
+    public boolean create(Order order, String actor) {
+        return jdbc.update("""
+            INSERT INTO payment_order (payment_order_no, operation_key, reservation_hold_id, reservation_id,
+                                       amount, status, card_payment_no, reservation_input, created_by, updated_by)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?)
+            """, order.paymentOrderNo(), order.operationKey(), order.reservationHoldId(), order.reservationId(),
+            order.amount(), order.status().name(), order.cardPaymentNo(), order.reservationInput(), actor, actor) == 1;
+    }
+
+    @Override
+    public boolean updateResult(String paymentOrderNo, PaymentOrderStatus status, String cardPaymentNo,
+                                Long reservationId, Instant settledAt, String actor) {
+        return jdbc.update("""
+            UPDATE payment_order
+               SET status = ?, card_payment_no = ?, reservation_id = ?, settled_at = ?,
+                   updated_at = clock_timestamp(), updated_by = ?
+             WHERE payment_order_no = ?
+            """, status.name(), cardPaymentNo, reservationId,
+            settledAt == null ? null : Timestamp.from(settledAt), actor, paymentOrderNo) == 1;
     }
 }

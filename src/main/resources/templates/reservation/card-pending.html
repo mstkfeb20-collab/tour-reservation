@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/common :: head('カード決済の確認中')}"></head>
+<body>
+<header th:replace="~{fragments/common :: public-header}"></header>
+<main>
+  <h1>カード決済の結果を確認しています</h1>
+  <p role="status">結果が確認できるまで仮押さえを維持します。予約はまだ成立していません。</p>
+  <form method="post" action="/reservations/card/status" th:action="@{/reservations/card/status}">
+    <input type="hidden" name="_csrf" th:value="${csrfToken}">
+    <input type="hidden" name="_receiptToken" th:value="${statusReceiptToken}">
+    <input type="hidden" name="paymentOrderNo" th:value="${paymentOrderNo}">
+    <button type="submit">決済結果を確認する</button>
+  </form>
+</main>
+</body>
+</html>

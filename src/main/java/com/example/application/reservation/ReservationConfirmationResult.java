@@ -17,6 +17,15 @@ public sealed interface ReservationConfirmationResult {
     record Cancelled() implements ReservationConfirmationResult {
     }
 
+    record CardPending(String paymentOrderNo) implements ReservationConfirmationResult {
+    }
+
+    record CardFailed(String paymentOrderNo) implements ReservationConfirmationResult {
+    }
+
+    record CardCancelled() implements ReservationConfirmationResult {
+    }
+
     enum Reason {
         INVALID_REQUEST,
         MEMBER_UNAVAILABLE,
