@@ -8,11 +8,9 @@ import com.example.domain.session.SessionIds;
 import java.sql.Date;
 import java.util.Optional;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /** 会員情報変更の確認待ちを共有DBに保存し、受付トークンに結び付ける。 */
-@Component
 public class PendingMemberChanges implements MemberProfileDraftStore {
 
     private final JdbcTemplate jdbc;

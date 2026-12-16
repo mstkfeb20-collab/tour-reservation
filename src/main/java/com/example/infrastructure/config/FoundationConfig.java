@@ -44,6 +44,7 @@ import com.example.infrastructure.reservation.JdbcReservationEntryStore;
 import com.example.infrastructure.persistence.BankHolidayRepository;
 import com.example.infrastructure.session.JdbcSessionStore;
 import com.example.infrastructure.tx.JdbcRowLocker;
+import com.example.infrastructure.web.member.PendingMemberChanges;
 import com.example.infrastructure.tx.RetryableErrors;
 import com.example.infrastructure.tx.SpringTransactionBoundary;
 import com.example.infrastructure.tx.ThreadSleeper;
@@ -207,6 +208,11 @@ public class FoundationConfig {
     @Bean
     public JdbcMemberStore memberStore(JdbcTemplate jdbc) {
         return new JdbcMemberStore(jdbc);
+    }
+
+    @Bean
+    public MemberProfileDraftStore memberProfileDraftStore(JdbcTemplate jdbc) {
+        return new PendingMemberChanges(jdbc);
     }
 
     @Bean
