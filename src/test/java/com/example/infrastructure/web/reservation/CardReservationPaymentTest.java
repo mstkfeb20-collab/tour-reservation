@@ -4,8 +4,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.example.application.reservation.ReservationBooking;
+import com.example.application.reservation.ReservationConfirmationResult;
+import com.example.application.reservation.ReservationEntry;
+import com.example.application.reservation.ReservationEntryResult;
+import com.example.domain.code.Gender;
+import com.example.domain.code.ParticipantType;
 import com.example.domain.reservation.CardPaymentGateway;
+import com.example.domain.reservation.ReservationContact;
+import com.example.domain.reservation.ReservationParty;
 import jakarta.servlet.http.Cookie;
+import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.regex.Matcher;
@@ -60,6 +69,7 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
 
     @Autowired MockMvc mvc;
     @Autowired FakeCardPaymentGateway gateway;
+    @Autowired ReservationEntry entry;
 
     @BeforeEach
     void resetGateway() {
@@ -347,6 +357,36 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
             SELECT count(*) FROM reservation_hold
              WHERE reservation_hold_id = ? AND status = 'ACTIVE' AND in_payment
             """, Integer.class, flow.holdId())).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("カード決済操作は不正な引数と所有者不一致を拒否する")
+    void cardOperationsRejectInvalidArguments() {
+        ReservationBooking booking = new ReservationBooking(1, 1, new ReservationParty(1, 0, 0),
+            new ReservationContact("09012345678", "booking@example.com"), LocalDate.now(),
+            java.util.List.of(new ReservationBooking.Participant(1, ParticipantType.ADULT, "山田", "太郎",
+                "ヤマダ", "タロウ", Gender.MALE, LocalDate.of(1990, 1, 1))));
+        assertThat(entry.confirmCard(null, 0, null, null, null))
+            .isInstanceOf(ReservationConfirmationResult.Rejected.class);
+        assertThat(entry.confirmCard("session", 1, booking, null, "receipt"))
+            .isInstanceOf(ReservationConfirmationResult.Rejected.class);
+        assertThat(entry.confirmCard("session", 1, booking, " ", "receipt"))
+            .isInstanceOf(ReservationConfirmationResult.Rejected.class);
+        assertThat(entry.confirmCard("session", 1, booking, "x".repeat(4097), "receipt"))
+            .isInstanceOf(ReservationConfirmationResult.Rejected.class);
+        assertThat(entry.checkCardPayment(null, 0, null))
+            .isInstanceOf(ReservationConfirmationResult.Rejected.class);
+        assertThat(entry.checkCardPayment("session", 1, "missing-order"))
+            .isInstanceOf(ReservationConfirmationResult.Rejected.class);
+        assertThat(entry.cardPaymentBelongsTo(0, "missing-order")).isFalse();
+        assertThat(entry.cardPaymentBelongsTo(1, null)).isFalse();
+        assertThat(entry.cardPaymentBelongsTo(1, " ")).isFalse();
+        assertThat(entry.cardPaymentBelongsTo(1, "missing-order")).isFalse();
+        assertThat(entry.cancelHold(null, 0, 0, null))
+            .isInstanceOf(ReservationConfirmationResult.Rejected.class);
+        assertThat(entry.start(null, 0, 0, null, null, false))
+            .isInstanceOf(ReservationEntryResult.Rejected.class);
+        assertThat(entry.resume(null, 0, -1)).isInstanceOf(ReservationEntryResult.Rejected.class);
     }
 
     private String enterCard(String confirmationBody, Cookie session) throws Exception {
