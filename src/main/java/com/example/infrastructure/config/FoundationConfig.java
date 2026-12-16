@@ -182,8 +182,10 @@ public class FoundationConfig {
     }
 
     @Bean
-    public CardReservationSnapshotCodec cardReservationSnapshotCodec(ObjectMapper objectMapper) {
-        return new JacksonCardReservationSnapshotCodec(objectMapper);
+    public CardReservationSnapshotCodec cardReservationSnapshotCodec(ObjectProvider<ObjectMapper> objectMappers) {
+        ObjectMapper objectMapper = objectMappers.getIfAvailable();
+        return new JacksonCardReservationSnapshotCodec(objectMapper == null
+            ? new ObjectMapper().findAndRegisterModules() : objectMapper);
     }
 
     @Bean
