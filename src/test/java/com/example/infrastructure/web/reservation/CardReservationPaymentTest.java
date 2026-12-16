@@ -267,6 +267,88 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
             """, Integer.class, flow.memberId())).isEqualTo(1);
     }
 
+    @Test
+    @Tag("S-26-006/D-15001/3")
+    @DisplayName("カードの再試行は同じ操作で3件まで")
+    void cardRetryLimitIsThreeOrders() throws Exception {
+        ReservationFlow flow = confirmation(com.example.domain.code.PaymentMethod.CARD, false);
+        String cardPage = enterCard(flow.confirmationBody(), flow.session());
+        for (int attempt = 1; attempt <= 3; attempt++) {
+            gateway.chargeResult = new CardPaymentGateway.Result(
+                CardPaymentGateway.Status.FAILED, null, "DECLINED");
+            MvcResult failed = submitCard(cardPage, flow.session(), "ephemeral-card-token-" + attempt);
+            assertThat(failed.getResponse().getContentAsString())
+                .contains("カード決済が完了しませんでした");
+            cardPage = failed.getResponse().getContentAsString();
+        }
+
+        MvcResult fourth = submitCard(cardPage, flow.session(), "ephemeral-card-token-fourth");
+        assertThat(fourth.getResponse().getContentAsString()).contains("この操作は現在実行できません。");
+        assertThat(gateway.chargeCalls).isEqualTo(3);
+        assertThat(jdbc.queryForObject("""
+            SELECT count(*) FROM payment_order WHERE reservation_hold_id = ?
+            """, Integer.class, flow.holdId())).isEqualTo(3);
+        assertThat(jdbc.queryForObject("""
+            SELECT count(*) FROM reservation_hold
+             WHERE reservation_hold_id = ? AND status = 'ACTIVE' AND NOT in_payment
+            """, Integer.class, flow.holdId())).isEqualTo(1);
+    }
+
+    @Test
+    @Tag("S-26-006/D-15001/7")
+    @Tag("S-26-006/D-15001/8")
+    @DisplayName("取消結果が不明なら注文番号で再確認してから仮押さえを解放する")
+    void unknownCancellationIsRetriedByOrderNumber() throws Exception {
+        ReservationFlow flow = confirmation(com.example.domain.code.PaymentMethod.CARD, false);
+        gateway.duringCharge = () -> jdbc.update(
+            "UPDATE departure SET status = 'DEPARTURE_CANCELLED' WHERE departure_id = ?", flow.departureId());
+        gateway.cancelResult = new CardPaymentGateway.Result(CardPaymentGateway.Status.UNKNOWN, null, "TIMEOUT");
+        MvcResult pending = submitCard(flow.confirmationBody(), flow.session(), "ephemeral-card-token-cancel-unknown");
+        Map<String, String> fields = fields(pending.getResponse().getContentAsString(), STATUS_FORM);
+        assertThat(pending.getResponse().getContentAsString()).contains("結果が確認できるまで仮押さえを維持します");
+        assertThat(jdbc.queryForObject("SELECT status FROM payment_order WHERE reservation_hold_id = ?",
+            String.class, flow.holdId())).isEqualTo("SUCCEEDED");
+        assertThat(jdbc.queryForObject("""
+            SELECT count(*) FROM reservation_hold
+             WHERE reservation_hold_id = ? AND status = 'ACTIVE' AND in_payment
+            """, Integer.class, flow.holdId())).isEqualTo(1);
+
+        gateway.cancelResult = new CardPaymentGateway.Result(CardPaymentGateway.Status.CANCELLED, null, null);
+        MockHttpServletRequestBuilder request = post("/reservations/card/status").cookie(flow.session());
+        fields.forEach(request::param);
+        MvcResult cancelled = mvc.perform(request).andExpect(status().isOk()).andReturn();
+        assertThat(cancelled.getResponse().getContentAsString()).contains("全額取り消しました");
+        assertThat(jdbc.queryForObject("SELECT status FROM payment_order WHERE reservation_hold_id = ?",
+            String.class, flow.holdId())).isEqualTo("CANCELLED");
+        assertThat(jdbc.queryForObject("""
+            SELECT count(*) FROM reservation_hold
+             WHERE reservation_hold_id = ? AND status = 'RELEASED' AND NOT in_payment
+            """, Integer.class, flow.holdId())).isEqualTo(1);
+    }
+
+    @Test
+    @Tag("S-26-006/D-15001/8")
+    @DisplayName("照会に存在しない決済注文番号を指定しても予約は作らない")
+    void unknownPaymentOrderCannotBeQueriedAsAnotherReservation() throws Exception {
+        gateway.chargeResult = new CardPaymentGateway.Result(CardPaymentGateway.Status.UNKNOWN, null, "TIMEOUT");
+        ReservationFlow flow = confirmation(com.example.domain.code.PaymentMethod.CARD, false);
+        MvcResult pending = submitCard(flow.confirmationBody(), flow.session(), "ephemeral-card-token-wrong-order");
+        Map<String, String> fields = fields(pending.getResponse().getContentAsString(), STATUS_FORM);
+        fields.put("paymentOrderNo", "not-a-payment-order");
+        MockHttpServletRequestBuilder request = post("/reservations/card/status").cookie(flow.session());
+        fields.forEach(request::param);
+
+        String rejected = mvc.perform(request).andExpect(status().isOk()).andReturn()
+            .getResponse().getContentAsString();
+        assertThat(rejected).contains("この操作は現在実行できません。");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM reservation WHERE member_id = ?",
+            Integer.class, flow.memberId())).isZero();
+        assertThat(jdbc.queryForObject("""
+            SELECT count(*) FROM reservation_hold
+             WHERE reservation_hold_id = ? AND status = 'ACTIVE' AND in_payment
+            """, Integer.class, flow.holdId())).isEqualTo(1);
+    }
+
     private String enterCard(String confirmationBody, Cookie session) throws Exception {
         Map<String, String> fields = fields(confirmationBody, CARD_INPUT_FORM);
         MockHttpServletRequestBuilder request = post("/reservations/card/input").cookie(session);
