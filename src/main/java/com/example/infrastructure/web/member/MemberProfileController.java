@@ -15,6 +15,7 @@ import static com.example.domain.member.MemberProfileRules.PHONE;
 import static com.example.domain.member.MemberProfileRules.POSTAL_CODE;
 
 import com.example.application.member.MemberProfileChange;
+import com.example.application.member.MemberProfileChange.PendingMemberChangeUnavailable;
 import com.example.application.member.MemberProfileChangeResult;
 import com.example.application.session.ReceptionTokens;
 import com.example.domain.code.Gender;
@@ -27,6 +28,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -82,13 +84,14 @@ public class MemberProfileController {
         if (prepared.pending() == null) {
             return showInput(model, current, form, prepared.errors(), response);
         }
-        pendingChanges.put(current.sessionId(), prepared.pending());
+        String updateToken = receptionTokens.issue(current.sessionId(), UPDATE_ACTION);
+        pendingChanges.put(current.sessionId(), current.memberId(), updateToken, prepared.pending());
         noStore(response);
         model.addAttribute("member", prepared.pending().profile());
         model.addAttribute("genderLabel", prepared.pending().profile().gender().label());
         model.addAttribute("passwordChangeRequested", prepared.pending().newPasswordHash().isPresent());
         addCommonModel(model, current);
-        model.addAttribute("receiptToken", receptionTokens.issue(current.sessionId(), UPDATE_ACTION));
+        model.addAttribute("receiptToken", updateToken);
         return VIEW_CONFIRM;
     }
 
@@ -99,16 +102,20 @@ public class MemberProfileController {
                          HttpServletRequest request, HttpServletResponse response, Model model) {
         var current = current(request, response);
         visitors.requireCsrf(current, csrf);
-        var pending = pendingChanges.get(current.sessionId());
+        var pending = pendingChanges.get(current.sessionId(), current.memberId(), receiptToken);
         if (pending.isEmpty()) {
             return "redirect:" + PROFILE_PATH;
         }
-        var accepted = receptionTokens.execute(current.sessionId(), UPDATE_ACTION, receiptToken,
-            () -> profileChange.update(current.memberId(), pending.get()));
+        Optional<MemberProfileChangeResult> accepted;
+        try {
+            accepted = receptionTokens.execute(current.sessionId(), UPDATE_ACTION, receiptToken,
+                () -> profileChange.update(current.memberId(), current.sessionId(), receiptToken, pending.get()));
+        } catch (PendingMemberChangeUnavailable e) {
+            return "redirect:" + PROFILE_PATH;
+        }
         if (accepted.isEmpty()) {
             return "redirect:" + PROFILE_PATH;
         }
-        pendingChanges.remove(current.sessionId(), pending.get());
         MemberProfileChangeResult result = accepted.get();
         if (!result.updated()) {
             return showInput(model, current, MemberProfileForm.from(pending.get().profile()),

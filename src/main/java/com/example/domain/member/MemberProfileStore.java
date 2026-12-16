@@ -7,6 +7,8 @@ public interface MemberProfileStore {
 
     Optional<StoredMember> findById(long memberId);
 
+    boolean lockForUpdate(long memberId);
+
     MemberProfileUpdate update(long memberId, NewMember profile, Optional<String> expectedPasswordHash,
                               Optional<String> newPasswordHash, String actor);
 

@@ -173,6 +173,7 @@
                 <copy file="db/schema/participant.sql" tofile="${dst}/V19__participant.sql"/>
                 <copy file="db/schema/reception_token.sql" tofile="${dst}/V20__reception_token.sql"/>
                 <copy file="db/schema/registration_draft.sql" tofile="${dst}/V21__registration_draft.sql"/>
+                <copy file="db/schema/profile_change_draft.sql" tofile="${dst}/V22__profile_change_draft.sql"/>
               </target>
             </configuration>
           </execution>

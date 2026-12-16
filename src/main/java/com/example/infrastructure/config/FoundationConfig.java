@@ -19,6 +19,7 @@ import com.example.application.tx.TransactionBoundary;
 import com.example.domain.auth.CredentialStore;
 import com.example.domain.auth.PasswordHasher;
 import com.example.domain.lock.RowLocker;
+import com.example.domain.member.MemberProfileDraftStore;
 import com.example.domain.member.MemberProfileStore;
 import com.example.domain.member.MemberStore;
 import com.example.domain.member.MemberWithdrawalStore;
@@ -209,9 +210,9 @@ public class FoundationConfig {
     }
 
     @Bean
-    public MemberProfileChange memberProfileChange(MemberProfileStore store, PasswordHasher hasher,
-                                                   TransactionBoundary tx) {
-        return new MemberProfileChange(store, hasher, tx);
+    public MemberProfileChange memberProfileChange(MemberProfileStore store, MemberProfileDraftStore drafts,
+                                                   PasswordHasher hasher, TransactionBoundary tx) {
+        return new MemberProfileChange(store, drafts, hasher, tx);
     }
 
     @Bean
