@@ -16,12 +16,15 @@ import com.example.domain.lock.RowLocker;
 import com.example.domain.message.MessageId;
 import com.example.domain.outbound.NewOutboundRequest;
 import com.example.domain.payment.CardPaymentOutcome;
+import com.example.domain.payment.CardPaymentOrderRules;
+import com.example.domain.reservation.CardReservationEligibility;
 import com.example.domain.reservation.ReservationConfirmationTerms;
 import com.example.domain.reservation.ReservationEntryStore;
 import com.example.domain.reservation.ReservationHold;
 import com.example.domain.reservation.ReservationNumbers;
 import com.example.domain.reservation.ReservationParameters;
 import com.example.domain.reservation.ReservationParty;
+import com.example.domain.reservation.ReservationParticipants;
 import com.example.domain.reservation.ReservationPrice;
 import com.example.domain.reservation.CardPaymentGateway;
 import com.example.domain.reservation.CardPaymentOrderStore;
@@ -127,19 +130,13 @@ public final class ReservationEntry {
         if (snapshot.memberId() != memberId) {
             return rejected(ReservationConfirmationResult.Reason.MEMBER_UNAVAILABLE);
         }
-        if (order.reservationId() != null && order.reservationNo() != null) {
-            return new ReservationConfirmationResult.Completed(order.reservationNo());
-        }
-        if (order.status() == PaymentOrderStatus.CANCELLED) {
-            return new ReservationConfirmationResult.CardCancelled();
-        }
-        if (order.status() == PaymentOrderStatus.FAILED) {
-            return new ReservationConfirmationResult.CardFailed(paymentOrderNo);
-        }
-        if (order.status() == PaymentOrderStatus.SUCCEEDED) {
-            return cancelUnreservedCardPayment(order);
-        }
-        return handleCardResult(paymentOrderNo, inquire(paymentOrderNo));
+        return switch (CardPaymentOrderRules.nextAction(order.status(), order.reservationId(), order.reservationNo())) {
+            case COMPLETED -> new ReservationConfirmationResult.Completed(order.reservationNo());
+            case CANCELLED -> new ReservationConfirmationResult.CardCancelled();
+            case FAILED -> new ReservationConfirmationResult.CardFailed(paymentOrderNo);
+            case CANCEL_UNRESERVED -> cancelUnreservedCardPayment(order);
+            case INQUIRE -> handleCardResult(paymentOrderNo, inquire(paymentOrderNo));
+        };
     }
 
     public boolean cardPaymentBelongsTo(long memberId, String paymentOrderNo) {
@@ -407,8 +404,7 @@ public final class ReservationEntry {
         CardPaymentOrderStore.Order previous = paymentOrders.latestForHold(hold.reservationHoldId()).orElse(null);
         String operationKey = previous == null ? UUID.randomUUID().toString() : previous.operationKey();
         if (previous != null) {
-            if (previous.status() == PaymentOrderStatus.PENDING || previous.status() == PaymentOrderStatus.UNKNOWN
-                || previous.status() == PaymentOrderStatus.SUCCEEDED) {
+            if (CardPaymentOrderRules.awaitsResult(previous.status())) {
                 return CardPreparation.result(new ReservationConfirmationResult.CardPending(
                     previous.paymentOrderNo()));
             }
@@ -416,8 +412,8 @@ public final class ReservationEntry {
                 return CardPreparation.rejected(ReservationConfirmationResult.Reason.HOLD_UNAVAILABLE);
             }
             previous = paymentOrders.find(previous.paymentOrderNo()).orElse(null);
-            if (previous == null || previous.status() != PaymentOrderStatus.FAILED
-                || paymentOrders.countByOperationKey(operationKey) >= 3) {
+            if (previous == null || !CardPaymentOrderRules.retryableStatus(previous.status())
+                || !CardPaymentOrderRules.canRetry(previous.status(), paymentOrders.countByOperationKey(operationKey))) {
                 return CardPreparation.rejected(ReservationConfirmationResult.Reason.REQUEST_ALREADY_USED);
             }
         }
@@ -491,12 +487,8 @@ public final class ReservationEntry {
                 : store.findActiveHoldById(order.reservationHoldId()).orElse(null);
             var member = store.findMember(snapshot.memberId()).orElse(null);
             var departure = store.findDeparture(booking.departureId()).orElse(null);
-            boolean canComplete = order.status() != PaymentOrderStatus.CANCELLED
-                && hold != null && hold.inPayment() && member != null && member.active() && departure != null
-                && departure.status() != DepartureStatus.DEPARTURE_CANCELLED
-                && bookingMatchesMemberAndDeparture(booking, member, departure)
-                && ReservationPrice.calculate(departure.adultPrice(), departure.childPrice(), booking.party())
-                    .yen() == order.amount();
+            boolean canComplete = CardReservationEligibility.canComplete(order.status(), hold, member, departure,
+                booking.party(), participants(booking), order.amount());
             if (!canComplete) {
                 paymentOrders.updateResult(paymentOrderNo, PaymentOrderStatus.SUCCEEDED, cardPaymentNo, null,
                     clock.instant(), ACTOR_PREFIX + snapshot.memberId());
@@ -613,8 +605,7 @@ public final class ReservationEntry {
     private void markCardUnknown(String paymentOrderNo) {
         tx.required(() -> {
             CardPaymentOrderStore.Order order = lockCardOrder(paymentOrderNo);
-            if (order != null && order.reservationId() == null
-                && order.status() != PaymentOrderStatus.CANCELLED && order.status() != PaymentOrderStatus.FAILED) {
+            if (order != null && CardPaymentOrderRules.canMarkUnknown(order.status(), order.reservationId())) {
                 paymentOrders.updateResult(paymentOrderNo, PaymentOrderStatus.UNKNOWN, order.cardPaymentNo(), null,
                     null, "payment");
             }
@@ -814,50 +805,14 @@ public final class ReservationEntry {
     private static boolean bookingMatchesMemberAndDeparture(ReservationBooking booking,
                                                              ReservationEntryStore.Member member,
                                                              ReservationEntryStore.Departure departure) {
-        if (booking.party().seats() < 1
-            || booking.party().seats() != booking.participants().stream()
-                .filter(p -> p.type() != ParticipantType.INFANT).count()
-            || booking.party().infants() != booking.participants().stream()
-                .filter(p -> p.type() == ParticipantType.INFANT).count()) {
-            return false;
-        }
-        ParticipantType memberType;
-        try {
-            memberType = ParticipantType.atDeparture(member.birthDate(), departure.departureDate());
-        } catch (IllegalArgumentException e) {
-            return false;
-        }
-        ReservationBooking.Participant first = booking.participants().get(0);
-        if (first.order() != 1 || first.type() != memberType || !first.lastName().equals(member.lastName())
-            || !first.firstName().equals(member.firstName()) || !first.lastNameKana().equals(member.lastNameKana())
-            || !first.firstNameKana().equals(member.firstNameKana()) || first.gender() != member.gender()
-            || !first.birthDate().equals(member.birthDate())) {
-            return false;
-        }
-        int adults = 0;
-        int children = 0;
-        int infants = 0;
-        for (int i = 0; i < booking.participants().size(); i++) {
-            ReservationBooking.Participant participant = booking.participants().get(i);
-            if (participant.order() != i + 1) {
-                return false;
-            }
-            try {
-                if (ParticipantType.atDeparture(participant.birthDate(), departure.departureDate())
-                    != participant.type()) {
-                    return false;
-                }
-            } catch (IllegalArgumentException e) {
-                return false;
-            }
-            switch (participant.type()) {
-                case ADULT -> adults++;
-                case CHILD -> children++;
-                case INFANT -> infants++;
-            }
-        }
-        return adults == booking.party().adults() && children == booking.party().children()
-            && infants == booking.party().infants();
+        return ReservationParticipants.matches(booking.party(), participants(booking), member, departure.departureDate());
+    }
+
+    private static List<ReservationEntryStore.Participant> participants(ReservationBooking booking) {
+        return booking.participants().stream()
+            .map(p -> new ReservationEntryStore.Participant(p.order(), p.type(), p.lastName(), p.firstName(),
+                p.lastNameKana(), p.firstNameKana(), p.gender(), p.birthDate()))
+            .toList();
     }
 
     private static boolean activeMemberSession(SessionStore.LockedSession session, long memberId) {
