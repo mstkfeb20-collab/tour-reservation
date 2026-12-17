@@ -67,7 +67,7 @@ public final class HttpCardPaymentGateway implements CardPaymentGateway {
     private Result send(HttpRequest request) {
         try {
             HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+            if (response.statusCode() / 100 != 2) {
                 return new Result(Status.UNKNOWN, null, "REMOTE_ERROR");
             }
             GatewayResponse result = objectMapper.readValue(response.body(), GatewayResponse.class);
@@ -89,9 +89,10 @@ public final class HttpCardPaymentGateway implements CardPaymentGateway {
     private static URI allowedEndpoint(String value) {
         URI uri = URI.create(value.endsWith("/") ? value : value + "/");
         String host = uri.getHost();
-        boolean localTest = host != null && (host.equals("localhost") || host.equals("127.0.0.1")
-            || host.equals("::1") || host.equals("[::1]"));
-        boolean reservedDummy = host != null && host.endsWith(".invalid");
+        String normalizedHost = host == null ? null : host.replace("[", "").replace("]", "");
+        boolean localTest = normalizedHost != null && (normalizedHost.equals("localhost")
+            || normalizedHost.equals("127.0.0.1") || normalizedHost.equals("::1"));
+        boolean reservedDummy = normalizedHost != null && normalizedHost.endsWith(".invalid");
         if ((!localTest && !reservedDummy) || (localTest
             ? !("http".equals(uri.getScheme()) || "https".equals(uri.getScheme()))
             : !"https".equals(uri.getScheme())) || uri.getUserInfo() != null) {

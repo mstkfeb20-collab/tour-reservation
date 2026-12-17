@@ -60,6 +60,7 @@ class HttpCardPaymentGatewayTest {
     }
 
     @Test
+    @Tag("S-24-001/D-07009/1")
     @DisplayName("IF-31 adapter rejects routable non-test endpoints")
     void realProviderEndpointIsNotAllowed() {
         assertThat(org.assertj.core.api.Assertions.catchThrowable(() ->
@@ -77,6 +78,8 @@ class HttpCardPaymentGatewayTest {
         assertThat(new HttpCardPaymentGateway(new ObjectMapper(), "https://api.payment.invalid/v1/", ""))
             .isNotNull();
         assertThat(new HttpCardPaymentGateway(new ObjectMapper(), "https://localhost/v1/", ""))
+            .isNotNull();
+        assertThat(new HttpCardPaymentGateway(new ObjectMapper(), "https://api.payment.invalid/v1", ""))
             .isNotNull();
         assertThat(new HttpCardPaymentGateway(new ObjectMapper(), "http://localhost/v1/", ""))
             .isNotNull();
@@ -108,7 +111,7 @@ class HttpCardPaymentGatewayTest {
         server.start();
         try {
             CardPaymentGateway gateway = new HttpCardPaymentGateway(new ObjectMapper(),
-                "http://127.0.0.1:" + server.getAddress().getPort() + "/v1/", "");
+                "http://127.0.0.1:" + server.getAddress().getPort() + "/v1/", null);
             assertThat(gateway.inquire("order-unknown").status()).isEqualTo(CardPaymentGateway.Status.UNKNOWN);
             assertThat(gateway.inquire("order-malformed").status()).isEqualTo(CardPaymentGateway.Status.UNKNOWN);
             assertThat(gateway.inquire("order /invalid-status").status())

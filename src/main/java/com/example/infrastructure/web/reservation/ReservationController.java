@@ -62,9 +62,10 @@ public class ReservationController {
     private static String allowedCardWidgetUrl(String value) {
         java.net.URI uri = java.net.URI.create(value);
         String host = uri.getHost();
-        boolean localTest = host != null && (host.equals("localhost") || host.equals("127.0.0.1")
-            || host.equals("::1"));
-        boolean reservedDummy = host != null && host.endsWith(".invalid");
+        String normalizedHost = host == null ? null : host.replace("[", "").replace("]", "");
+        boolean localTest = normalizedHost != null && (normalizedHost.equals("localhost")
+            || normalizedHost.equals("127.0.0.1") || normalizedHost.equals("::1"));
+        boolean reservedDummy = normalizedHost != null && normalizedHost.endsWith(".invalid");
         if ((!localTest && !reservedDummy) || (localTest
             ? !("http".equals(uri.getScheme()) || "https".equals(uri.getScheme()))
             : !"https".equals(uri.getScheme())) || uri.getUserInfo() != null) {

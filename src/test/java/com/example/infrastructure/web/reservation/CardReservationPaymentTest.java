@@ -738,6 +738,8 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
             .isEqualTo("http://localhost:8080/widget");
         assertThat(allowedWidgetUrl("https://localhost/widget"))
             .isEqualTo("https://localhost/widget");
+        assertThat(allowedWidgetUrl("http://[::1]:8080/widget"))
+            .isEqualTo("http://[::1]:8080/widget");
         for (String value : java.util.List.of("https://payments.example.com/widget",
             "http://payment.invalid/widget", "https://user@payment.invalid/widget",
             "ftp://localhost/widget", "https:///widget")) {

@@ -315,12 +315,13 @@ public final class JdbcReservationEntryStore implements ReservationEntryStore, C
 
     @Override
     public boolean create(Order order, String actor) {
-        return jdbc.update("""
+        jdbc.update("""
             INSERT INTO payment_order (payment_order_no, operation_key, reservation_hold_id, reservation_id,
                                        amount, status, card_payment_no, reservation_input, created_by, updated_by)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?)
             """, order.paymentOrderNo(), order.operationKey(), order.reservationHoldId(), order.reservationId(),
-            order.amount(), order.status().name(), order.cardPaymentNo(), order.reservationInput(), actor, actor) == 1;
+            order.amount(), order.status().name(), order.cardPaymentNo(), order.reservationInput(), actor, actor);
+        return true;
     }
 
     @Override
