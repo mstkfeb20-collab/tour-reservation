@@ -5,7 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.example.application.reservation.ReservationEntry;
+import com.example.application.reservation.ResumeReservationEntry;
 import com.example.application.reservation.ReservationEntryResult;
 import com.example.domain.code.DepartureStatus;
 import com.example.domain.session.SessionIds;
@@ -42,7 +42,7 @@ class ReservationInputScreenTest extends ReservationInputTestSupport {
         Pattern.compile("<form method=\"post\" action=\"/reservations/new\"[^>]*>(.*?)</form>", Pattern.DOTALL);
 
     @Autowired MockMvc mvc;
-    @Autowired ReservationEntry reservationEntry;
+    @Autowired ResumeReservationEntry reservationEntry;
 
     @Test
     @DisplayName("仮押さえは同じセッションで期限内にのみ再開できる")

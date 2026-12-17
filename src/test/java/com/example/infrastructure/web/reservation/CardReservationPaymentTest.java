@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.example.application.reservation.ReservationBooking;
 import com.example.application.reservation.ReservationConfirmationResult;
 import com.example.application.reservation.ReservationEntry;
+import com.example.application.reservation.ResumeReservationEntry;
 import com.example.application.reservation.CancelReservationHold;
 import com.example.application.reservation.ReservationEntryResult;
 import com.example.domain.code.Gender;
@@ -75,6 +76,7 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
     @Autowired MockMvc mvc;
     @Autowired FakeCardPaymentGateway gateway;
     @Autowired ReservationEntry entry;
+    @Autowired ResumeReservationEntry resumeReservationEntry;
     @Autowired CancelReservationHold cancelReservationHold;
     @Autowired ReservationEntryStore entryStore;
     @Autowired CardPaymentOrderStore paymentOrders;
@@ -722,7 +724,7 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
             .isInstanceOf(ReservationConfirmationResult.Rejected.class);
         assertThat(entry.start(null, 0, 0, null, null, false))
             .isInstanceOf(ReservationEntryResult.Rejected.class);
-        assertThat(entry.resume(null, 0, -1)).isInstanceOf(ReservationEntryResult.Rejected.class);
+        assertThat(resumeReservationEntry.resume(null, 0, -1)).isInstanceOf(ReservationEntryResult.Rejected.class);
     }
 
     @Test

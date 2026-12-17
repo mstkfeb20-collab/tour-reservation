@@ -1,6 +1,7 @@
 package com.example.infrastructure.web.reservation;
 
 import com.example.application.reservation.ReservationEntry;
+import com.example.application.reservation.ResumeReservationEntry;
 import com.example.application.reservation.CancelReservationHold;
 import com.example.application.reservation.ReservationEntryResult;
 import com.example.application.reservation.ReservationBooking;
@@ -41,6 +42,7 @@ public class ReservationController {
 
     private final ReservationEntry entry;
     private final CancelReservationHold cancelReservationHold;
+    private final ResumeReservationEntry resumeReservationEntry;
     private final VisitorSession visitors;
     private final ReceptionTokens receptionTokens;
     private final CsrfTokens confirmationSignatures;
@@ -49,12 +51,14 @@ public class ReservationController {
     private final String cardWidgetUrl;
 
     public ReservationController(ReservationEntry entry, CancelReservationHold cancelReservationHold,
+                                 ResumeReservationEntry resumeReservationEntry,
                                  VisitorSession visitors, ReceptionTokens receptionTokens,
                                  CsrfTokens confirmationSignatures, MemberDataAuthorization authorization,
                                  SmtpMailOutboundSender.Settings mailSettings,
                                  @Value("${app.payment.widget-url:https://payment.invalid/widget}") String cardWidgetUrl) {
         this.entry = entry;
         this.cancelReservationHold = cancelReservationHold;
+        this.resumeReservationEntry = resumeReservationEntry;
         this.visitors = visitors;
         this.receptionTokens = receptionTokens;
         this.confirmationSignatures = confirmationSignatures;
@@ -155,7 +159,7 @@ public class ReservationController {
         if (requestedParty.isEmpty()) {
             return unavailable(model, response, visitor, MessageId.E_00001.text());
         }
-        ReservationEntryResult entryResult = entry.resume(visitor.sessionId(), visitor.memberId(),
+        ReservationEntryResult entryResult = resumeReservationEntry.resume(visitor.sessionId(), visitor.memberId(),
             requestedParty.get().infants());
         if (!(entryResult instanceof ReservationEntryResult.Started started)
             || started.party().adults() != requestedParty.get().adults()
@@ -488,7 +492,7 @@ public class ReservationController {
         if (requestedParty == null) {
             return null;
         }
-        ReservationEntryResult entryResult = entry.resume(visitor.sessionId(), visitor.memberId(),
+        ReservationEntryResult entryResult = resumeReservationEntry.resume(visitor.sessionId(), visitor.memberId(),
             requestedParty.infants());
         if (!(entryResult instanceof ReservationEntryResult.Started started)
             || started.party().adults() != requestedParty.adults()
