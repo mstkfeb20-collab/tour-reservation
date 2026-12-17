@@ -34,7 +34,10 @@ import org.testcontainers.containers.PostgreSQLContainer;
  * 手前の TLS 終端は X-Forwarded-Proto で表す（証明書と終端は基盤の範囲）。
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = "app.security.csrf-secret=0123456789abcdef0123456789abcdef")
+    properties = {
+        "app.security.csrf-secret=0123456789abcdef0123456789abcdef",
+        "server.tomcat.remoteip.internal-proxies=127[.]0[.]0[.]1|::1|0:0:0:0:0:0:0:1"
+    })
 @Import(CookieProbeController.class)
 class SecurityHeadersTest {
 
