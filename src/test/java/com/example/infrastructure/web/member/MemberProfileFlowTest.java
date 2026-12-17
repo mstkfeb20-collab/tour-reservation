@@ -5,6 +5,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.example.application.member.MemberProfileChange;
+import com.example.application.session.ReceptionTokens;
+import com.example.application.tx.TransactionBoundary;
+import com.example.domain.member.MemberProfileStore;
+import com.example.domain.session.SessionIds;
 import com.example.infrastructure.web.VisitorSession;
 import jakarta.servlet.http.Cookie;
 import java.util.ArrayList;
@@ -15,9 +20,12 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 @SpringBootTest(properties = "app.security.csrf-secret=0123456789abcdef0123456789abcdef")
 @AutoConfigureMockMvc
@@ -27,6 +35,11 @@ class MemberProfileFlowTest extends LoginWebTestSupport {
 
     private static final String PASSWORD = "Passw0rd!";
     private static final Pattern RECEIPT = Pattern.compile("name=\"_receiptToken\" value=\"([^\"]+)\"");
+
+    @Autowired private MemberProfileStore memberStore;
+    @Autowired private ReceptionTokens tokens;
+    @Autowired private VisitorSession visitors;
+    @Autowired private TransactionBoundary tx;
 
     private record ProfileVisit(Cookie session, String csrf, String receiptToken) {
     }
@@ -163,6 +176,7 @@ class MemberProfileFlowTest extends LoginWebTestSupport {
     @Test
     @Tag("S-26-003/D-15001/1")
     @Tag("S-22-003/D-11002/1")
+    @Tag("S-16-022/D-05004/1")
     @DisplayName("本人の会員情報を確認・更新し、変更後のメールで次回ログインできる")
     void updatesOwnProfileAndUsesChangedEmailForNextLogin() throws Exception {
         String oldEmail = email("profile");
@@ -184,6 +198,9 @@ class MemberProfileFlowTest extends LoginWebTestSupport {
             .andExpect(status().isOk()).andReturn();
         String confirmationBody = confirmation.getResponse().getContentAsString();
         assertThat(confirmationBody).contains(newEmail, "変更しない").doesNotContain(PASSWORD);
+        assertThat(jdbc.queryForObject("SELECT expected_password_hash IS NULL AND new_password_hash IS NULL "
+            + "FROM profile_change_draft WHERE session_hash = ?", Boolean.class,
+            SessionIds.hash(session.getValue()))).isTrue();
 
         MvcResult updated = update(input, confirmation);
         assertThat(updated.getResponse().getStatus()).isEqualTo(302);
@@ -210,6 +227,80 @@ class MemberProfileFlowTest extends LoginWebTestSupport {
         Visit nextLogin = open("/members/profile");
         assertThat(mvc.perform(login(nextLogin, newEmail, PASSWORD)).andExpect(status().is3xxRedirection())
             .andReturn().getResponse().getHeader("Location")).isEqualTo("/members/profile");
+    }
+
+    @Test
+    @Tag("S-09-001/D-19004/2")
+    @Tag("S-22-003/D-01010/1")
+    @Tag("S-16-022/D-05001/1")
+    @Tag("S-16-022/D-05010/1")
+    @Tag("S-16-022/D-05015/1")
+    @DisplayName("確認を行ったインスタンスとは別のインスタンスで会員情報を変更する")
+    void updatesProfileOnAnotherInstance() throws Exception {
+        String oldEmail = email("profile-shared");
+        String newEmail = email("profile-shared-updated");
+        Cookie session = loginMember(oldEmail);
+        ProfileVisit input = openProfile(session);
+
+        MvcResult confirmation = mvc.perform(confirm(input, newEmail, "090-1111-2222", "", "", ""))
+            .andExpect(status().isOk()).andReturn();
+        String sessionHash = SessionIds.hash(session.getValue());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM profile_change_draft WHERE session_hash = ?",
+            Integer.class, sessionHash)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT created_by = ? AND updated_by = ? "
+                + "FROM profile_change_draft WHERE session_hash = ?", Boolean.class,
+            Long.toString(memberId(oldEmail)), Long.toString(memberId(oldEmail)), sessionHash)).isTrue();
+        assertThat(jdbc.queryForObject("SELECT expires_at > clock_timestamp() + interval '29 minutes' "
+            + "FROM profile_change_draft WHERE session_hash = ?", Boolean.class, sessionHash)).isTrue();
+
+        PendingMemberChanges secondPending = new PendingMemberChanges(jdbc);
+        MemberProfileChange secondChange = new MemberProfileChange(memberStore, secondPending, hasher, tx);
+        MockMvc secondInstance = MockMvcBuilders.standaloneSetup(
+            new MemberProfileController(secondChange, tokens, visitors, secondPending)).build();
+        MvcResult result = secondInstance.perform(post("/members/profile/update").cookie(session)
+                .param("_csrf", csrf(confirmation))
+                .param("_receiptToken", receiptToken(confirmation, "/members/profile/update")))
+            .andReturn();
+
+        assertThat(result.getResponse().getStatus()).isEqualTo(302);
+        assertThat(result.getResponse().getHeader("Location")).isEqualTo("/members/profile/complete");
+        assertThat(jdbc.queryForObject("SELECT email FROM member WHERE email = ?", String.class, newEmail))
+            .isEqualTo(newEmail);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM profile_change_draft WHERE session_hash = ?",
+            Integer.class, sessionHash)).isZero();
+    }
+
+    @Test
+    @Tag("S-16-022/D-05003/1")
+    @DisplayName("会員または共有セッションの削除で確認待ちも削除する")
+    void deletesDraftWithMemberOrSession() throws Exception {
+        String memberEmail = email("profile-member-delete");
+        Cookie memberSession = loginMember(memberEmail);
+        ProfileVisit memberInput = openProfile(memberSession);
+        mvc.perform(confirm(memberInput, email("member-delete-new"),
+                "090-1111-2222", "", "", ""))
+            .andExpect(status().isOk());
+        String memberHash = SessionIds.hash(memberSession.getValue());
+        long memberId = memberId(memberEmail);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM profile_change_draft WHERE session_hash = ?",
+            Integer.class, memberHash)).isEqualTo(1);
+
+        String anotherEmail = email("profile-session-delete");
+        Cookie anotherSession = loginMember(anotherEmail);
+        ProfileVisit anotherInput = openProfile(anotherSession);
+        mvc.perform(confirm(anotherInput, email("session-delete-new"),
+                "090-2222-3333", "", "", ""))
+            .andExpect(status().isOk());
+        String anotherHash = SessionIds.hash(anotherSession.getValue());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM profile_change_draft WHERE session_hash = ?",
+            Integer.class, anotherHash)).isEqualTo(1);
+
+        jdbc.update("DELETE FROM member WHERE member_id = ?", memberId);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM profile_change_draft WHERE session_hash = ?",
+            Integer.class, memberHash)).isZero();
+        jdbc.update("DELETE FROM app_session WHERE session_hash = ?", anotherHash);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM profile_change_draft WHERE session_hash = ?",
+            Integer.class, anotherHash)).isZero();
     }
 
     @Test
@@ -262,6 +353,7 @@ class MemberProfileFlowTest extends LoginWebTestSupport {
     @Test
     @Tag("S-26-003/D-15001/6")
     @Tag("S-26-003/D-15003/2")
+    @Tag("S-16-022/D-05001/2")
     @DisplayName("正しい現在パスワードを確認して新しいパスワードへ変更する")
     void changesPasswordAfterVerifyingCurrentPassword() throws Exception {
         String address = email("password-change");
@@ -274,6 +366,15 @@ class MemberProfileFlowTest extends LoginWebTestSupport {
             .andExpect(status().isOk()).andReturn();
         assertThat(confirmation.getResponse().getContentAsString())
             .contains("変更する").doesNotContain(PASSWORD).doesNotContain("Newpass123");
+        String sessionHash = SessionIds.hash(session.getValue());
+        String expectedHash = jdbc.queryForObject("SELECT expected_password_hash FROM profile_change_draft "
+            + "WHERE session_hash = ?", String.class, sessionHash);
+        String newHash = jdbc.queryForObject("SELECT new_password_hash FROM profile_change_draft "
+            + "WHERE session_hash = ?", String.class, sessionHash);
+        assertThat(hasher.matches(PASSWORD, expectedHash)).isTrue();
+        assertThat(hasher.matches("Newpass123", newHash)).isTrue();
+        assertThat(expectedHash).doesNotContain(PASSWORD);
+        assertThat(newHash).doesNotContain("Newpass123");
         assertThat(update(input, confirmation).getResponse().getStatus()).isEqualTo(302);
 
         String hash = jdbc.queryForObject("SELECT password_hash FROM member WHERE member_id = ?",
@@ -286,6 +387,43 @@ class MemberProfileFlowTest extends LoginWebTestSupport {
         Visit newLogin = open("/members/profile");
         assertThat(mvc.perform(login(newLogin, address, "Newpass123")).andExpect(status().is3xxRedirection())
             .andReturn().getResponse().getHeader("Location")).isEqualTo("/members/profile");
+    }
+
+    @Test
+    @Tag("S-16-022/D-05002/1")
+    @Tag("S-16-022/D-05012/1")
+    @Tag("S-16-022/D-05015/1")
+    @Tag("S-22-003/D-01010/1")
+    @DisplayName("古い確認画面と期限切れの確認待ちは変更に使えない")
+    void rejectsStaleAndExpiredDrafts() throws Exception {
+        String address = email("profile-draft-expiry");
+        String staleEmail = email("stale");
+        String currentEmail = email("current");
+        Cookie session = loginMember(address);
+        ProfileVisit firstInput = openProfile(session);
+        MvcResult staleConfirmation = mvc.perform(confirm(firstInput, staleEmail, "090-1111-2222", "", "", ""))
+            .andExpect(status().isOk()).andReturn();
+
+        ProfileVisit secondInput = openProfile(session);
+        MvcResult currentConfirmation = mvc.perform(confirm(secondInput, currentEmail, "090-2222-3333", "", "", ""))
+            .andExpect(status().isOk()).andReturn();
+        assertThat(update(firstInput, staleConfirmation).getResponse().getRedirectedUrl())
+            .isEqualTo("/members/profile");
+        assertThat(jdbc.queryForObject("SELECT email FROM member WHERE email = ?", String.class, address))
+            .isEqualTo(address);
+
+        jdbc.update("UPDATE profile_change_draft SET expires_at = clock_timestamp() - interval '1 second' "
+            + "WHERE session_hash = ?", SessionIds.hash(session.getValue()));
+        assertThat(update(secondInput, currentConfirmation).getResponse().getRedirectedUrl())
+            .isEqualTo("/members/profile");
+        assertThat(jdbc.queryForObject("SELECT email FROM member WHERE email = ?", String.class, address))
+            .isEqualTo(address);
+
+        ProfileVisit retry = openProfile(session);
+        mvc.perform(confirm(retry, email("retry"), "090-3333-4444", "", "", ""))
+            .andExpect(status().isOk());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM profile_change_draft WHERE session_hash = ? "
+            + "AND expires_at <= clock_timestamp()", Integer.class, SessionIds.hash(session.getValue()))).isZero();
     }
 
     @Test

@@ -6,6 +6,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -17,10 +18,10 @@ class SchemaMigrationTest extends PostgresTestBase {
         "member", "tour", "departure", "reservation", "participant", "payment", "refund", "claim",
         "bank_deposit", "arrangement", "virtual_account", "reservation_hold", "payment_order",
         "outbound_request", "account_assignment", "job_execution", "report_output", "bank_holiday",
-        "app_session", "reception_token", "registration_draft");
+        "app_session", "reception_token", "registration_draft", "profile_change_draft");
 
     @Test
-    @DisplayName("起動時に Flyway が db/schema の21テーブルをすべて作る")
+    @DisplayName("起動時に Flyway が db/schema の22テーブルをすべて作る")
     void createsAllTables() {
         List<String> created = jdbc.queryForList(
             "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'", String.class);
@@ -46,6 +47,18 @@ class SchemaMigrationTest extends PostgresTestBase {
                 versions.stream().filter(v -> v.endsWith("__" + table + ".sql")).findFirst().orElseThrow());
             assertThat(Files.readString(migrated)).as(table).isEqualTo(Files.readString(file));
         }
+    }
+
+    @Test
+    @Tag("S-16-022/D-05008/1")
+    @DisplayName("会員情報変更の確認待ちに期限切れ検索用の索引を作る")
+    void createsProfileChangeDraftExpiryIndex() {
+        List<String> indexes = jdbc.queryForList("""
+            SELECT indexname FROM pg_indexes
+            WHERE schemaname = 'public' AND tablename = 'profile_change_draft'
+            """, String.class);
+
+        assertThat(indexes).contains("ix_profile_change_draft_expiry");
     }
 
     @Test

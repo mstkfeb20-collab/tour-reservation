@@ -5,6 +5,7 @@ import com.example.domain.auth.LoginPassword;
 import com.example.domain.auth.NewPassword;
 import com.example.domain.auth.PasswordHasher;
 import com.example.domain.input.ErrorSummary;
+import com.example.domain.member.MemberProfileDraftStore;
 import com.example.domain.member.MemberProfileInput;
 import com.example.domain.member.MemberProfileRules;
 import com.example.domain.member.MemberProfileStore;
@@ -16,11 +17,14 @@ import java.util.Optional;
 public final class MemberProfileChange {
 
     private final MemberProfileStore members;
+    private final MemberProfileDraftStore drafts;
     private final PasswordHasher hasher;
     private final TransactionBoundary tx;
 
-    public MemberProfileChange(MemberProfileStore members, PasswordHasher hasher, TransactionBoundary tx) {
+    public MemberProfileChange(MemberProfileStore members, MemberProfileDraftStore drafts, PasswordHasher hasher,
+                               TransactionBoundary tx) {
         this.members = members;
+        this.drafts = drafts;
         this.hasher = hasher;
         this.tx = tx;
     }
@@ -54,8 +58,15 @@ public final class MemberProfileChange {
             Optional.of(stored.passwordHash()), Optional.of(hasher.hash(input.password()))), ErrorSummary.none());
     }
 
-    public MemberProfileChangeResult update(long memberId, PendingMemberChange pending) {
+    public MemberProfileChangeResult update(long memberId, String sessionId, String token,
+                                            PendingMemberChange pending) {
         return tx.required(() -> {
+            if (!members.lockForUpdate(memberId)) {
+                throw new IllegalStateException("会員がありません");
+            }
+            if (!drafts.consume(sessionId, memberId, token)) {
+                throw new PendingMemberChangeUnavailable();
+            }
             MemberProfileUpdate result = members.update(memberId, pending.profile(), pending.expectedPasswordHash(),
                 pending.newPasswordHash(), Long.toString(memberId));
             return switch (result) {
@@ -67,5 +78,9 @@ public final class MemberProfileChange {
                 case MEMBER_NOT_FOUND -> throw new IllegalStateException("会員がありません");
             };
         });
+    }
+
+    public static final class PendingMemberChangeUnavailable extends RuntimeException {
+        private static final long serialVersionUID = 1L;
     }
 }

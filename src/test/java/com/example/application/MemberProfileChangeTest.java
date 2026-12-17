@@ -9,6 +9,7 @@ import com.example.domain.auth.PasswordHasher;
 import com.example.domain.code.Gender;
 import com.example.domain.member.EmailAddress;
 import com.example.domain.member.MemberProfileInput;
+import com.example.domain.member.MemberProfileDraftStore;
 import com.example.domain.member.MemberProfileStore;
 import com.example.domain.member.MemberProfileStore.MemberProfileUpdate;
 import com.example.domain.member.NewMember;
@@ -31,10 +32,16 @@ class MemberProfileChangeTest {
     private int updateCount;
     private boolean passwordChanged;
     private MemberProfileStore.MemberProfileUpdate nextUpdateResult;
+    private boolean draftAvailable = true;
     private final MemberProfileStore store = new MemberProfileStore() {
         @Override
         public Optional<StoredMember> findById(long memberId) {
             return memberId == member.memberId() ? Optional.of(member) : Optional.empty();
+        }
+
+        @Override
+        public boolean lockForUpdate(long memberId) {
+            return memberId == member.memberId();
         }
 
         @Override
@@ -64,6 +71,7 @@ class MemberProfileChangeTest {
             return MemberProfileUpdate.UPDATED;
         }
     };
+    private final MemberProfileDraftStore drafts = (sessionId, memberId, token) -> draftAvailable;
     private final PasswordHasher hasher = new PasswordHasher() {
         @Override
         public String hash(String rawPassword) {
@@ -75,7 +83,7 @@ class MemberProfileChangeTest {
             return hash.equals("hash:" + rawPassword);
         }
     };
-    private final MemberProfileChange change = new MemberProfileChange(store, hasher, tx);
+    private final MemberProfileChange change = new MemberProfileChange(store, drafts, hasher, tx);
 
     @BeforeEach
     void setUp() {
@@ -87,6 +95,7 @@ class MemberProfileChangeTest {
         updateCount = 0;
         passwordChanged = false;
         nextUpdateResult = null;
+        draftAvailable = true;
     }
 
     private static MemberProfileInput input(String email, String current, String password, String confirm) {
@@ -102,7 +111,7 @@ class MemberProfileChangeTest {
         var prepared = change.prepare(41L, input("new@example.com", "", "", ""));
 
         assertThat(prepared.pending()).isNotNull();
-        MemberProfileChangeResult result = change.update(41L, prepared.pending());
+        MemberProfileChangeResult result = change.update(41L, "session", "token", prepared.pending());
 
         assertThat(result.updated()).isTrue();
         assertThat(result.member()).isEqualTo(prepared.pending().profile());
@@ -123,7 +132,7 @@ class MemberProfileChangeTest {
 
         assertThat(prepared.pending()).isNotNull();
         assertThat(prepared.pending().newPasswordHash()).contains("hash:Newpass123");
-        assertThat(change.update(41L, prepared.pending()).updated()).isTrue();
+        assertThat(change.update(41L, "session", "token", prepared.pending()).updated()).isTrue();
 
         assertThat(member.passwordHash()).isEqualTo("hash:Newpass123");
         assertThat(passwordChanged).isTrue();
@@ -155,7 +164,7 @@ class MemberProfileChangeTest {
         var prepared = change.prepare(41L, input(" other@EXAMPLE.com ", "", "", ""));
         assertThat(prepared.pending()).isNotNull();
 
-        MemberProfileChangeResult result = change.update(41L, prepared.pending());
+        MemberProfileChangeResult result = change.update(41L, "session", "token", prepared.pending());
 
         assertThat(result.updated()).isFalse();
         assertThat(result.errors().errors()).extracting(error -> error.fieldName()).containsExactly("email");
@@ -170,11 +179,11 @@ class MemberProfileChangeTest {
     void treatsCurrentDomainCaseAndLocalCaseAsSpecified() {
         var same = change.prepare(41L, input(" taro@EXAMPLE.com ", "", "", ""));
         assertThat(same.pending()).isNotNull();
-        assertThat(change.update(41L, same.pending()).updated()).isTrue();
+        assertThat(change.update(41L, "session", "token", same.pending()).updated()).isTrue();
 
         var localCase = change.prepare(41L, input("Other@example.com", "", "", ""));
         assertThat(localCase.pending()).isNotNull();
-        assertThat(change.update(41L, localCase.pending()).updated()).isTrue();
+        assertThat(change.update(41L, "session", "token", localCase.pending()).updated()).isTrue();
         assertThat(member.profile().email()).isEqualTo("Other@example.com");
     }
 
@@ -186,12 +195,26 @@ class MemberProfileChangeTest {
         var prepared = change.prepare(41L, input("new@example.com", "Current123", "Newpass123", "Newpass123"));
         member = new StoredMember(41L, member.profile(), "hash:Concurrent123");
 
-        MemberProfileChangeResult result = change.update(41L, prepared.pending());
+        MemberProfileChangeResult result = change.update(41L, "session", "token", prepared.pending());
 
         assertThat(result.updated()).isFalse();
         assertThat(result.errors().errors()).extracting(error -> error.fieldName()).containsExactly("currentPassword");
         assertThat(member.profile().email()).isEqualTo("taro@example.com");
         assertThat(member.passwordHash()).isEqualTo("hash:Concurrent123");
+        assertThat(updateCount).isZero();
+    }
+
+    @Test
+    @DisplayName("確認待ちが期限切れまたは使用済みなら会員情報を変更しない")
+    void doesNotUpdateWhenDraftCannotBeConsumed() {
+        var prepared = change.prepare(41L, input("new@example.com", "", "", ""));
+        draftAvailable = false;
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+            () -> change.update(41L, "session", "token", prepared.pending()))
+            .isInstanceOf(MemberProfileChange.PendingMemberChangeUnavailable.class);
+
+        assertThat(member.profile().email()).isEqualTo("taro@example.com");
         assertThat(updateCount).isZero();
     }
 }

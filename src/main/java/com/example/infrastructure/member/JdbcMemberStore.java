@@ -49,6 +49,12 @@ public final class JdbcMemberStore implements MemberStore, MemberProfileStore {
     }
 
     @Override
+    public boolean lockForUpdate(long memberId) {
+        return !jdbc.query("SELECT member_id FROM member WHERE member_id = ? FOR UPDATE",
+            (rs, row) -> rs.getLong("member_id"), memberId).isEmpty();
+    }
+
+    @Override
     public MemberProfileUpdate update(long memberId, NewMember profile, Optional<String> expectedPasswordHash,
                                       Optional<String> newPasswordHash, String actor) {
         if (expectedPasswordHash.isPresent() != newPasswordHash.isPresent()) {

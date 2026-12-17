@@ -19,6 +19,7 @@ import com.example.application.tx.TransactionBoundary;
 import com.example.domain.auth.CredentialStore;
 import com.example.domain.auth.PasswordHasher;
 import com.example.domain.lock.RowLocker;
+import com.example.domain.member.MemberProfileDraftStore;
 import com.example.domain.member.MemberProfileStore;
 import com.example.domain.member.MemberStore;
 import com.example.domain.member.MemberWithdrawalStore;
@@ -43,6 +44,7 @@ import com.example.infrastructure.reservation.JdbcReservationEntryStore;
 import com.example.infrastructure.persistence.BankHolidayRepository;
 import com.example.infrastructure.session.JdbcSessionStore;
 import com.example.infrastructure.tx.JdbcRowLocker;
+import com.example.infrastructure.web.member.PendingMemberChanges;
 import com.example.infrastructure.tx.RetryableErrors;
 import com.example.infrastructure.tx.SpringTransactionBoundary;
 import com.example.infrastructure.tx.ThreadSleeper;
@@ -209,9 +211,14 @@ public class FoundationConfig {
     }
 
     @Bean
-    public MemberProfileChange memberProfileChange(MemberProfileStore store, PasswordHasher hasher,
-                                                   TransactionBoundary tx) {
-        return new MemberProfileChange(store, hasher, tx);
+    public MemberProfileDraftStore memberProfileDraftStore(JdbcTemplate jdbc) {
+        return new PendingMemberChanges(jdbc);
+    }
+
+    @Bean
+    public MemberProfileChange memberProfileChange(MemberProfileStore store, MemberProfileDraftStore drafts,
+                                                   PasswordHasher hasher, TransactionBoundary tx) {
+        return new MemberProfileChange(store, drafts, hasher, tx);
     }
 
     @Bean
