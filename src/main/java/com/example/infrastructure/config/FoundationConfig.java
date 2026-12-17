@@ -9,6 +9,7 @@ import com.example.application.member.MemberWithdrawal;
 import com.example.application.outbound.OutboundPolicy;
 import com.example.application.outbound.OutboundRequests;
 import com.example.application.reservation.ReservationEntry;
+import com.example.application.reservation.CardReservationSnapshotCodec;
 import com.example.application.session.SharedSessions;
 import com.example.application.session.ReceptionTokens;
 import com.example.application.tx.LockedExecutor;
@@ -25,6 +26,8 @@ import com.example.domain.member.MemberStore;
 import com.example.domain.member.MemberWithdrawalStore;
 import com.example.domain.outbound.OutboundRequestStore;
 import com.example.domain.reservation.ReservationParameters;
+import com.example.domain.reservation.CardPaymentGateway;
+import com.example.domain.reservation.CardPaymentOrderStore;
 import com.example.infrastructure.auth.BCryptPasswordHasher;
 import com.example.infrastructure.auth.JdbcCredentialStore;
 import com.example.infrastructure.log.LogStorageMonitor;
@@ -41,6 +44,8 @@ import com.example.infrastructure.member.JdbcMemberWithdrawalStore;
 import com.example.infrastructure.outbound.JdbcOutboundRequestStore;
 import com.example.infrastructure.outbound.SmtpMailOutboundSender;
 import com.example.infrastructure.reservation.JdbcReservationEntryStore;
+import com.example.infrastructure.reservation.JacksonCardReservationSnapshotCodec;
+import com.example.infrastructure.client.HttpCardPaymentGateway;
 import com.example.infrastructure.persistence.BankHolidayRepository;
 import com.example.infrastructure.session.JdbcSessionStore;
 import com.example.infrastructure.tx.JdbcRowLocker;
@@ -180,13 +185,34 @@ public class FoundationConfig {
     }
 
     @Bean
-    public ReservationEntry reservationEntry(JdbcReservationEntryStore store, SessionStore sessions,
+    public CardReservationSnapshotCodec cardReservationSnapshotCodec(ObjectProvider<ObjectMapper> objectMappers) {
+        ObjectMapper objectMapper = objectMappers.getIfAvailable();
+        return new JacksonCardReservationSnapshotCodec(objectMapper == null
+            ? new ObjectMapper().findAndRegisterModules() : objectMapper);
+    }
+
+    @Bean
+    @org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean(CardPaymentGateway.class)
+    public CardPaymentGateway cardPaymentGateway(ObjectProvider<ObjectMapper> objectMappers,
+                                                 @Value("${app.payment.api-url:https://api.payment.invalid/v1/}")
+                                                 String apiUrl,
+                                                 @Value("${app.payment.api-key:}") String apiKey) {
+        ObjectMapper objectMapper = objectMappers.getIfAvailable();
+        return new HttpCardPaymentGateway(objectMapper == null
+            ? new ObjectMapper().findAndRegisterModules() : objectMapper, apiUrl, apiKey);
+    }
+
+    @Bean
+    public ReservationEntry reservationEntry(JdbcReservationEntryStore store,
+                                               CardPaymentOrderStore paymentOrders,
+                                               CardPaymentGateway paymentGateway,
+                                               CardReservationSnapshotCodec snapshotCodec, SessionStore sessions,
                                                OutboundRequests outbound, TransactionBoundary tx, RowLocker locker,
                                                ReceptionTokens receptionTokens,
                                                ReservationParameters parameters, BankCalendar bankCalendar,
                                                Clock clock) {
-        return new ReservationEntry(store, sessions, outbound, tx, locker, receptionTokens, parameters,
-            bankCalendar, clock);
+        return new ReservationEntry(store, paymentOrders, paymentGateway, snapshotCodec, sessions, outbound, tx,
+            locker, receptionTokens, parameters, bankCalendar, clock);
     }
 
     @Bean

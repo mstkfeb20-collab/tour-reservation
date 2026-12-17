@@ -18,6 +18,8 @@ public interface ReservationEntryStore {
 
     Optional<ActiveHold> findActiveHold(long memberId);
 
+    Optional<ActiveHold> findActiveHoldById(long reservationHoldId);
+
     int availableAccountCount();
 
     List<Long> availableAccountIds();
@@ -32,9 +34,16 @@ public interface ReservationEntryStore {
 
     void createUnpaidPayment(long reservationId, int amount, String actor);
 
+    void createPaidCardPayment(long reservationId, int amount, String paymentOrderNo, String cardPaymentNo,
+                               Instant confirmedAt, String actor);
+
     boolean assignVirtualAccount(long virtualAccountId, long reservationId, Instant assignedAt, String actor);
 
     boolean convertHold(long reservationHoldId, String actor);
+
+    boolean convertPaymentHold(long reservationHoldId, String actor);
+
+    boolean setHoldInPayment(long reservationHoldId, boolean inPayment, String actor);
 
     boolean releaseHoldAndRestoreSeats(long reservationHoldId, long departureId, int seats, String actor);
 

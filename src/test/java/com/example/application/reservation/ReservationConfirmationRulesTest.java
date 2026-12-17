@@ -20,6 +20,8 @@ import com.example.domain.code.TourType;
 import com.example.domain.lock.LockKey;
 import com.example.domain.lock.LockTarget;
 import com.example.domain.lock.RowLocker;
+import com.example.domain.reservation.CardPaymentGateway;
+import com.example.domain.reservation.CardPaymentOrderStore;
 import com.example.domain.reservation.ReservationContact;
 import com.example.domain.reservation.ReservationEntryStore;
 import com.example.domain.reservation.ReservationParameters;
@@ -266,8 +268,8 @@ class ReservationConfirmationRulesTest {
         LocalDate date = TODAY.plusDays(21);
         f.departure(date, DepartureStatus.RECRUITING);
         BankCalendar holidays = new BankCalendar(d -> !d.isBefore(TODAY.minusDays(10)));
-        ReservationEntry entry = new ReservationEntry(f.store, f.sessions, null, f.tx, f.locker,
-            new ReceptionTokens(f.tokens, f.tx), PARAMETERS, holidays,
+        ReservationEntry entry = new ReservationEntry(f.store, f.paymentOrders, f.paymentGateway, f.snapshotCodec,
+            f.sessions, null, f.tx, f.locker, new ReceptionTokens(f.tokens, f.tx), PARAMETERS, holidays,
             Clock.fixed(NOW, ZoneId.of("Asia/Tokyo")));
         assertThat(entry.confirmBankTransfer(SESSION, 1, f.booking(TODAY), TOKEN))
             .isEqualTo(new ReservationConfirmationResult.TransferUnavailable("E-00012"));
@@ -350,12 +352,16 @@ class ReservationConfirmationRulesTest {
 
     private static final class Fixture {
         final ReservationEntryStore store = mock(ReservationEntryStore.class);
+        final CardPaymentOrderStore paymentOrders = mock(CardPaymentOrderStore.class);
+        final CardPaymentGateway paymentGateway = mock(CardPaymentGateway.class);
+        final CardReservationSnapshotCodec snapshotCodec = mock(CardReservationSnapshotCodec.class);
         final SessionStore sessions = mock(SessionStore.class);
         final ReceptionTokenStore tokens = mock(ReceptionTokenStore.class);
         final RowLocker locker = mock(RowLocker.class);
         final FakeTransactionBoundary tx = new FakeTransactionBoundary();
-        final ReservationEntry entry = new ReservationEntry(store, sessions, null, tx, locker,
-            new ReceptionTokens(tokens, tx), PARAMETERS, CALENDAR, Clock.fixed(NOW, ZoneId.of("Asia/Tokyo")));
+        final ReservationEntry entry = new ReservationEntry(store, paymentOrders, paymentGateway, snapshotCodec,
+            sessions, null, tx, locker, new ReceptionTokens(tokens, tx), PARAMETERS, CALENDAR,
+            Clock.fixed(NOW, ZoneId.of("Asia/Tokyo")));
 
         Fixture() {
             when(tokens.consume(anyString(), anyString(), anyString())).thenReturn(true);

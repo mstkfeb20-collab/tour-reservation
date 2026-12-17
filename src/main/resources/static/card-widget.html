@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="ja">
+<meta charset="UTF-8">
+<title>テスト用カード入力部品</title>
+<form id="card-entry">
+  <label>カード番号 <input autocomplete="cc-number" inputmode="numeric" required></label>
+  <label>有効期限 <input autocomplete="cc-exp" placeholder="MM/YY" required></label>
+  <label>セキュリティコード <input autocomplete="cc-csc" inputmode="numeric" required></label>
+  <button type="submit">カード情報をトークン化</button>
+</form>
+<p id="status" role="status"></p>
+<script>
+  document.getElementById('card-entry').addEventListener('submit', event => {
+    event.preventDefault();
+    const bytes = crypto.getRandomValues(new Uint8Array(24));
+    const token = 'dummy_' + Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('');
+    parent.postMessage({type: 'card-payment-token', token}, '*');
+    document.getElementById('status').textContent = 'カード番号は送信されず、ダミートークンを発行しました。';
+    event.target.reset();
+  });
+</script>
+</html>

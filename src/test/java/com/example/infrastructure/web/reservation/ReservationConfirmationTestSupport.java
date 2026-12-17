@@ -49,6 +49,12 @@ abstract class ReservationConfirmationTestSupport extends ReservationInputTestSu
                 """, memberId);
             jdbc.update("DELETE FROM payment WHERE reservation_id IN "
                 + "(SELECT reservation_id FROM reservation WHERE member_id = ?)", memberId);
+            jdbc.update("""
+                DELETE FROM payment_order
+                 WHERE reservation_id IN (SELECT reservation_id FROM reservation WHERE member_id = ?)
+                    OR reservation_hold_id IN (
+                        SELECT reservation_hold_id FROM reservation_hold WHERE member_id = ?)
+                """, memberId, memberId);
             jdbc.update("DELETE FROM participant WHERE reservation_id IN "
                 + "(SELECT reservation_id FROM reservation WHERE member_id = ?)", memberId);
             jdbc.update("DELETE FROM account_assignment WHERE reservation_id IN "

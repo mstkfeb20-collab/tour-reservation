@@ -44,6 +44,9 @@
     </ol>
   </section>
   <p>入力内容を確認してください。</p>
+  <p th:if="${cardErrorMessage != null}" class="error" role="alert" th:text="${cardErrorMessage}">
+    カード決済に失敗しました。
+  </p>
   <p th:if="${consentError != null}" class="error" role="alert" th:text="${consentError}">同意が必要です。</p>
   <form th:if="${transferUnavailableMessage == null and confirmation.paymentMethod().name() == 'BANK_TRANSFER'}"
         method="post" action="/reservations/complete" th:action="@{/reservations/complete}"
@@ -80,7 +83,7 @@
     <button type="submit">振込で予約を確定する</button>
   </form>
   <form th:if="${transferUnavailableMessage == null and confirmation.paymentMethod().name() == 'CARD'}"
-        method="post" action="/reservations/card" th:action="@{/reservations/card}">
+        method="post" action="/reservations/card/input" th:action="@{/reservations/card/input}">
     <input type="hidden" name="_csrf" th:value="${csrfToken}">
     <input type="hidden" name="_receiptToken" th:value="${receiptToken}">
     <input type="hidden" name="_confirmationSignature" th:value="${confirmationSignature}">
@@ -110,10 +113,10 @@
       <input id="cardTermsAgreed" type="checkbox" name="termsAgreed" value="true" required>
       旅行条件書に同意する
     </label>
-    <button type="submit">カードで予約を確定する</button>
+    <button type="submit">カード情報入力へ進む</button>
   </form>
   <div th:if="${transferUnavailableMessage != null}">
-    <form method="post" action="/reservations/card" th:action="@{/reservations/card}">
+    <form method="post" action="/reservations/card/input" th:action="@{/reservations/card/input}">
       <input type="hidden" name="_csrf" th:value="${csrfToken}">
       <input type="hidden" name="_receiptToken" th:value="${cardReceiptToken}">
       <input type="hidden" name="_confirmationSignature" th:value="${confirmationSignature}">

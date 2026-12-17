@@ -26,6 +26,7 @@ import java.util.Map;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import org.springframework.stereotype.Controller;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -43,16 +44,34 @@ public class ReservationController {
     private final CsrfTokens confirmationSignatures;
     private final MemberDataAuthorization authorization;
     private final SmtpMailOutboundSender.Settings mailSettings;
+    private final String cardWidgetUrl;
 
     public ReservationController(ReservationEntry entry, VisitorSession visitors, ReceptionTokens receptionTokens,
                                  CsrfTokens confirmationSignatures, MemberDataAuthorization authorization,
-                                 SmtpMailOutboundSender.Settings mailSettings) {
+                                 SmtpMailOutboundSender.Settings mailSettings,
+                                 @Value("${app.payment.widget-url:https://payment.invalid/widget}") String cardWidgetUrl) {
         this.entry = entry;
         this.visitors = visitors;
         this.receptionTokens = receptionTokens;
         this.confirmationSignatures = confirmationSignatures;
         this.authorization = authorization;
         this.mailSettings = mailSettings;
+        this.cardWidgetUrl = allowedCardWidgetUrl(cardWidgetUrl);
+    }
+
+    private static String allowedCardWidgetUrl(String value) {
+        java.net.URI uri = java.net.URI.create(value);
+        String host = uri.getHost();
+        String normalizedHost = host == null ? null : host.replace("[", "").replace("]", "");
+        boolean localTest = normalizedHost != null && (normalizedHost.equals("localhost")
+            || normalizedHost.equals("127.0.0.1") || normalizedHost.equals("::1"));
+        boolean reservedDummy = normalizedHost != null && normalizedHost.endsWith(".invalid");
+        if ((!localTest && !reservedDummy) || (localTest
+            ? !("http".equals(uri.getScheme()) || "https".equals(uri.getScheme()))
+            : !"https".equals(uri.getScheme())) || uri.getUserInfo() != null) {
+            throw new IllegalArgumentException("カード入力部品のURLは .invalid または localhost に限ります");
+        }
+        return uri.toString();
     }
 
     @MemberRequired
@@ -224,6 +243,162 @@ public class ReservationController {
     }
 
     @MemberRequired
+    @PostMapping("/reservations/card/input")
+    public String cardInput(@RequestParam MultiValueMap<String, String> values,
+                            jakarta.servlet.http.HttpServletRequest request, HttpServletResponse response,
+                            Model model) {
+        VisitorSession.Current visitor = visitors.resolve(request, response);
+        visitors.requireCsrf(visitor, values.getFirst(VisitorSession.CSRF_PARAMETER));
+        Map<String, String> errors = new LinkedHashMap<>();
+        Confirmation confirmation = submittedConfirmation(visitor, values, errors);
+        if (confirmation == null || !errors.isEmpty() || confirmation.paymentMethod() != PaymentMethod.CARD
+            || !confirmationSignatures.isValidSignature(visitor.sessionId(), CONFIRMATION_SIGNATURE_PURPOSE,
+                signatureContent(confirmation), values.getFirst("_confirmationSignature"))) {
+            return unavailable(model, response, visitor, MessageId.E_00001.text());
+        }
+        if (!"true".equals(values.getFirst("termsAgreed"))) {
+            return showConfirmation(model, response, visitor, confirmation,
+                receptionTokens.issue(visitor.sessionId(), ReservationEntry.CARD_ACTION), null,
+                "旅行条件書への同意が必要です。", null, null);
+        }
+        return showCardEntry(model, response, visitor, confirmation, null);
+    }
+
+    @MemberRequired
+    @PostMapping("/reservations/card")
+    public String card(@RequestParam MultiValueMap<String, String> values,
+                       jakarta.servlet.http.HttpServletRequest request, HttpServletResponse response, Model model) {
+        VisitorSession.Current visitor = visitors.resolve(request, response);
+        visitors.requireCsrf(visitor, values.getFirst(VisitorSession.CSRF_PARAMETER));
+        Map<String, String> errors = new LinkedHashMap<>();
+        Confirmation confirmation = submittedConfirmation(visitor, values, errors);
+        if (confirmation == null || !errors.isEmpty() || confirmation.paymentMethod() != PaymentMethod.CARD
+            || !confirmationSignatures.isValidSignature(visitor.sessionId(), CONFIRMATION_SIGNATURE_PURPOSE,
+                signatureContent(confirmation), values.getFirst("_confirmationSignature"))) {
+            return unavailable(model, response, visitor, MessageId.E_00001.text());
+        }
+        if (!"true".equals(values.getFirst("termsAgreed"))) {
+            return showCardEntry(model, response, visitor, confirmation, "旅行条件書への同意が必要です。");
+        }
+        ReservationConfirmationResult result = entry.confirmCard(visitor.sessionId(), visitor.memberId(),
+            booking(confirmation), values.getFirst("paymentToken"), values.getFirst("_receiptToken"));
+        return cardResponse(result, model, response, visitor, confirmation);
+    }
+
+    @MemberRequired
+    @PostMapping("/reservations/card/status")
+    public String cardStatus(@RequestParam MultiValueMap<String, String> values,
+                             jakarta.servlet.http.HttpServletRequest request, HttpServletResponse response,
+                             Model model) {
+        VisitorSession.Current visitor = visitors.resolve(request, response);
+        visitors.requireCsrf(visitor, values.getFirst(VisitorSession.CSRF_PARAMETER));
+        String receipt = values.getFirst("_receiptToken");
+        String orderNo = values.getFirst("paymentOrderNo");
+        var accepted = receptionTokens.execute(visitor.sessionId(), "CARD_STATUS", receipt, () -> orderNo);
+        if (accepted.isEmpty()) {
+            return unavailable(model, response, visitor, "この照会はすでに受け付けています。画面を更新してください。");
+        }
+        ReservationConfirmationResult result =
+            entry.checkCardPayment(visitor.sessionId(), visitor.memberId(), accepted.get());
+        return cardResponse(result, model, response, visitor, null);
+    }
+
+    @MemberRequired
+    @PostMapping("/reservations/card/transfer")
+    public String switchCardToTransfer(@RequestParam MultiValueMap<String, String> values,
+                                       jakarta.servlet.http.HttpServletRequest request,
+                                       HttpServletResponse response, Model model) {
+        VisitorSession.Current visitor = visitors.resolve(request, response);
+        visitors.requireCsrf(visitor, values.getFirst(VisitorSession.CSRF_PARAMETER));
+        Map<String, String> errors = new LinkedHashMap<>();
+        Confirmation confirmation = submittedConfirmation(visitor, values, errors);
+        if (confirmation == null || !errors.isEmpty() || confirmation.paymentMethod() != PaymentMethod.CARD
+            || !confirmationSignatures.isValidSignature(visitor.sessionId(), CONFIRMATION_SIGNATURE_PURPOSE,
+                signatureContent(confirmation), values.getFirst("_confirmationSignature"))
+            || !"true".equals(values.getFirst("termsAgreed"))
+            || !confirmation.reservation().bankTransferAvailable()) {
+            return unavailable(model, response, visitor, MessageId.E_00001.text());
+        }
+        Confirmation transfer = new Confirmation(confirmation.reservation(), confirmation.participants(),
+            confirmation.contact(), PaymentMethod.BANK_TRANSFER, confirmation.reservation().paymentDeadline());
+        return showConfirmation(model, response, visitor, transfer,
+            receptionTokens.issue(visitor.sessionId(), ReservationEntry.BOOK_ACTION), null, null, null, null);
+    }
+
+    private String showCardEntry(Model model, HttpServletResponse response, VisitorSession.Current visitor,
+                                 Confirmation confirmation, String error) {
+        model.addAttribute("confirmation", confirmation);
+        model.addAttribute("confirmationSignature", confirmationSignatures.sign(visitor.sessionId(),
+            CONFIRMATION_SIGNATURE_PURPOSE, signatureContent(confirmation)));
+        model.addAttribute("receiptToken", receptionTokens.issue(visitor.sessionId(), ReservationEntry.CARD_ACTION));
+        model.addAttribute("csrfToken", visitors.csrfToken(visitor));
+        model.addAttribute("cardErrorMessage", error);
+        model.addAttribute("cardWidgetUrl", cardWidgetUrl);
+        model.addAttribute("cancellationTerms", cancellationTerms(confirmation.reservation().tourType()));
+        addHeader(model, visitor);
+        noStore(response);
+        return "reservation/card";
+    }
+
+    private String cardResponse(ReservationConfirmationResult result, Model model, HttpServletResponse response,
+                                VisitorSession.Current visitor, Confirmation confirmation) {
+        if (result instanceof ReservationConfirmationResult.Completed completed) {
+            noStore(response);
+            return "redirect:/reservations/completed/" + completed.reservationNo();
+        }
+        if (result instanceof ReservationConfirmationResult.CardFailed) {
+            if (confirmation != null) {
+                return showCardEntry(model, response, visitor, confirmation,
+                    "カード決済が完了しませんでした。カード情報を再入力するか、振込に切り替えてください。");
+            }
+            model.addAttribute("resultMessage", "カード決済が完了しませんでした。予約は成立していません。");
+            model.addAttribute("loggedIn", true);
+            addHeader(model, visitor);
+            noStore(response);
+            return "reservation/card-result";
+        }
+        if (result instanceof ReservationConfirmationResult.CardPending pending) {
+            model.addAttribute("paymentOrderNo", pending.paymentOrderNo());
+            try {
+                model.addAttribute("statusReceiptToken",
+                    receptionTokens.issue(visitor.sessionId(), "CARD_STATUS"));
+                model.addAttribute("loggedIn", true);
+                addHeader(model, visitor);
+            } catch (RuntimeException e) {
+                noStore(response);
+                return "redirect:/reservations/card/status/" + pending.paymentOrderNo();
+            }
+            noStore(response);
+            return "reservation/card-pending";
+        }
+        if (result instanceof ReservationConfirmationResult.CardCancelled) {
+            model.addAttribute("resultMessage", "催行中止または退会のため予約は成立せず、カード決済を全額取り消しました。");
+            model.addAttribute("loggedIn", false);
+            noStore(response);
+            return "reservation/card-result";
+        }
+        ReservationConfirmationResult.Rejected rejected = (ReservationConfirmationResult.Rejected) result;
+        return unavailable(model, response, visitor, confirmationRejectionMessage(rejected.reason()));
+    }
+
+    @MemberRequired
+    @org.springframework.web.bind.annotation.GetMapping("/reservations/card/status/{paymentOrderNo}")
+    public String cardStatusPage(@org.springframework.web.bind.annotation.PathVariable String paymentOrderNo,
+                                 jakarta.servlet.http.HttpServletRequest request, HttpServletResponse response,
+                                 Model model) {
+        VisitorSession.Current visitor = visitors.resolve(request, response);
+        if (!entry.cardPaymentBelongsTo(visitor.memberId(), paymentOrderNo)) {
+            return unavailable(model, response, visitor, MessageId.E_00001.text());
+        }
+        model.addAttribute("paymentOrderNo", paymentOrderNo);
+        model.addAttribute("statusReceiptToken", receptionTokens.issue(visitor.sessionId(), "CARD_STATUS"));
+        model.addAttribute("loggedIn", true);
+        addHeader(model, visitor);
+        noStore(response);
+        return "reservation/card-pending";
+    }
+
+    @MemberRequired
     @PostMapping("/reservations/cancel")
     public String cancel(@RequestParam MultiValueMap<String, String> values,
                          jakarta.servlet.http.HttpServletRequest request, HttpServletResponse response, Model model) {
@@ -293,6 +468,7 @@ public class ReservationController {
             visitor.sessionId(), CONFIRMATION_SIGNATURE_PURPOSE, signatureContent(confirmation)));
         model.addAttribute("transferUnavailableMessage", transferError);
         model.addAttribute("consentError", consentError);
+        model.addAttribute("cardErrorMessage", null);
         model.addAttribute("cardReceiptToken", cardReceiptToken);
         model.addAttribute("cancelReceiptToken", cancelReceiptToken);
         model.addAttribute("cancellationTerms", cancellationTerms(confirmation.reservation().tourType()));

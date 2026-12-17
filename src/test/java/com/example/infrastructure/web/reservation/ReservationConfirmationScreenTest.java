@@ -78,7 +78,7 @@ class ReservationConfirmationScreenTest extends ReservationConfirmationTestSuppo
     void sendsCardSelectionToCardEntryWithoutCreatingReservation() throws Exception {
         ReservationFlow flow = confirmation(com.example.domain.code.PaymentMethod.CARD, false);
 
-        assertThat(flow.confirmationBody()).contains("action=\"/reservations/card\"", "カードで予約を確定する");
+        assertThat(flow.confirmationBody()).contains("action=\"/reservations/card/input\"", "カード情報入力へ進む");
         assertThat(reservationCount(flow)).isZero();
     }
 
