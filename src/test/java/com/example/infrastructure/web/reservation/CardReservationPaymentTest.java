@@ -410,6 +410,10 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
             .andExpect(status().isOk())
             .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
                 .view().name("reservation/card-pending"));
+        assertThat(mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+            .get("/reservations/card/status/not-a-payment-order").cookie(flow.session()))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
+            .contains("入力内容を確認してください");
         fields.put("paymentOrderNo", "not-a-payment-order");
         MockHttpServletRequestBuilder request = post("/reservations/card/status").cookie(flow.session());
         fields.forEach(request::param);
@@ -682,6 +686,8 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
     }
 
     @Test
+    @Tag("S-21-009/D-03001/1")
+    @Tag("S-22-006/D-03001/1")
     @DisplayName("カード決済操作は不正な引数と所有者不一致を拒否する")
     void cardOperationsRejectInvalidArguments() {
         ReservationBooking booking = new ReservationBooking(1, 1, new ReservationParty(1, 0, 0),
@@ -698,6 +704,12 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
             .isInstanceOf(ReservationConfirmationResult.Rejected.class);
         assertThat(entry.checkCardPayment(null, 0, null))
             .isInstanceOf(ReservationConfirmationResult.Rejected.class);
+        assertThat(entry.checkCardPayment(null, 1, "missing-order"))
+            .isInstanceOf(ReservationConfirmationResult.Rejected.class);
+        assertThat(entry.checkCardPayment("session", 0, "missing-order"))
+            .isInstanceOf(ReservationConfirmationResult.Rejected.class);
+        assertThat(entry.checkCardPayment("session", 1, " "))
+            .isInstanceOf(ReservationConfirmationResult.Rejected.class);
         assertThat(entry.checkCardPayment("session", 1, "missing-order"))
             .isInstanceOf(ReservationConfirmationResult.Rejected.class);
         assertThat(entry.cardPaymentBelongsTo(0, "missing-order")).isFalse();
@@ -709,6 +721,25 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
         assertThat(entry.start(null, 0, 0, null, null, false))
             .isInstanceOf(ReservationEntryResult.Rejected.class);
         assertThat(entry.resume(null, 0, -1)).isInstanceOf(ReservationEntryResult.Rejected.class);
+    }
+
+    @Test
+    @Tag("S-21-009/D-03001/1")
+    @Tag("S-22-006/D-03001/1")
+    @DisplayName("改ざんされたカード予約確認内容をカード入力前に拒否する")
+    void cardInputRejectsInvalidConfirmationSignature() throws Exception {
+        ReservationFlow flow = confirmation(com.example.domain.code.PaymentMethod.CARD, false);
+        Map<String, String> fields = fields(flow.confirmationBody(), CARD_INPUT_FORM);
+        fields.put("_confirmationSignature", "invalid-signature");
+        fields.put("termsAgreed", "true");
+        MockHttpServletRequestBuilder request = post("/reservations/card/input").cookie(flow.session());
+        fields.forEach(request::param);
+
+        String result = mvc.perform(request).andExpect(status().isOk()).andReturn()
+            .getResponse().getContentAsString();
+
+        assertThat(result).contains("入力内容を確認してください");
+        assertThat(gateway.chargeCalls).isZero();
     }
 
     @Test
@@ -736,13 +767,15 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
             .isEqualTo("https://payment.invalid/widget");
         assertThat(allowedWidgetUrl("http://localhost:8080/widget"))
             .isEqualTo("http://localhost:8080/widget");
+        assertThat(allowedWidgetUrl("http://127.0.0.1:8080/widget"))
+            .isEqualTo("http://127.0.0.1:8080/widget");
         assertThat(allowedWidgetUrl("https://localhost/widget"))
             .isEqualTo("https://localhost/widget");
         assertThat(allowedWidgetUrl("http://[::1]:8080/widget"))
             .isEqualTo("http://[::1]:8080/widget");
         for (String value : java.util.List.of("https://payments.example.com/widget",
             "http://payment.invalid/widget", "https://user@payment.invalid/widget",
-            "ftp://localhost/widget", "https:///widget")) {
+            "ftp://localhost/widget", "https:///widget", "file:/widget")) {
             assertThat(org.assertj.core.api.Assertions.catchThrowable(() -> allowedWidgetUrl(value)))
                 .isInstanceOf(IllegalArgumentException.class);
         }
