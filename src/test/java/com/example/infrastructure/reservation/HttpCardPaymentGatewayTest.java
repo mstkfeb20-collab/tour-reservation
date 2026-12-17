@@ -130,4 +130,13 @@ class HttpCardPaymentGatewayTest {
             Thread.interrupted();
         }
     }
+
+    @Test
+    @Tag("S-24-001/D-07005/1")
+    @DisplayName("IF-31結果区分は必須")
+    void paymentResultRequiresStatus() {
+        assertThat(org.assertj.core.api.Assertions.catchThrowable(() ->
+            new CardPaymentGateway.Result(null, null, null)))
+            .isInstanceOf(IllegalArgumentException.class);
+    }
 }

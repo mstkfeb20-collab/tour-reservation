@@ -438,6 +438,9 @@ public final class ReservationEntry {
         } catch (RuntimeException e) {
             result = new CardPaymentGateway.Result(CardPaymentGateway.Status.UNKNOWN, null, null);
         }
+        if (result == null) {
+            result = new CardPaymentGateway.Result(CardPaymentGateway.Status.UNKNOWN, null, null);
+        }
         for (int attempt = 0; result.status() == CardPaymentGateway.Status.UNKNOWN && attempt < 3; attempt++) {
             result = inquire(order.paymentOrderNo());
         }
