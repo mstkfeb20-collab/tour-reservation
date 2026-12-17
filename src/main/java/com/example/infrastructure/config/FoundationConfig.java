@@ -44,7 +44,7 @@ import com.example.infrastructure.outbound.JdbcOutboundRequestStore;
 import com.example.infrastructure.outbound.SmtpMailOutboundSender;
 import com.example.infrastructure.reservation.JdbcReservationEntryStore;
 import com.example.infrastructure.reservation.JacksonCardReservationSnapshotCodec;
-import com.example.infrastructure.reservation.HttpCardPaymentGateway;
+import com.example.infrastructure.client.HttpCardPaymentGateway;
 import com.example.infrastructure.persistence.BankHolidayRepository;
 import com.example.infrastructure.session.JdbcSessionStore;
 import com.example.infrastructure.tx.JdbcRowLocker;

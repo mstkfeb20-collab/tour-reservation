@@ -1,4 +1,4 @@
-package com.example.infrastructure.reservation;
+package com.example.infrastructure.client;
 
 import com.example.domain.reservation.CardPaymentGateway;
 import com.fasterxml.jackson.databind.ObjectMapper;

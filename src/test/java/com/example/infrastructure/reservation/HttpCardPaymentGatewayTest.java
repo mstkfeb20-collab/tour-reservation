@@ -3,6 +3,7 @@ package com.example.infrastructure.reservation;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.example.domain.reservation.CardPaymentGateway;
+import com.example.infrastructure.client.HttpCardPaymentGateway;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
