@@ -15,9 +15,10 @@
     <dt>出発日</dt>
     <dd th:text="|${confirmation.reservation().departureDate()}|">出発日</dd>
   </dl>
-  <div id="if31-card-entry" data-if31-card-entry role="group" aria-label="決済代行会社のカード入力部品">
-    決済代行会社のカード入力部品を利用してください。
-  </div>
+  <iframe id="if31-card-entry" title="決済代行会社のカード入力部品"
+          th:src="${cardWidgetUrl}" src="https://payment.invalid/widget"
+          sandbox="allow-scripts allow-forms" referrerpolicy="no-referrer"></iframe>
+  <p id="payment-widget-status" role="status" aria-live="polite">カード情報は決済部品の画面内で入力してください。</p>
   <form method="post" action="/reservations/card" th:action="@{/reservations/card}"
         onsubmit="var b=this.querySelector('button[type=submit]'); if (b.disabled) { return false; } b.disabled=true;">
     <input type="hidden" name="_csrf" th:value="${csrfToken}">
@@ -49,6 +50,21 @@
     </th:block>
     <button type="submit">カードで予約を確定する</button>
   </form>
+  <script>
+    const widget = document.getElementById('if31-card-entry');
+    const tokenField = document.getElementById('paymentToken');
+    const status = document.getElementById('payment-widget-status');
+    window.addEventListener('message', event => {
+      if (event.source !== widget.contentWindow || !event.data
+          || event.data.type !== 'card-payment-token'
+          || typeof event.data.token !== 'string'
+          || event.data.token.length === 0 || event.data.token.length > 4096) {
+        return;
+      }
+      tokenField.value = event.data.token;
+      status.textContent = 'カード情報を受け取りました。確定操作で決済します。';
+    });
+  </script>
   <form th:if="${confirmation.reservation().bankTransferAvailable()}" method="post"
         action="/reservations/card/transfer" th:action="@{/reservations/card/transfer}">
     <input type="hidden" name="_csrf" th:value="${csrfToken}">

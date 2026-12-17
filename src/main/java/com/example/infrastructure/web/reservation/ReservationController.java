@@ -26,6 +26,7 @@ import java.util.Map;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import org.springframework.stereotype.Controller;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -43,16 +44,33 @@ public class ReservationController {
     private final CsrfTokens confirmationSignatures;
     private final MemberDataAuthorization authorization;
     private final SmtpMailOutboundSender.Settings mailSettings;
+    private final String cardWidgetUrl;
 
     public ReservationController(ReservationEntry entry, VisitorSession visitors, ReceptionTokens receptionTokens,
                                  CsrfTokens confirmationSignatures, MemberDataAuthorization authorization,
-                                 SmtpMailOutboundSender.Settings mailSettings) {
+                                 SmtpMailOutboundSender.Settings mailSettings,
+                                 @Value("${app.payment.widget-url:https://payment.invalid/widget}") String cardWidgetUrl) {
         this.entry = entry;
         this.visitors = visitors;
         this.receptionTokens = receptionTokens;
         this.confirmationSignatures = confirmationSignatures;
         this.authorization = authorization;
         this.mailSettings = mailSettings;
+        this.cardWidgetUrl = allowedCardWidgetUrl(cardWidgetUrl);
+    }
+
+    private static String allowedCardWidgetUrl(String value) {
+        java.net.URI uri = java.net.URI.create(value);
+        String host = uri.getHost();
+        boolean localTest = host != null && (host.equals("localhost") || host.equals("127.0.0.1")
+            || host.equals("::1"));
+        boolean reservedDummy = host != null && host.endsWith(".invalid");
+        if ((!localTest && !reservedDummy) || (localTest
+            ? !("http".equals(uri.getScheme()) || "https".equals(uri.getScheme()))
+            : !"https".equals(uri.getScheme())) || uri.getUserInfo() != null) {
+            throw new IllegalArgumentException("カード入力部品のURLは .invalid または localhost に限ります");
+        }
+        return uri.toString();
     }
 
     @MemberRequired
@@ -314,6 +332,7 @@ public class ReservationController {
         model.addAttribute("receiptToken", receptionTokens.issue(visitor.sessionId(), ReservationEntry.CARD_ACTION));
         model.addAttribute("csrfToken", visitors.csrfToken(visitor));
         model.addAttribute("cardErrorMessage", error);
+        model.addAttribute("cardWidgetUrl", cardWidgetUrl);
         model.addAttribute("cancellationTerms", cancellationTerms(confirmation.reservation().tourType()));
         addHeader(model, visitor);
         noStore(response);

@@ -44,6 +44,7 @@ import com.example.infrastructure.outbound.JdbcOutboundRequestStore;
 import com.example.infrastructure.outbound.SmtpMailOutboundSender;
 import com.example.infrastructure.reservation.JdbcReservationEntryStore;
 import com.example.infrastructure.reservation.JacksonCardReservationSnapshotCodec;
+import com.example.infrastructure.reservation.HttpCardPaymentGateway;
 import com.example.infrastructure.persistence.BankHolidayRepository;
 import com.example.infrastructure.session.JdbcSessionStore;
 import com.example.infrastructure.tx.JdbcRowLocker;
@@ -190,23 +191,13 @@ public class FoundationConfig {
 
     @Bean
     @org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean(CardPaymentGateway.class)
-    public CardPaymentGateway unavailableCardPaymentGateway() {
-        return new CardPaymentGateway() {
-            @Override
-            public Result charge(String paymentOrderNo, int amount, String currency, String token) {
-                return new Result(Status.FAILED, null, "NOT_CONFIGURED");
-            }
-
-            @Override
-            public Result inquire(String paymentOrderNo) {
-                return new Result(Status.UNKNOWN, null, "NOT_CONFIGURED");
-            }
-
-            @Override
-            public Result cancel(String paymentOrderNo, String cardPaymentNo, int amount) {
-                return new Result(Status.UNKNOWN, null, "NOT_CONFIGURED");
-            }
-        };
+    public CardPaymentGateway cardPaymentGateway(ObjectProvider<ObjectMapper> objectMappers,
+                                                 @Value("${app.payment.api-url:https://api.payment.invalid/v1/}")
+                                                 String apiUrl,
+                                                 @Value("${app.payment.api-key:}") String apiKey) {
+        ObjectMapper objectMapper = objectMappers.getIfAvailable();
+        return new HttpCardPaymentGateway(objectMapper == null
+            ? new ObjectMapper().findAndRegisterModules() : objectMapper, apiUrl, apiKey);
     }
 
     @Bean

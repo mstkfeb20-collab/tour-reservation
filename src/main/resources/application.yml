@@ -47,6 +47,11 @@ app:
     payment-due-days-after-reservation: ${RESERVATION_PAYMENT_DUE_DAYS_AFTER_RESERVATION:7}
     payment-due-days-before-departure: ${RESERVATION_PAYMENT_DUE_DAYS_BEFORE_DEPARTURE:15}
     departure-decision-days-before-departure: ${RESERVATION_DEPARTURE_DECISION_DAYS_BEFORE_DEPARTURE:14}
+  payment:
+    widget-url: ${CARD_PAYMENT_WIDGET_URL:https://payment.invalid/widget}
+    api-url: ${CARD_PAYMENT_API_URL:https://api.payment.invalid/v1/}
+    # Inject through the deployment secret manager; never set a repository default.
+    api-key: ${CARD_PAYMENT_API_KEY:}
   logging:
     capacity-check-interval: PT5M
   security:

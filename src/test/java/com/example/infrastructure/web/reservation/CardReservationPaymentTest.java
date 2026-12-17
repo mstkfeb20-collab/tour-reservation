@@ -389,6 +389,22 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
         assertThat(entry.resume(null, 0, -1)).isInstanceOf(ReservationEntryResult.Rejected.class);
     }
 
+    @Test
+    @Tag("S-26-006/D-15001/10")
+    @DisplayName("カード入力はsandbox部品の中に隔離しサーバー画面にカード項目を置かない")
+    void cardDetailsRemainInsideSandboxedWidget() throws Exception {
+        ReservationFlow flow = confirmation(com.example.domain.code.PaymentMethod.CARD, false);
+        String page = enterCard(flow.confirmationBody(), flow.session());
+        assertThat(page).contains("src=\"https://payment.invalid/widget\"", "sandbox=\"allow-scripts allow-forms\"",
+            "event.source !== widget.contentWindow");
+        assertThat(page).doesNotContain("name=\"cardNumber\"", "name=\"securityCode\"");
+
+        String widget = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+            .get("/card-widget.html")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(widget).contains("autocomplete=\"cc-number\"", "parent.postMessage({type: 'card-payment-token'");
+        assertThat(widget).doesNotContain("fetch(", "XMLHttpRequest", "action=\"/reservations/card\"");
+    }
+
     private String enterCard(String confirmationBody, Cookie session) throws Exception {
         Map<String, String> fields = fields(confirmationBody, CARD_INPUT_FORM);
         MockHttpServletRequestBuilder request = post("/reservations/card/input").cookie(session);
