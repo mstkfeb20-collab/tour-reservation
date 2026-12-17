@@ -15,7 +15,10 @@ import com.example.domain.lock.LockTarget;
 import com.example.domain.lock.RowLocker;
 import com.example.domain.message.MessageId;
 import com.example.domain.outbound.NewOutboundRequest;
+import com.example.domain.payment.CardPaymentOutcome;
+import com.example.domain.reservation.ReservationConfirmationTerms;
 import com.example.domain.reservation.ReservationEntryStore;
+import com.example.domain.reservation.ReservationHold;
 import com.example.domain.reservation.ReservationNumbers;
 import com.example.domain.reservation.ReservationParameters;
 import com.example.domain.reservation.ReservationParty;
@@ -212,7 +215,7 @@ public final class ReservationEntry {
                     ReservationEntryResult.Reason.INVALID_REQUEST, hold.departureId());
             }
             ParticipantType memberType = ParticipantType.atDeparture(member.birthDate(), departure.departureDate());
-            if (partyCount(party, memberType) == 0) {
+            if (party.count(memberType) == 0) {
                 return new ReservationEntryResult.Rejected(
                     ReservationEntryResult.Reason.INVALID_REQUEST, hold.departureId());
             }
@@ -275,7 +278,7 @@ public final class ReservationEntry {
         } catch (IllegalArgumentException e) {
             return new ReservationEntryResult.Rejected(ReservationEntryResult.Reason.INVALID_REQUEST, departureId);
         }
-        if (partyCount(party, memberType) == 0) {
+        if (party.count(memberType) == 0) {
             return new ReservationEntryResult.Rejected(ReservationEntryResult.Reason.INVALID_REQUEST, departureId);
         }
         ReservationPrice price;
@@ -285,7 +288,7 @@ public final class ReservationEntry {
             return new ReservationEntryResult.Rejected(ReservationEntryResult.Reason.INVALID_REQUEST, departureId);
         }
         if (existingHold != null && !replaceExisting) {
-            if (existingHold.inPayment()) {
+            if (!ReservationHold.from(existingHold.inPayment()).canRelease()) {
                 return new ReservationEntryResult.Rejected(
                     ReservationEntryResult.Reason.MEMBER_HOLD_EXISTS, departureId);
             }
@@ -298,14 +301,14 @@ public final class ReservationEntry {
                 ReservationEntryResult.Reason.MEMBER_HOLD_EXISTS, departureId);
         }
         if (existingHold != null) {
-            if (existingHold.inPayment() || !locks.lock(new LockKey(LockTarget.HOLD,
+            if (!ReservationHold.from(existingHold.inPayment()).canRelease() || !locks.lock(new LockKey(LockTarget.HOLD,
                     existingHold.reservationHoldId()))) {
                 return new ReservationEntryResult.Rejected(
                     ReservationEntryResult.Reason.MEMBER_HOLD_EXISTS, departureId);
             }
             var currentHold = store.findActiveHold(memberId).orElse(null);
             if (currentHold == null || currentHold.reservationHoldId() != existingHold.reservationHoldId()
-                || currentHold.inPayment()
+                || !ReservationHold.from(currentHold.inPayment()).canRelease()
                 || !store.releaseHold(existingHold.reservationHoldId(), ACTOR_PREFIX + memberId)
                 || !store.restoreSeats(existingHold.departureId(),
                     existingHold.adultSeats() + existingHold.childSeats(), ACTOR_PREFIX + memberId)) {
@@ -340,18 +343,18 @@ public final class ReservationEntry {
         LocalDate today = BusinessTime.today(clock);
         LocalDate paymentDeadline = parameters.paymentDeadline(today, departure.departureDate(), bankCalendar);
         boolean withinTransferPeriod = !today.isAfter(parameters.bankTransferCutoff(departure.departureDate()));
-        int availableAccounts = withinTransferPeriod && !paymentDeadline.isBefore(today)
-            ? store.availableAccountCount() : 0;
-        boolean transferAvailable = withinTransferPeriod && !paymentDeadline.isBefore(today)
-            && availableAccounts > 0;
+        var terms = ReservationConfirmationTerms.evaluate(today, paymentDeadline, withinTransferPeriod, false);
+        if (terms == ReservationConfirmationTerms.NO_ACCOUNT && store.availableAccountCount() > 0) {
+            terms = ReservationConfirmationTerms.AVAILABLE;
+        }
         var memberView = new ReservationEntryResult.MemberView(member.memberId(), member.lastName(),
             member.firstName(), member.lastNameKana(), member.firstNameKana(), member.birthDate(),
             member.gender().name(), member.phone(), member.email(), memberType);
         return new ReservationEntryResult.Started(holdId, departure.departureId(), departure.tourName(),
             departure.departureDate(), departure.tourType(),
-            departure.adultPrice(), departure.childPrice(), party, price, memberView, transferAvailable,
-            paymentDeadline, transferError(today, paymentDeadline,
-                withinTransferPeriod, availableAccounts), expiresAt);
+            departure.adultPrice(), departure.childPrice(), party, price, memberView,
+            terms == ReservationConfirmationTerms.AVAILABLE,
+            paymentDeadline, transferError(terms), expiresAt);
     }
 
     private CardPreparation prepareCardPayment(String sessionId, long memberId, ReservationBooking booking) {
@@ -382,7 +385,8 @@ public final class ReservationEntry {
         }
         var hold = store.findActiveHold(memberId).orElse(null);
         if (hold == null || hold.reservationHoldId() != initialHold.reservationHoldId()
-            || hold.inPayment() || hold.adultSeats() != booking.party().adults()
+            || !ReservationHold.from(hold.inPayment()).canStartPayment()
+            || hold.adultSeats() != booking.party().adults()
             || hold.childSeats() != booking.party().children() || !sameSession(sessionHash, hold.sessionHash())) {
             return CardPreparation.rejected(ReservationConfirmationResult.Reason.HOLD_UNAVAILABLE);
         }
@@ -459,16 +463,12 @@ public final class ReservationEntry {
     }
 
     private ReservationConfirmationResult handleCardResult(String paymentOrderNo, CardPaymentGateway.Result result) {
-        if (result == null || result.status() == CardPaymentGateway.Status.UNKNOWN) {
+        CardPaymentOutcome outcome = CardPaymentOutcome.from(result);
+        if (outcome == CardPaymentOutcome.UNKNOWN) {
             markCardUnknown(paymentOrderNo);
             return new ReservationConfirmationResult.CardPending(paymentOrderNo);
         }
-        if (result.status() == CardPaymentGateway.Status.SUCCEEDED
-            && (result.cardPaymentNo() == null || result.cardPaymentNo().isBlank())) {
-            markCardUnknown(paymentOrderNo);
-            return new ReservationConfirmationResult.CardPending(paymentOrderNo);
-        }
-        return switch (result.status()) {
+        return switch (outcome) {
             case SUCCEEDED -> finalizeCardSuccess(paymentOrderNo, result.cardPaymentNo());
             case FAILED -> failCardPayment(paymentOrderNo);
             case CANCELLED -> completeCardCancellation(paymentOrderNo);
@@ -682,7 +682,8 @@ public final class ReservationEntry {
         }
         var hold = store.findActiveHold(memberId).orElse(null);
         if (hold == null || hold.reservationHoldId() != initialHold.reservationHoldId()
-            || hold.departureId() != booking.departureId() || hold.inPayment()
+            || hold.departureId() != booking.departureId()
+            || !ReservationHold.from(hold.inPayment()).canStartPayment()
             || hold.adultSeats() != booking.party().adults() || hold.childSeats() != booking.party().children()
             || hold.sessionHash() == null
             || !MessageDigest.isEqual(sessionHash.getBytes(StandardCharsets.US_ASCII),
@@ -711,11 +712,10 @@ public final class ReservationEntry {
             return rejected(ReservationConfirmationResult.Reason.INVALID_REQUEST);
         }
         LocalDate paymentDueDate = parameters.paymentDeadline(today, departure.departureDate(), bankCalendar);
-        if (today.isAfter(parameters.bankTransferCutoff(departure.departureDate()))) {
-            return transferUnavailable(MessageId.E_00011.id());
-        }
-        if (paymentDueDate.isBefore(today)) {
-            return transferUnavailable(MessageId.E_00012.id());
+        var terms = ReservationConfirmationTerms.evaluate(today, paymentDueDate,
+            !today.isAfter(parameters.bankTransferCutoff(departure.departureDate())), true);
+        if (terms != ReservationConfirmationTerms.AVAILABLE) {
+            return transferUnavailable(transferError(terms));
         }
         if (!paymentDueDate.equals(booking.confirmedPaymentDeadline())) {
             return new ReservationConfirmationResult.TermsChanged();
@@ -785,7 +785,8 @@ public final class ReservationEntry {
             return rejected(ReservationConfirmationResult.Reason.HOLD_UNAVAILABLE);
         }
         var currentHold = store.findActiveHold(memberId).orElse(null);
-        if (currentHold == null || currentHold.reservationHoldId() != holdId || currentHold.inPayment()
+        if (currentHold == null || currentHold.reservationHoldId() != holdId
+            || !ReservationHold.from(currentHold.inPayment()).canRelease()
             || !sameSession(sessionHash, currentHold.sessionHash())) {
             return rejected(ReservationConfirmationResult.Reason.HOLD_UNAVAILABLE);
         }
@@ -877,22 +878,12 @@ public final class ReservationEntry {
         return new ReservationConfirmationResult.TransferUnavailable(messageId);
     }
 
-    private static String transferError(LocalDate today, LocalDate paymentDeadline,
-                                        boolean withinTransferPeriod, int availableAccounts) {
-        if (!withinTransferPeriod) {
-            return MessageId.E_00011.id();
-        }
-        if (paymentDeadline.isBefore(today)) {
-            return MessageId.E_00012.id();
-        }
-        return availableAccounts == 0 ? MessageId.E_00006.id() : null;
-    }
-
-    private static int partyCount(ReservationParty party, ParticipantType type) {
-        return switch (type) {
-            case ADULT -> party.adults();
-            case CHILD -> party.children();
-            case INFANT -> party.infants();
+    private static String transferError(ReservationConfirmationTerms terms) {
+        return switch (terms) {
+            case SELECTION_CLOSED -> MessageId.E_00011.id();
+            case DEADLINE_PASSED -> MessageId.E_00012.id();
+            case NO_ACCOUNT -> MessageId.E_00006.id();
+            case AVAILABLE -> null;
         };
     }
 
