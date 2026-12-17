@@ -68,7 +68,15 @@ class HttpCardPaymentGatewayTest {
         assertThat(org.assertj.core.api.Assertions.catchThrowable(() ->
             new HttpCardPaymentGateway(new ObjectMapper(), "http://api.payment.invalid/v1/", "")))
             .isInstanceOf(IllegalArgumentException.class);
+        assertThat(org.assertj.core.api.Assertions.catchThrowable(() ->
+            new HttpCardPaymentGateway(new ObjectMapper(), "https://user@api.payment.invalid/v1/", "")))
+            .isInstanceOf(IllegalArgumentException.class);
+        assertThat(org.assertj.core.api.Assertions.catchThrowable(() ->
+            new HttpCardPaymentGateway(new ObjectMapper(), "ftp://localhost/v1/", "")))
+            .isInstanceOf(IllegalArgumentException.class);
         assertThat(new HttpCardPaymentGateway(new ObjectMapper(), "https://api.payment.invalid/v1/", ""))
+            .isNotNull();
+        assertThat(new HttpCardPaymentGateway(new ObjectMapper(), "https://localhost/v1/", ""))
             .isNotNull();
     }
 
@@ -76,10 +84,16 @@ class HttpCardPaymentGatewayTest {
     @DisplayName("IF-31 adapter treats remote and malformed responses as unknown")
     void remoteErrorsRemainUnknown() throws IOException {
         AtomicInteger callCount = new AtomicInteger();
+        List<String> paths = new ArrayList<>();
+        List<String> credentials = new ArrayList<>();
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/v1/", exchange -> {
-            int status = callCount.incrementAndGet() == 1 ? 503 : 200;
-            byte[] bytes = "not-json".getBytes(StandardCharsets.UTF_8);
+            int call = callCount.incrementAndGet();
+            paths.add(exchange.getRequestURI().toASCIIString());
+            credentials.add(exchange.getRequestHeaders().getFirst("Authorization"));
+            int status = call == 1 ? 503 : 200;
+            String body = call == 2 ? "not-json" : "{\"status\":\"NOT_A_STATUS\"}";
+            byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
             exchange.sendResponseHeaders(status, bytes.length);
             exchange.getResponseBody().write(bytes);
             exchange.close();
@@ -90,8 +104,30 @@ class HttpCardPaymentGatewayTest {
                 "http://127.0.0.1:" + server.getAddress().getPort() + "/v1/", "");
             assertThat(gateway.inquire("order-unknown").status()).isEqualTo(CardPaymentGateway.Status.UNKNOWN);
             assertThat(gateway.inquire("order-malformed").status()).isEqualTo(CardPaymentGateway.Status.UNKNOWN);
+            assertThat(gateway.inquire("order /invalid-status").status())
+                .isEqualTo(CardPaymentGateway.Status.UNKNOWN);
+            assertThat(paths.getLast()).isEqualTo("/v1/orders/order%20%2Finvalid-status");
+            assertThat(credentials).containsOnlyNulls();
         } finally {
             server.stop(0);
+        }
+    }
+
+    @Test
+    @Tag("S-24-001/D-07006/1")
+    @DisplayName("IF-31接続障害や割り込みは結果不明として扱う")
+    void connectionFailureAndInterruptRemainUnknown() {
+        CardPaymentGateway gateway = new HttpCardPaymentGateway(new ObjectMapper(), "http://127.0.0.1:1/v1/", "");
+        assertThat(gateway.inquire("order-offline").status()).isEqualTo(CardPaymentGateway.Status.UNKNOWN);
+
+        Thread.currentThread().interrupt();
+        try {
+            CardPaymentGateway.Result result = gateway.inquire("order-interrupted");
+            assertThat(result.status()).isEqualTo(CardPaymentGateway.Status.UNKNOWN);
+            assertThat(result.errorCode()).isEqualTo("INTERRUPTED");
+            assertThat(Thread.currentThread().isInterrupted()).isTrue();
+        } finally {
+            Thread.interrupted();
         }
     }
 }

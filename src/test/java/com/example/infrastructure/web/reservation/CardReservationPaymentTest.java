@@ -112,6 +112,13 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
         assertThat(persistedInput).doesNotContain(token);
         assertThat(gateway.lastToken).isEqualTo(token);
         assertThat(gateway.calledWithinTransaction).isFalse();
+        String paymentOrderNo = jdbc.queryForObject("""
+            SELECT payment_order_no FROM payment_order WHERE reservation_id = ?
+            """, String.class, reservationId);
+        assertThat(entry.checkCardPayment("session", flow.memberId(), paymentOrderNo))
+            .isInstanceOf(ReservationConfirmationResult.Completed.class);
+        assertThat(queryPaymentStatus(flow.session(), paymentOrderNo).getResponse().getHeader("Location"))
+            .matches("/reservations/completed/[A-HJKMNP-Z2-9]{12}");
     }
 
     @Test
@@ -130,6 +137,13 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
             SELECT count(*) FROM reservation_hold
              WHERE reservation_hold_id = ? AND status = 'ACTIVE' AND NOT in_payment
             """, Integer.class, flow.holdId())).isEqualTo(1);
+        String paymentOrderNo = jdbc.queryForObject("""
+            SELECT payment_order_no FROM payment_order WHERE reservation_hold_id = ?
+            """, String.class, flow.holdId());
+        assertThat(entry.checkCardPayment("session", flow.memberId(), paymentOrderNo))
+            .isInstanceOf(ReservationConfirmationResult.CardFailed.class);
+        assertThat(queryPaymentStatus(flow.session(), paymentOrderNo).getResponse().getContentAsString())
+            .contains("予約は成立していません");
 
         gateway.chargeResult = new CardPaymentGateway.Result(
             CardPaymentGateway.Status.SUCCEEDED, "fake-payment-2", null);
@@ -179,6 +193,8 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM reservation WHERE member_id = ?",
             Integer.class, flow.memberId())).isEqualTo(1);
         assertThat(gateway.inquiryCalls).isGreaterThanOrEqualTo(4);
+        MvcResult replay = mvc.perform(request).andExpect(status().isOk()).andReturn();
+        assertThat(replay.getResponse().getContentAsString()).contains("この照会はすでに受け付けています");
     }
 
     @Test
@@ -205,6 +221,11 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
             """, Integer.class, flow.holdId())).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT remaining_seats FROM departure WHERE departure_id = ?",
             Integer.class, flow.departureId())).isEqualTo(5);
+        String paymentOrderNo = jdbc.queryForObject("""
+            SELECT payment_order_no FROM payment_order WHERE reservation_hold_id = ?
+            """, String.class, flow.holdId());
+        assertThat(entry.checkCardPayment("session", flow.memberId(), paymentOrderNo))
+            .isInstanceOf(ReservationConfirmationResult.CardCancelled.class);
         jdbc.update("DELETE FROM payment_order WHERE reservation_hold_id = ?", flow.holdId());
         jdbc.update("DELETE FROM reservation_hold WHERE reservation_hold_id = ?", flow.holdId());
     }
@@ -231,6 +252,13 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
             """, Integer.class, flow.holdId())).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT remaining_seats FROM departure WHERE departure_id = ?",
             Integer.class, flow.departureId())).isEqualTo(5);
+        String paymentOrderNo = jdbc.queryForObject("""
+            SELECT payment_order_no FROM payment_order WHERE reservation_hold_id = ?
+            """, String.class, flow.holdId());
+        assertThat(entry.checkCardPayment("session", flow.memberId(), paymentOrderNo))
+            .isInstanceOf(ReservationConfirmationResult.CardCancelled.class);
+        assertThat(queryPaymentStatus(flow.session(), paymentOrderNo).getResponse().getContentAsString())
+            .contains("全額取り消しました");
     }
 
     @Test
@@ -344,6 +372,17 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
         ReservationFlow flow = confirmation(com.example.domain.code.PaymentMethod.CARD, false);
         MvcResult pending = submitCard(flow.confirmationBody(), flow.session(), "ephemeral-card-token-wrong-order");
         Map<String, String> fields = fields(pending.getResponse().getContentAsString(), STATUS_FORM);
+        String paymentOrderNo = fields.get("paymentOrderNo");
+        assertThat(entry.cardPaymentBelongsTo(flow.memberId(), paymentOrderNo)).isTrue();
+        assertThat(entry.cardPaymentBelongsTo(flow.memberId() + 1, paymentOrderNo)).isFalse();
+        ReservationConfirmationResult.Rejected wrongMember = (ReservationConfirmationResult.Rejected)
+            entry.checkCardPayment("session", flow.memberId() + 1, paymentOrderNo);
+        assertThat(wrongMember.reason()).isEqualTo(ReservationConfirmationResult.Reason.MEMBER_UNAVAILABLE);
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+            .get("/reservations/card/status/" + paymentOrderNo).cookie(flow.session()))
+            .andExpect(status().isOk())
+            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                .view().name("reservation/card-pending"));
         fields.put("paymentOrderNo", "not-a-payment-order");
         MockHttpServletRequestBuilder request = post("/reservations/card/status").cookie(flow.session());
         fields.forEach(request::param);
@@ -356,6 +395,79 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
         assertThat(jdbc.queryForObject("""
             SELECT count(*) FROM reservation_hold
              WHERE reservation_hold_id = ? AND status = 'ACTIVE' AND in_payment
+            """, Integer.class, flow.holdId())).isEqualTo(1);
+    }
+
+    @Test
+    @Tag("S-22-006/D-01010/1")
+    @Tag("S-24-001/D-07005/1")
+    @Tag("S-26-006/D-15001/8")
+    @DisplayName("決済代行から取消結果が返った場合は予約を作らず仮押さえを解放する")
+    void cancelledChargeDoesNotCreateReservation() throws Exception {
+        gateway.chargeResult = new CardPaymentGateway.Result(CardPaymentGateway.Status.CANCELLED, null, null);
+        ReservationFlow flow = confirmation(com.example.domain.code.PaymentMethod.CARD, false);
+
+        MvcResult result = submitCard(flow.confirmationBody(), flow.session(), "ephemeral-card-token-cancelled");
+
+        assertThat(result.getResponse().getStatus()).isEqualTo(200);
+        assertThat(result.getResponse().getContentAsString()).contains("全額取り消しました");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM reservation WHERE member_id = ?",
+            Integer.class, flow.memberId())).isZero();
+        assertThat(jdbc.queryForObject("""
+            SELECT status FROM payment_order WHERE reservation_hold_id = ?
+            """, String.class, flow.holdId())).isEqualTo("CANCELLED");
+        assertThat(jdbc.queryForObject("""
+            SELECT count(*) FROM reservation_hold
+             WHERE reservation_hold_id = ? AND status = 'RELEASED' AND NOT in_payment
+            """, Integer.class, flow.holdId())).isEqualTo(1);
+    }
+
+    @Test
+    @Tag("S-22-006/D-06005/1")
+    @Tag("S-24-001/D-07005/1")
+    @Tag("S-26-006/D-15001/8")
+    @DisplayName("決済成功応答に決済番号がない間は結果不明として仮押さえを維持する")
+    void successWithoutPaymentNumberRemainsPending() throws Exception {
+        gateway.chargeResult = new CardPaymentGateway.Result(CardPaymentGateway.Status.SUCCEEDED, null, null);
+        ReservationFlow flow = confirmation(com.example.domain.code.PaymentMethod.CARD, false);
+
+        MvcResult result = submitCard(flow.confirmationBody(), flow.session(), "ephemeral-card-token-no-payment-no");
+
+        assertThat(result.getResponse().getStatus()).isEqualTo(200);
+        assertThat(result.getResponse().getContentAsString()).contains("結果が確認できるまで仮押さえを維持します");
+        assertThat(jdbc.queryForObject("""
+            SELECT status FROM payment_order WHERE reservation_hold_id = ?
+            """, String.class, flow.holdId())).isEqualTo("UNKNOWN");
+        assertThat(jdbc.queryForObject("""
+            SELECT count(*) FROM reservation_hold
+             WHERE reservation_hold_id = ? AND status = 'ACTIVE' AND in_payment
+            """, Integer.class, flow.holdId())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM reservation WHERE member_id = ?",
+            Integer.class, flow.memberId())).isZero();
+    }
+
+    @Test
+    @Tag("S-22-006/D-06005/1")
+    @Tag("S-24-001/D-07007/1")
+    @Tag("S-26-006/D-15001/8")
+    @DisplayName("売上要求で例外が起きても注文番号で照会し失敗確定まで予約を作らない")
+    void chargeExceptionIsResolvedByInquiry() throws Exception {
+        gateway.throwOnCharge = true;
+        gateway.inquiryResult = new CardPaymentGateway.Result(CardPaymentGateway.Status.FAILED, null, "DECLINED");
+        ReservationFlow flow = confirmation(com.example.domain.code.PaymentMethod.CARD, false);
+
+        MvcResult result = submitCard(flow.confirmationBody(), flow.session(), "ephemeral-card-token-charge-error");
+
+        assertThat(result.getResponse().getContentAsString()).contains("カード決済が完了しませんでした");
+        assertThat(gateway.inquiryCalls).isEqualTo(1);
+        assertThat(jdbc.queryForObject("""
+            SELECT status FROM payment_order WHERE reservation_hold_id = ?
+            """, String.class, flow.holdId())).isEqualTo("FAILED");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM reservation WHERE member_id = ?",
+            Integer.class, flow.memberId())).isZero();
+        assertThat(jdbc.queryForObject("""
+            SELECT count(*) FROM reservation_hold
+             WHERE reservation_hold_id = ? AND status = 'ACTIVE' AND NOT in_payment
             """, Integer.class, flow.holdId())).isEqualTo(1);
     }
 
@@ -413,6 +525,16 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
         return mvc.perform(request).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
     }
 
+    private MvcResult queryPaymentStatus(Cookie session, String paymentOrderNo) throws Exception {
+        MvcResult page = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+            .get("/reservations/card/status/" + paymentOrderNo).cookie(session))
+            .andExpect(status().isOk()).andReturn();
+        Map<String, String> fields = fields(page.getResponse().getContentAsString(), STATUS_FORM);
+        MockHttpServletRequestBuilder request = post("/reservations/card/status").cookie(session);
+        fields.forEach(request::param);
+        return mvc.perform(request).andReturn();
+    }
+
     private MvcResult submitCard(String body, Cookie session, String token) throws Exception {
         String cardPage = body.contains("name=\"paymentToken\"") ? body : enterCard(body, session);
         Map<String, String> fields = fields(cardPage, CARD_FORM);
@@ -449,6 +571,7 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
         volatile boolean calledWithinTransaction;
         volatile int chargeCalls;
         volatile int inquiryCalls;
+        volatile boolean throwOnCharge;
         volatile Runnable duringCharge = () -> { };
 
         void reset() {
@@ -459,6 +582,7 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
             calledWithinTransaction = false;
             chargeCalls = 0;
             inquiryCalls = 0;
+            throwOnCharge = false;
             duringCharge = () -> { };
         }
 
@@ -470,6 +594,9 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
                     .isActualTransactionActive();
             lastToken = token;
             duringCharge.run();
+            if (throwOnCharge) {
+                throw new IllegalStateException("simulated transport failure");
+            }
             return chargeResult;
         }
 
