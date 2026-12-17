@@ -90,7 +90,7 @@ public final class HttpCardPaymentGateway implements CardPaymentGateway {
         URI uri = URI.create(value.endsWith("/") ? value : value + "/");
         String host = uri.getHost();
         boolean localTest = host != null && (host.equals("localhost") || host.equals("127.0.0.1")
-            || host.equals("::1"));
+            || host.equals("::1") || host.equals("[::1]"));
         boolean reservedDummy = host != null && host.endsWith(".invalid");
         if ((!localTest && !reservedDummy) || (localTest
             ? !("http".equals(uri.getScheme()) || "https".equals(uri.getScheme()))

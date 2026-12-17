@@ -521,6 +521,65 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
     }
 
     @Test
+    @Tag("S-22-006/D-06005/1")
+    @Tag("S-24-001/D-07007/1")
+    @Tag("S-26-006/D-15001/8")
+    @DisplayName("IF-31照会がnullを返し続けても仮押さえを維持する")
+    void nullInquiryResponseRemainsPending() throws Exception {
+        gateway.chargeResult = new CardPaymentGateway.Result(CardPaymentGateway.Status.UNKNOWN, null, "TIMEOUT");
+        gateway.inquiryResult = null;
+        ReservationFlow flow = confirmation(com.example.domain.code.PaymentMethod.CARD, false);
+
+        MvcResult result = submitCard(flow.confirmationBody(), flow.session(), "ephemeral-card-token-null-inquiry");
+
+        assertThat(result.getResponse().getContentAsString()).contains("結果が確認できるまで仮押さえを維持します");
+        assertThat(gateway.inquiryCalls).isEqualTo(3);
+        assertThat(jdbc.queryForObject("""
+            SELECT status FROM payment_order WHERE reservation_hold_id = ?
+            """, String.class, flow.holdId())).isEqualTo("UNKNOWN");
+        assertThat(jdbc.queryForObject("""
+            SELECT count(*) FROM reservation_hold
+             WHERE reservation_hold_id = ? AND status = 'ACTIVE' AND in_payment
+            """, Integer.class, flow.holdId())).isEqualTo(1);
+    }
+
+    @Test
+    @Tag("S-22-006/D-06005/3")
+    @Tag("S-24-001/D-07007/1")
+    @Tag("S-26-006/D-15001/8")
+    @DisplayName("取消APIが応答しない間は仮押さえを維持し、後の照会で取消完了する")
+    void nullCancellationResponseKeepsHoldUntilConfirmed() throws Exception {
+        ReservationFlow flow = confirmation(com.example.domain.code.PaymentMethod.CARD, false);
+        gateway.duringCharge = () -> jdbc.update("DELETE FROM member WHERE member_id = ?", flow.memberId());
+        gateway.chargeResult = new CardPaymentGateway.Result(
+            CardPaymentGateway.Status.SUCCEEDED, "fake-payment-cancel-null", null);
+        gateway.cancelResult = null;
+
+        MvcResult pending = submitCard(flow.confirmationBody(), flow.session(), "ephemeral-card-token-cancel-null");
+
+        assertThat(pending.getResponse().getContentAsString()).contains("結果が確認できるまで仮押さえを維持します");
+        assertThat(jdbc.queryForObject("""
+            SELECT status FROM payment_order WHERE reservation_hold_id = ?
+            """, String.class, flow.holdId())).isEqualTo("SUCCEEDED");
+        assertThat(jdbc.queryForObject("""
+            SELECT count(*) FROM reservation_hold
+             WHERE reservation_hold_id = ? AND status = 'ACTIVE' AND in_payment
+            """, Integer.class, flow.holdId())).isEqualTo(1);
+
+        String paymentOrderNo = jdbc.queryForObject("""
+            SELECT payment_order_no FROM payment_order WHERE reservation_hold_id = ?
+            """, String.class, flow.holdId());
+        gateway.cancelResult = new CardPaymentGateway.Result(CardPaymentGateway.Status.CANCELLED, null, null);
+        assertThat(entry.checkCardPayment("session", flow.memberId(), paymentOrderNo))
+            .isInstanceOf(ReservationConfirmationResult.CardCancelled.class);
+        assertThat(jdbc.queryForObject("""
+            SELECT status FROM payment_order WHERE payment_order_no = ?
+            """, String.class, paymentOrderNo)).isEqualTo("CANCELLED");
+        jdbc.update("DELETE FROM payment_order WHERE payment_order_no = ?", paymentOrderNo);
+        jdbc.update("DELETE FROM reservation_hold WHERE reservation_hold_id = ?", flow.holdId());
+    }
+
+    @Test
     @Tag("S-22-006/D-01010/2")
     @Tag("S-22-006/D-06003/4")
     @Tag("S-26-006/D-15001/8")

@@ -78,6 +78,13 @@ class HttpCardPaymentGatewayTest {
             .isNotNull();
         assertThat(new HttpCardPaymentGateway(new ObjectMapper(), "https://localhost/v1/", ""))
             .isNotNull();
+        assertThat(new HttpCardPaymentGateway(new ObjectMapper(), "http://localhost/v1/", ""))
+            .isNotNull();
+        assertThat(new HttpCardPaymentGateway(new ObjectMapper(), "http://[::1]/v1/", ""))
+            .isNotNull();
+        assertThat(org.assertj.core.api.Assertions.catchThrowable(() ->
+            new HttpCardPaymentGateway(new ObjectMapper(), "file:/v1/", "")))
+            .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
