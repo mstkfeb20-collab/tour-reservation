@@ -1,6 +1,7 @@
 package com.example.infrastructure.web.reservation;
 
 import com.example.application.reservation.ReservationEntry;
+import com.example.application.reservation.CancelReservationHold;
 import com.example.application.reservation.ReservationEntryResult;
 import com.example.application.reservation.ReservationBooking;
 import com.example.application.reservation.ReservationConfirmationResult;
@@ -39,6 +40,7 @@ public class ReservationController {
     private static final String CONFIRMATION_SIGNATURE_PURPOSE = "RESERVATION_CONFIRM";
 
     private final ReservationEntry entry;
+    private final CancelReservationHold cancelReservationHold;
     private final VisitorSession visitors;
     private final ReceptionTokens receptionTokens;
     private final CsrfTokens confirmationSignatures;
@@ -46,11 +48,13 @@ public class ReservationController {
     private final SmtpMailOutboundSender.Settings mailSettings;
     private final String cardWidgetUrl;
 
-    public ReservationController(ReservationEntry entry, VisitorSession visitors, ReceptionTokens receptionTokens,
+    public ReservationController(ReservationEntry entry, CancelReservationHold cancelReservationHold,
+                                 VisitorSession visitors, ReceptionTokens receptionTokens,
                                  CsrfTokens confirmationSignatures, MemberDataAuthorization authorization,
                                  SmtpMailOutboundSender.Settings mailSettings,
                                  @Value("${app.payment.widget-url:https://payment.invalid/widget}") String cardWidgetUrl) {
         this.entry = entry;
+        this.cancelReservationHold = cancelReservationHold;
         this.visitors = visitors;
         this.receptionTokens = receptionTokens;
         this.confirmationSignatures = confirmationSignatures;
@@ -229,7 +233,7 @@ public class ReservationController {
             return showConfirmation(model, response, visitor, current, null,
                 bankTransferMessage(unavailable.messageId()), null,
                 receptionTokens.issue(visitor.sessionId(), ReservationEntry.CARD_ACTION),
-                receptionTokens.issue(visitor.sessionId(), ReservationEntry.CANCEL_ACTION));
+                receptionTokens.issue(visitor.sessionId(), CancelReservationHold.ACTION));
         }
         if (result instanceof ReservationConfirmationResult.TermsChanged) {
             Confirmation updated = new Confirmation(confirmation.reservation(), confirmation.participants(),
@@ -406,7 +410,7 @@ public class ReservationController {
         visitors.requireCsrf(visitor, values.getFirst(VisitorSession.CSRF_PARAMETER));
         long holdId = com.example.domain.input.WholeNumberInput.parse(values.getFirst("reservationHoldId"))
             .orElse(0);
-        ReservationConfirmationResult result = entry.cancelHold(visitor.sessionId(), visitor.memberId(), holdId,
+        ReservationConfirmationResult result = cancelReservationHold.cancelHold(visitor.sessionId(), visitor.memberId(), holdId,
             values.getFirst("_receiptToken"));
         noStore(response);
         if (result instanceof ReservationConfirmationResult.Cancelled) {

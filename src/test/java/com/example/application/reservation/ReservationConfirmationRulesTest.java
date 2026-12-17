@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -110,12 +111,31 @@ class ReservationConfirmationRulesTest {
     @DisplayName("中止要求は仮押さえの本人とセッションを再確認する")
     void cancelRequiresMatchingHoldAndSession() {
         Fixture f = new Fixture();
-        assertThat(f.entry.cancelHold(SESSION, 1, 99, TOKEN))
+        assertThat(f.cancel.cancelHold(SESSION, 1, 99, TOKEN))
             .isEqualTo(rejected(ReservationConfirmationResult.Reason.HOLD_UNAVAILABLE));
         when(f.store.findActiveHold(1)).thenReturn(Optional.of(f.hold("different", false)));
-        assertThat(f.entry.cancelHold(SESSION, 1, 3, TOKEN))
+        assertThat(f.cancel.cancelHold(SESSION, 1, 3, TOKEN))
             .isEqualTo(rejected(ReservationConfirmationResult.Reason.HOLD_UNAVAILABLE));
         verify(f.store, never()).releaseHoldAndRestoreSeats(anyLong(), anyLong(), anyInt(), anyString());
+    }
+
+    @Test
+    @Tag("S-26-006/D-15001/9")
+    void cancellationLocksInOrderAndConsumesTokenAfterRelease() {
+        Fixture f = new Fixture();
+        when(f.store.releaseHoldAndRestoreSeats(3, 2, 1, "member:1")).thenReturn(true);
+
+        assertThat(f.cancel.cancelHold(SESSION, 1, 3, TOKEN))
+            .isEqualTo(new ReservationConfirmationResult.Cancelled());
+
+        var order = inOrder(f.locker, f.sessions, f.store, f.tokens);
+        order.verify(f.locker).lock(new LockKey(LockTarget.MEMBER, 1));
+        order.verify(f.locker).lock(new LockKey(LockTarget.DEPARTURE, 2));
+        order.verify(f.locker).lock(new LockKey(LockTarget.SESSION, SessionIds.hash(SESSION)));
+        order.verify(f.sessions).lockForRequest(SessionIds.hash(SESSION));
+        order.verify(f.locker).lock(new LockKey(LockTarget.HOLD, 3));
+        order.verify(f.store).releaseHoldAndRestoreSeats(3, 2, 1, "member:1");
+        order.verify(f.tokens).consume(anyString(), anyString(), anyString());
     }
 
     @Test
@@ -180,12 +200,12 @@ class ReservationConfirmationRulesTest {
     void cancelRequiresAvailableHold() {
         Fixture missing = new Fixture();
         when(missing.store.findActiveHold(1)).thenReturn(Optional.empty());
-        assertThat(missing.entry.cancelHold(SESSION, 1, 3, TOKEN))
+        assertThat(missing.cancel.cancelHold(SESSION, 1, 3, TOKEN))
             .isEqualTo(rejected(ReservationConfirmationResult.Reason.HOLD_UNAVAILABLE));
         Fixture payment = new Fixture();
         when(payment.store.findActiveHold(1)).thenReturn(
             Optional.of(payment.hold(SessionIds.hash(SESSION), true)));
-        assertThat(payment.entry.cancelHold(SESSION, 1, 3, TOKEN))
+        assertThat(payment.cancel.cancelHold(SESSION, 1, 3, TOKEN))
             .isEqualTo(rejected(ReservationConfirmationResult.Reason.HOLD_UNAVAILABLE));
         verify(payment.store, never()).releaseHoldAndRestoreSeats(anyLong(), anyLong(), anyInt(), anyString());
     }
@@ -255,7 +275,7 @@ class ReservationConfirmationRulesTest {
     void cancelRequiresActiveSession() {
         Fixture f = new Fixture();
         when(f.sessions.lockForRequest(anyString())).thenReturn(Optional.empty());
-        assertThat(f.entry.cancelHold(SESSION, 1, 3, TOKEN))
+        assertThat(f.cancel.cancelHold(SESSION, 1, 3, TOKEN))
             .isEqualTo(rejected(ReservationConfirmationResult.Reason.SESSION_EXPIRED));
         verify(f.store, never()).releaseHoldAndRestoreSeats(anyLong(), anyLong(), anyInt(), anyString());
     }
@@ -362,6 +382,8 @@ class ReservationConfirmationRulesTest {
         final ReservationEntry entry = new ReservationEntry(store, paymentOrders, paymentGateway, snapshotCodec,
             sessions, null, tx, locker, new ReceptionTokens(tokens, tx), PARAMETERS, CALENDAR,
             Clock.fixed(NOW, ZoneId.of("Asia/Tokyo")));
+        final CancelReservationHold cancel = new CancelReservationHold(
+            store, sessions, locker, new ReceptionTokens(tokens, tx));
 
         Fixture() {
             when(tokens.consume(anyString(), anyString(), anyString())).thenReturn(true);

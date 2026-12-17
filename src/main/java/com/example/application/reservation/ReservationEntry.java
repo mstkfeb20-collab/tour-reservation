@@ -49,7 +49,6 @@ public final class ReservationEntry {
     public static final String START_ACTION = "RESERVATION_START";
     public static final String BOOK_ACTION = "RESERVATION_BOOK";
     public static final String CARD_ACTION = "RESERVATION_CARD";
-    public static final String CANCEL_ACTION = "RESERVATION_CANCEL";
     private static final String ACTOR_PREFIX = "member:";
     private static final Duration IDLE_SESSION_LIFETIME = Duration.ofMinutes(30);
     private static final Duration ABSOLUTE_SESSION_LIFETIME = Duration.ofHours(12);
@@ -146,18 +145,6 @@ public final class ReservationEntry {
         return paymentOrders.find(paymentOrderNo)
             .map(order -> snapshotCodec.decode(order.reservationInput()).memberId() == memberId)
             .orElse(false);
-    }
-
-    public ReservationConfirmationResult cancelHold(String sessionId, long memberId, long holdId,
-                                                     String receiptToken) {
-        if (sessionId == null || memberId < 1 || holdId < 1) {
-            return new ReservationConfirmationResult.Rejected(
-                ReservationConfirmationResult.Reason.INVALID_REQUEST);
-        }
-        var result = receptionTokens.execute(sessionId, CANCEL_ACTION, receiptToken,
-            () -> cancelHoldInTransaction(sessionId, memberId, holdId));
-        return result.orElseGet(() -> new ReservationConfirmationResult.Rejected(
-            ReservationConfirmationResult.Reason.REQUEST_ALREADY_USED));
     }
 
     public ReservationEntryStore.Completion completion(String reservationNo) {
@@ -752,37 +739,6 @@ public final class ReservationEntry {
                 "accountNumber", completion.accountNumber(), "paymentDueDate",
                 completion.paymentDueDate().toString())), actor);
         return new ReservationConfirmationResult.Completed(reservation.reservationNo());
-    }
-
-    private ReservationConfirmationResult cancelHoldInTransaction(String sessionId, long memberId, long holdId) {
-        String actor = ACTOR_PREFIX + memberId;
-        var initialHold = store.findActiveHold(memberId).orElse(null);
-        if (initialHold == null || initialHold.reservationHoldId() != holdId) {
-            return rejected(ReservationConfirmationResult.Reason.HOLD_UNAVAILABLE);
-        }
-        String sessionHash = SessionIds.hash(sessionId);
-        LockSession locks = new LockSession(locker);
-        if (!locks.lock(new LockKey(LockTarget.MEMBER, memberId))
-            || !locks.lock(new LockKey(LockTarget.DEPARTURE, initialHold.departureId()))
-            || !locks.lock(new LockKey(LockTarget.SESSION, sessionHash))) {
-            return rejected(ReservationConfirmationResult.Reason.SESSION_EXPIRED);
-        }
-        SessionStore.LockedSession session = sessions.lockForRequest(sessionHash).orElse(null);
-        if (!activeMemberSession(session, memberId)
-            || SessionPolicy.expiredReason(session.lastActivityAt(), session.createdAt(), session.dbNow()) != null) {
-            return rejected(ReservationConfirmationResult.Reason.SESSION_EXPIRED);
-        }
-        if (!locks.lock(new LockKey(LockTarget.HOLD, holdId))) {
-            return rejected(ReservationConfirmationResult.Reason.HOLD_UNAVAILABLE);
-        }
-        var currentHold = store.findActiveHold(memberId).orElse(null);
-        if (currentHold == null || currentHold.reservationHoldId() != holdId
-            || !ReservationHold.from(currentHold.inPayment()).canRelease()
-            || !sameSession(sessionHash, currentHold.sessionHash())) {
-            return rejected(ReservationConfirmationResult.Reason.HOLD_UNAVAILABLE);
-        }
-        releaseHold(currentHold, actor);
-        return new ReservationConfirmationResult.Cancelled();
     }
 
     private Long lockAvailableAccount(LockSession locks) {
