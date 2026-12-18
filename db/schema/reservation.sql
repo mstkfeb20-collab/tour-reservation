@@ -16,6 +16,9 @@ CREATE TABLE reservation (
     cancelled_by     VARCHAR(64),
     contact_phone    VARCHAR(11) NOT NULL,
     contact_email    VARCHAR(254) NOT NULL,
+    representative_name        VARCHAR(100),
+    representative_postal_code CHAR(7),
+    representative_address     VARCHAR(255),
     payment_method   VARCHAR(16) NOT NULL,
     payment_due_date DATE,
     created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -67,3 +70,6 @@ COMMENT ON COLUMN reservation.created_at IS '監査項目: 作成日時（S-11-0
 COMMENT ON COLUMN reservation.updated_at IS '監査項目: 更新日時（S-11-001/D-05010/1）';
 COMMENT ON COLUMN reservation.created_by IS '監査項目: 作成者（S-11-001/D-05010/2）';
 COMMENT ON COLUMN reservation.updated_by IS '監査項目: 更新者（S-11-001/D-05010/2）';
+COMMENT ON COLUMN reservation.representative_name IS '代表者の氏名（予約時点の値。請求の R-04 に出す。退会・会員情報の変更で変えない。S-20-001/D-05018/10）。個人情報';
+COMMENT ON COLUMN reservation.representative_postal_code IS '代表者の郵便番号（予約時点の値。S-20-001/D-05018/10）';
+COMMENT ON COLUMN reservation.representative_address IS '代表者の住所（予約時点の値。S-20-001/D-05018/10）。個人情報';
