@@ -10,6 +10,7 @@ import com.example.application.outbound.OutboundPolicy;
 import com.example.application.outbound.OutboundRequests;
 import com.example.application.reservation.ConfirmBankReservation;
 import com.example.application.reservation.PrepareCardReservation;
+import com.example.application.reservation.GetReservationCompletion;
 import com.example.application.reservation.ReservationEntry;
 import com.example.application.reservation.StartReservationHold;
 import com.example.application.reservation.ResumeReservationEntry;
@@ -248,6 +249,11 @@ public class FoundationConfig {
                                                          ReservationParameters parameters, Clock clock) {
         return new PrepareCardReservation(store, paymentOrders, snapshotCodec, sessions, locker,
             receptionTokens, parameters, clock);
+    }
+
+    @Bean
+    public GetReservationCompletion getReservationCompletion(JdbcReservationEntryStore store) {
+        return new GetReservationCompletion(store);
     }
 
     @Bean

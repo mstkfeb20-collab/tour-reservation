@@ -2,6 +2,7 @@ package com.example.infrastructure.web.reservation;
 
 import com.example.application.reservation.ReservationEntry;
 import com.example.application.reservation.ConfirmBankReservation;
+import com.example.application.reservation.GetReservationCompletion;
 import com.example.application.reservation.ReservationActions;
 import com.example.application.reservation.StartReservationHold;
 import com.example.application.reservation.ResumeReservationEntry;
@@ -45,6 +46,7 @@ public class ReservationController {
 
     private final ReservationEntry entry;
     private final ConfirmBankReservation confirmBankReservation;
+    private final GetReservationCompletion getReservationCompletion;
     private final StartReservationHold startReservationHold;
     private final CancelReservationHold cancelReservationHold;
     private final ResumeReservationEntry resumeReservationEntry;
@@ -56,6 +58,7 @@ public class ReservationController {
     private final String cardWidgetUrl;
 
     public ReservationController(ReservationEntry entry, ConfirmBankReservation confirmBankReservation,
+                                 GetReservationCompletion getReservationCompletion,
                                  StartReservationHold startReservationHold,
                                  CancelReservationHold cancelReservationHold,
                                  ResumeReservationEntry resumeReservationEntry,
@@ -65,6 +68,7 @@ public class ReservationController {
                                  @Value("${app.payment.widget-url:https://payment.invalid/widget}") String cardWidgetUrl) {
         this.entry = entry;
         this.confirmBankReservation = confirmBankReservation;
+        this.getReservationCompletion = getReservationCompletion;
         this.startReservationHold = startReservationHold;
         this.cancelReservationHold = cancelReservationHold;
         this.resumeReservationEntry = resumeReservationEntry;
@@ -438,7 +442,7 @@ public class ReservationController {
     public String completed(@org.springframework.web.bind.annotation.PathVariable String reservationNo,
                             jakarta.servlet.http.HttpServletRequest request, HttpServletResponse response, Model model) {
         VisitorSession.Current visitor = visitors.resolve(request, response);
-        var completion = entry.completion(reservationNo);
+        var completion = getReservationCompletion.get(reservationNo);
         authorization.requireOwner(visitor, completion == null ? null : completion.memberId());
         model.addAttribute("completion", completion);
         model.addAttribute("mailSettings", mailSettings);

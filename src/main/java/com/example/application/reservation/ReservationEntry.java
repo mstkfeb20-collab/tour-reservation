@@ -129,10 +129,6 @@ public final class ReservationEntry {
             .orElse(false);
     }
 
-    public ReservationEntryStore.Completion completion(String reservationNo) {
-        return store.findCompletion(reservationNo).orElse(null);
-    }
-
     private CardPaymentGateway.Result chargeAndInquire(CardPaymentOrderStore.Order order, String paymentToken) {
         CardPaymentGateway.Result result;
         try {
