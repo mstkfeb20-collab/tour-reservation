@@ -9,6 +9,7 @@ import com.example.application.member.MemberWithdrawal;
 import com.example.application.outbound.OutboundPolicy;
 import com.example.application.outbound.OutboundRequests;
 import com.example.application.reservation.ConfirmBankReservation;
+import com.example.application.reservation.PrepareCardReservation;
 import com.example.application.reservation.ReservationEntry;
 import com.example.application.reservation.StartReservationHold;
 import com.example.application.reservation.ResumeReservationEntry;
@@ -239,16 +240,28 @@ public class FoundationConfig {
     }
 
     @Bean
+    public PrepareCardReservation prepareCardReservation(JdbcReservationEntryStore store,
+                                                         CardPaymentOrderStore paymentOrders,
+                                                         CardReservationSnapshotCodec snapshotCodec,
+                                                         SessionStore sessions, RowLocker locker,
+                                                         ReceptionTokens receptionTokens,
+                                                         ReservationParameters parameters, Clock clock) {
+        return new PrepareCardReservation(store, paymentOrders, snapshotCodec, sessions, locker,
+            receptionTokens, parameters, clock);
+    }
+
+    @Bean
     public ReservationEntry reservationEntry(JdbcReservationEntryStore store,
                                                CardPaymentOrderStore paymentOrders,
                                                CardPaymentGateway paymentGateway,
-                                               CardReservationSnapshotCodec snapshotCodec, SessionStore sessions,
+                                               CardReservationSnapshotCodec snapshotCodec,
+                                               PrepareCardReservation prepareCardReservation, SessionStore sessions,
                                                OutboundRequests outbound, TransactionBoundary tx, RowLocker locker,
                                                ReceptionTokens receptionTokens,
                                                ReservationParameters parameters, BankCalendar bankCalendar,
                                                Clock clock) {
-        return new ReservationEntry(store, paymentOrders, paymentGateway, snapshotCodec, sessions, outbound, tx,
-            locker, receptionTokens, parameters, bankCalendar, clock);
+        return new ReservationEntry(store, paymentOrders, paymentGateway, snapshotCodec, prepareCardReservation,
+            sessions, outbound, tx, locker, receptionTokens, parameters, bankCalendar, clock);
     }
 
     @Bean
