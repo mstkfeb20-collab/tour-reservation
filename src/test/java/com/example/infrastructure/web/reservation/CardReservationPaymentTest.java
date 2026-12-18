@@ -835,17 +835,8 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
                 "ヤマダ", "タロウ", Gender.MALE, LocalDate.of(1990, 1, 1))));
     }
 
-    private static String allowedWidgetUrl(String value) throws ReflectiveOperationException {
-        var method = ReservationController.class.getDeclaredMethod("allowedCardWidgetUrl", String.class);
-        method.setAccessible(true);
-        try {
-            return (String) method.invoke(null, value);
-        } catch (java.lang.reflect.InvocationTargetException e) {
-            if (e.getCause() instanceof RuntimeException runtime) {
-                throw runtime;
-            }
-            throw e;
-        }
+    private static String allowedWidgetUrl(String value) {
+        return ReservationControllerSupport.allowedCardWidgetUrl(value);
     }
 
     private MvcResult submitCard(String body, Cookie session, String token) throws Exception {
