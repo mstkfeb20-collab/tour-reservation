@@ -403,10 +403,19 @@ class ConstraintsTest extends PostgresTestBase {
         }
 
         @Test
-        @DisplayName("同じ照会番号の入金明細は再取込できない")
+        @DisplayName("同じ明細（入金日・入金先口座番号・照会番号が同じ）は再取込できない")
         void duplicateInquiryNo() {
             bankDeposits.saveAndFlush(deposit("INQ-1").build());
-            assertViolates("uq_bank_deposit_inquiry_no", () -> bankDeposits.saveAndFlush(deposit("INQ-1").build()));
+            assertViolates("uq_bank_deposit_detail", () -> bankDeposits.saveAndFlush(deposit("INQ-1").build()));
+        }
+
+        @Test
+        @DisplayName("同じ照会番号でも、入金日か入金先口座番号が違えば別の明細として取り込める（S-24-002/D-06006/2）")
+        void sameInquiryNoOtherDetail() {
+            bankDeposits.saveAndFlush(deposit("INQ-3").build());
+            bankDeposits.saveAndFlush(deposit("INQ-3").depositDate(LocalDate.of(2027, 3, 2)).build());
+            bankDeposits.saveAndFlush(deposit("INQ-3").accountNumber("1234567891").build());
+            assertThat(bankDeposits.count()).isGreaterThanOrEqualTo(3);
         }
 
         @Test
