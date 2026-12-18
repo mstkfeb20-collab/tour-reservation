@@ -1,7 +1,7 @@
 package com.example.infrastructure.web.tour;
 
 import com.example.application.session.ReceptionTokens;
-import com.example.application.reservation.ReservationEntry;
+import com.example.application.reservation.ReservationActions;
 import com.example.application.tour.TourSearch;
 import com.example.domain.code.TourType;
 import com.example.domain.input.ErrorSummary;
@@ -111,7 +111,7 @@ public class TourController {
         model.addAttribute("searchForm", input);
         String csrfToken = visitors.csrfToken(visitor);
         String startReceiptToken = visitor.isLoggedIn()
-            ? receptionTokens.issue(visitor.sessionId(), ReservationEntry.START_ACTION) : null;
+            ? receptionTokens.issue(visitor.sessionId(), ReservationActions.START) : null;
         model.addAttribute("departureRows", detail.departures().stream()
             .map(departure -> departureRow(departure, criteria.adultCount(), criteria.childCount(),
                 tours.today(), tours.bookingDaysBeforeDeparture(), csrfToken, startReceiptToken)).toList());

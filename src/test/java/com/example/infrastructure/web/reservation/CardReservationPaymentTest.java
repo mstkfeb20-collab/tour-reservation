@@ -7,6 +7,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.example.application.reservation.ReservationBooking;
 import com.example.application.reservation.ReservationConfirmationResult;
 import com.example.application.reservation.ReservationEntry;
+import com.example.application.reservation.ReservationActions;
+import com.example.application.reservation.StartReservationHold;
 import com.example.application.reservation.ResumeReservationEntry;
 import com.example.application.reservation.CancelReservationHold;
 import com.example.application.reservation.ReservationEntryResult;
@@ -76,6 +78,7 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
     @Autowired MockMvc mvc;
     @Autowired FakeCardPaymentGateway gateway;
     @Autowired ReservationEntry entry;
+    @Autowired StartReservationHold startReservationHold;
     @Autowired ResumeReservationEntry resumeReservationEntry;
     @Autowired CancelReservationHold cancelReservationHold;
     @Autowired ReservationEntryStore entryStore;
@@ -601,7 +604,7 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
         String sessionId = flow.session().getValue();
         ReservationConfirmationResult resultFromEntry = entry.confirmCard(sessionId, flow.memberId(),
             validBooking(flow), "ephemeral-card-token-cancelled-trip",
-            receptionTokens.issue(sessionId, ReservationEntry.CARD_ACTION));
+            receptionTokens.issue(sessionId, ReservationActions.CARD));
         assertThat(resultFromEntry).isInstanceOf(ReservationConfirmationResult.Rejected.class);
         assertThat(((ReservationConfirmationResult.Rejected) resultFromEntry).reason())
             .isEqualTo(ReservationConfirmationResult.Reason.DEPARTURE_UNAVAILABLE);
@@ -631,7 +634,7 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
         String sessionId = flow.session().getValue();
         ReservationConfirmationResult resultFromEntry = entry.confirmCard(sessionId, flow.memberId(),
             validBooking(flow), "ephemeral-card-token-duplicate",
-            receptionTokens.issue(sessionId, ReservationEntry.CARD_ACTION));
+            receptionTokens.issue(sessionId, ReservationActions.CARD));
         assertThat(resultFromEntry).isInstanceOf(ReservationConfirmationResult.Rejected.class);
         assertThat(((ReservationConfirmationResult.Rejected) resultFromEntry).reason())
             .isEqualTo(ReservationConfirmationResult.Reason.HOLD_UNAVAILABLE);
@@ -661,7 +664,7 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
         String sessionId = flow.session().getValue();
         ReservationConfirmationResult repeated = entry.confirmCard(sessionId, flow.memberId(), validBooking(flow),
             "ephemeral-card-token-repeat",
-            receptionTokens.issue(sessionId, ReservationEntry.CARD_ACTION));
+            receptionTokens.issue(sessionId, ReservationActions.CARD));
 
         assertThat(repeated).isInstanceOf(ReservationConfirmationResult.CardPending.class);
         assertThat(gateway.chargeCalls).isEqualTo(1);
@@ -722,7 +725,7 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
         assertThat(entry.cardPaymentBelongsTo(1, "missing-order")).isFalse();
         assertThat(cancelReservationHold.cancelHold(null, 0, 0, null))
             .isInstanceOf(ReservationConfirmationResult.Rejected.class);
-        assertThat(entry.start(null, 0, 0, null, null, false))
+        assertThat(startReservationHold.start(null, 0, 0, null, null, false))
             .isInstanceOf(ReservationEntryResult.Rejected.class);
         assertThat(resumeReservationEntry.resume(null, 0, -1)).isInstanceOf(ReservationEntryResult.Rejected.class);
     }

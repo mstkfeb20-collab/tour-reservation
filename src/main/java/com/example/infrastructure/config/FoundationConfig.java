@@ -9,6 +9,7 @@ import com.example.application.member.MemberWithdrawal;
 import com.example.application.outbound.OutboundPolicy;
 import com.example.application.outbound.OutboundRequests;
 import com.example.application.reservation.ReservationEntry;
+import com.example.application.reservation.StartReservationHold;
 import com.example.application.reservation.ResumeReservationEntry;
 import com.example.application.reservation.CancelReservationHold;
 import com.example.application.reservation.CardReservationSnapshotCodec;
@@ -202,6 +203,15 @@ public class FoundationConfig {
         ObjectMapper objectMapper = objectMappers.getIfAvailable();
         return new HttpCardPaymentGateway(objectMapper == null
             ? new ObjectMapper().findAndRegisterModules() : objectMapper, apiUrl, apiKey);
+    }
+
+    @Bean
+    public StartReservationHold startReservationHold(JdbcReservationEntryStore store, SessionStore sessions,
+                                                     TransactionBoundary tx, RowLocker locker,
+                                                     ReceptionTokens receptionTokens,
+                                                     ReservationParameters parameters, BankCalendar bankCalendar,
+                                                     Clock clock) {
+        return new StartReservationHold(store, sessions, tx, locker, receptionTokens, parameters, bankCalendar, clock);
     }
 
     @Bean

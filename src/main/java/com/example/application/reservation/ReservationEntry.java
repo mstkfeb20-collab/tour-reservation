@@ -46,12 +46,7 @@ import java.util.UUID;
 /** SC-02からの仮押さえ作成と予約入力情報の組み立て。 */
 public final class ReservationEntry {
 
-    public static final String START_ACTION = "RESERVATION_START";
-    public static final String BOOK_ACTION = "RESERVATION_BOOK";
-    public static final String CARD_ACTION = "RESERVATION_CARD";
     private static final String ACTOR_PREFIX = "member:";
-    private static final Duration IDLE_SESSION_LIFETIME = Duration.ofMinutes(30);
-    private static final Duration ABSOLUTE_SESSION_LIFETIME = Duration.ofHours(12);
 
     private final ReservationEntryStore store;
     private final CardPaymentOrderStore paymentOrders;
@@ -92,7 +87,7 @@ public final class ReservationEntry {
             return new ReservationConfirmationResult.Rejected(
                 ReservationConfirmationResult.Reason.INVALID_REQUEST);
         }
-        var result = receptionTokens.execute(sessionId, BOOK_ACTION, receiptToken,
+        var result = receptionTokens.execute(sessionId, ReservationActions.BOOK, receiptToken,
             () -> confirmBankTransferInTransaction(sessionId, memberId, booking));
         return result.orElseGet(() -> new ReservationConfirmationResult.Rejected(
             ReservationConfirmationResult.Reason.REQUEST_ALREADY_USED));
@@ -104,7 +99,7 @@ public final class ReservationEntry {
             || paymentToken.isBlank() || paymentToken.length() > 4096) {
             return rejected(ReservationConfirmationResult.Reason.INVALID_REQUEST);
         }
-        var preparation = receptionTokens.execute(sessionId, CARD_ACTION, receiptToken,
+        var preparation = receptionTokens.execute(sessionId, ReservationActions.CARD, receiptToken,
             () -> prepareCardPayment(sessionId, memberId, booking));
         if (preparation.isEmpty()) {
             return rejected(ReservationConfirmationResult.Reason.REQUEST_ALREADY_USED);
@@ -149,134 +144,6 @@ public final class ReservationEntry {
 
     public ReservationEntryStore.Completion completion(String reservationNo) {
         return store.findCompletion(reservationNo).orElse(null);
-    }
-
-    public ReservationEntryResult start(String sessionId, long memberId, long departureId,
-                                        ReservationParty party, String receiptToken, boolean replaceExisting) {
-        if (sessionId == null || memberId < 1 || departureId < 1 || party == null) {
-            return new ReservationEntryResult.Rejected(ReservationEntryResult.Reason.INVALID_REQUEST, departureId);
-        }
-        try {
-            return tx.required(() -> startInTransaction(
-                sessionId, memberId, departureId, party, receiptToken, replaceExisting));
-        } catch (RequestAlreadyUsed e) {
-            return new ReservationEntryResult.Rejected(
-                ReservationEntryResult.Reason.REQUEST_ALREADY_USED, departureId);
-        } catch (ReplacementFailed e) {
-            return new ReservationEntryResult.Rejected(e.reason, departureId);
-        }
-    }
-
-    private ReservationEntryResult startInTransaction(String sessionId, long memberId, long departureId,
-                                                        ReservationParty party, String receiptToken,
-                                                        boolean replaceExisting) {
-        String sessionHash = SessionIds.hash(sessionId);
-        LockSession locks = new LockSession(locker);
-        if (!locks.lock(new LockKey(LockTarget.MEMBER, memberId))) {
-            return new ReservationEntryResult.Rejected(ReservationEntryResult.Reason.MEMBER_UNAVAILABLE, departureId);
-        }
-        var existingHold = store.findActiveHold(memberId).orElse(null);
-        var departureLocks = new ArrayList<LockKey>();
-        departureLocks.add(new LockKey(LockTarget.DEPARTURE, departureId));
-        if (existingHold != null) {
-            departureLocks.add(new LockKey(LockTarget.DEPARTURE, existingHold.departureId()));
-        }
-        if (!locks.lockAll(departureLocks).isEmpty()) {
-            return new ReservationEntryResult.Rejected(ReservationEntryResult.Reason.DEPARTURE_UNAVAILABLE,
-                departureId);
-        }
-        SessionStore.LockedSession session = sessions.lockForRequest(sessionHash).orElse(null);
-        if (session == null) {
-            return new ReservationEntryResult.Rejected(ReservationEntryResult.Reason.SESSION_EXPIRED, departureId);
-        }
-        if (session.status() != SessionStatus.ACTIVE || !Long.valueOf(memberId).equals(session.memberId())) {
-            return new ReservationEntryResult.Rejected(ReservationEntryResult.Reason.SESSION_EXPIRED, departureId);
-        }
-        var expiredReason = SessionPolicy.expiredReason(session.lastActivityAt(), session.createdAt(), session.dbNow());
-        if (expiredReason != null) {
-            sessions.end(sessionHash, expiredReason, "visitor");
-            return new ReservationEntryResult.Rejected(ReservationEntryResult.Reason.SESSION_EXPIRED, departureId);
-        }
-
-        var member = store.findMember(memberId).orElse(null);
-        if (member == null || !member.active()) {
-            return new ReservationEntryResult.Rejected(
-                ReservationEntryResult.Reason.MEMBER_UNAVAILABLE, departureId);
-        }
-        var departure = store.findDeparture(departureId).orElse(null);
-        int previouslyHeldSeats = existingHold != null && existingHold.departureId() == departureId
-            ? existingHold.adultSeats() + existingHold.childSeats() : 0;
-        LocalDate today = BusinessTime.today(clock);
-        if (departure == null || departure.status() == DepartureStatus.DEPARTURE_CANCELLED
-            || today.isAfter(parameters.bookingCutoff(departure.departureDate()))
-            || departure.remainingSeats() + previouslyHeldSeats < party.seats()) {
-            return new ReservationEntryResult.Rejected(
-                ReservationEntryResult.Reason.DEPARTURE_UNAVAILABLE, departureId);
-        }
-
-        ParticipantType memberType;
-        try {
-            memberType = ParticipantType.atDeparture(member.birthDate(), departure.departureDate());
-        } catch (IllegalArgumentException e) {
-            return new ReservationEntryResult.Rejected(ReservationEntryResult.Reason.INVALID_REQUEST, departureId);
-        }
-        if (party.count(memberType) == 0) {
-            return new ReservationEntryResult.Rejected(ReservationEntryResult.Reason.INVALID_REQUEST, departureId);
-        }
-        ReservationPrice price;
-        try {
-            price = ReservationPrice.calculate(departure.adultPrice(), departure.childPrice(), party);
-        } catch (IllegalArgumentException e) {
-            return new ReservationEntryResult.Rejected(ReservationEntryResult.Reason.INVALID_REQUEST, departureId);
-        }
-        if (existingHold != null && !replaceExisting) {
-            if (!ReservationHold.from(existingHold.inPayment()).canRelease()) {
-                return new ReservationEntryResult.Rejected(
-                    ReservationEntryResult.Reason.MEMBER_HOLD_EXISTS, departureId);
-            }
-            var oldDeparture = store.findDeparture(existingHold.departureId()).orElse(null);
-            if (oldDeparture != null) {
-                return new ReservationEntryResult.ExistingHold(
-                    departureId, party, oldDeparture.tourName(), oldDeparture.departureDate());
-            }
-            return new ReservationEntryResult.Rejected(
-                ReservationEntryResult.Reason.MEMBER_HOLD_EXISTS, departureId);
-        }
-        if (existingHold != null) {
-            if (!ReservationHold.from(existingHold.inPayment()).canRelease() || !locks.lock(new LockKey(LockTarget.HOLD,
-                    existingHold.reservationHoldId()))) {
-                return new ReservationEntryResult.Rejected(
-                    ReservationEntryResult.Reason.MEMBER_HOLD_EXISTS, departureId);
-            }
-            var currentHold = store.findActiveHold(memberId).orElse(null);
-            if (currentHold == null || currentHold.reservationHoldId() != existingHold.reservationHoldId()
-                || !ReservationHold.from(currentHold.inPayment()).canRelease()
-                || !store.releaseHold(existingHold.reservationHoldId(), ACTOR_PREFIX + memberId)
-                || !store.restoreSeats(existingHold.departureId(),
-                    existingHold.adultSeats() + existingHold.childSeats(), ACTOR_PREFIX + memberId)) {
-                throw new ReplacementFailed(ReservationEntryResult.Reason.MEMBER_HOLD_EXISTS);
-            }
-        }
-        if (!store.takeSeats(departureId, party.seats(), ACTOR_PREFIX + memberId)) {
-            if (existingHold != null) {
-                throw new ReplacementFailed(ReservationEntryResult.Reason.SEATS_UNAVAILABLE);
-            }
-            return new ReservationEntryResult.Rejected(
-                ReservationEntryResult.Reason.SEATS_UNAVAILABLE, departureId);
-        }
-        Instant expiresAt = session.lastActivityAt().plus(IDLE_SESSION_LIFETIME);
-        Instant absoluteExpiry = session.createdAt().plus(ABSOLUTE_SESSION_LIFETIME);
-        if (absoluteExpiry.isBefore(expiresAt)) {
-            expiresAt = absoluteExpiry;
-        }
-        long holdId = store.createHold(memberId, departureId, party, sessionHash, expiresAt,
-            ACTOR_PREFIX + memberId);
-
-        if (!receptionTokens.consume(sessionId, START_ACTION, receiptToken)) {
-            throw new RequestAlreadyUsed();
-        }
-        return new ReservationEntryView(store, parameters, bankCalendar, clock)
-            .started(holdId, expiresAt, member, memberType, departure, party, price);
     }
 
     private CardPreparation prepareCardPayment(String sessionId, long memberId, ReservationBooking booking) {
@@ -734,17 +601,6 @@ public final class ReservationEntry {
             case NO_ACCOUNT -> MessageId.E_00006.id();
             case AVAILABLE -> null;
         };
-    }
-
-    private static final class RequestAlreadyUsed extends RuntimeException {
-    }
-
-    private static final class ReplacementFailed extends RuntimeException {
-        private final ReservationEntryResult.Reason reason;
-
-        private ReplacementFailed(ReservationEntryResult.Reason reason) {
-            this.reason = reason;
-        }
     }
 
     private record CardPreparation(CardPaymentOrderStore.Order order, ReservationConfirmationResult result) {

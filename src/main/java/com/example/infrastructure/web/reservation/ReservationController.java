@@ -1,6 +1,8 @@
 package com.example.infrastructure.web.reservation;
 
 import com.example.application.reservation.ReservationEntry;
+import com.example.application.reservation.ReservationActions;
+import com.example.application.reservation.StartReservationHold;
 import com.example.application.reservation.ResumeReservationEntry;
 import com.example.application.reservation.CancelReservationHold;
 import com.example.application.reservation.ReservationEntryResult;
@@ -41,6 +43,7 @@ public class ReservationController {
     private static final String CONFIRMATION_SIGNATURE_PURPOSE = "RESERVATION_CONFIRM";
 
     private final ReservationEntry entry;
+    private final StartReservationHold startReservationHold;
     private final CancelReservationHold cancelReservationHold;
     private final ResumeReservationEntry resumeReservationEntry;
     private final VisitorSession visitors;
@@ -50,13 +53,15 @@ public class ReservationController {
     private final SmtpMailOutboundSender.Settings mailSettings;
     private final String cardWidgetUrl;
 
-    public ReservationController(ReservationEntry entry, CancelReservationHold cancelReservationHold,
+    public ReservationController(ReservationEntry entry, StartReservationHold startReservationHold,
+                                 CancelReservationHold cancelReservationHold,
                                  ResumeReservationEntry resumeReservationEntry,
                                  VisitorSession visitors, ReceptionTokens receptionTokens,
                                  CsrfTokens confirmationSignatures, MemberDataAuthorization authorization,
                                  SmtpMailOutboundSender.Settings mailSettings,
                                  @Value("${app.payment.widget-url:https://payment.invalid/widget}") String cardWidgetUrl) {
         this.entry = entry;
+        this.startReservationHold = startReservationHold;
         this.cancelReservationHold = cancelReservationHold;
         this.resumeReservationEntry = resumeReservationEntry;
         this.visitors = visitors;
@@ -108,7 +113,7 @@ public class ReservationController {
             return "reservation/unavailable";
         }
 
-        ReservationEntryResult result = entry.start(visitor.sessionId(), visitor.memberId(),
+        ReservationEntryResult result = startReservationHold.start(visitor.sessionId(), visitor.memberId(),
             parsedDepartureId.getAsLong(), party.get(), receiptToken, replaceExisting);
         if (result instanceof ReservationEntryResult.ExistingHold existingHold) {
             model.addAttribute("existingHold", existingHold);
@@ -199,7 +204,7 @@ public class ReservationController {
                 receptionTokens.issue(visitor.sessionId(), CONFIRM_ACTION), formValues, fieldErrors);
         }
         String action = accepted.get().paymentMethod() == PaymentMethod.BANK_TRANSFER
-            ? ReservationEntry.BOOK_ACTION : ReservationEntry.CARD_ACTION;
+            ? ReservationActions.BOOK : ReservationActions.CARD;
         return showConfirmation(model, response, visitor, accepted.get(),
             receptionTokens.issue(visitor.sessionId(), action), null, null, null, null);
     }
@@ -236,14 +241,14 @@ public class ReservationController {
                 confirmation.contact(), confirmation.paymentMethod(), confirmation.reservation().paymentDeadline());
             return showConfirmation(model, response, visitor, current, null,
                 bankTransferMessage(unavailable.messageId()), null,
-                receptionTokens.issue(visitor.sessionId(), ReservationEntry.CARD_ACTION),
+                receptionTokens.issue(visitor.sessionId(), ReservationActions.CARD),
                 receptionTokens.issue(visitor.sessionId(), CancelReservationHold.ACTION));
         }
         if (result instanceof ReservationConfirmationResult.TermsChanged) {
             Confirmation updated = new Confirmation(confirmation.reservation(), confirmation.participants(),
                 confirmation.contact(), confirmation.paymentMethod(), confirmation.reservation().paymentDeadline());
             return showConfirmation(model, response, visitor, updated,
-                receptionTokens.issue(visitor.sessionId(), ReservationEntry.BOOK_ACTION),
+                receptionTokens.issue(visitor.sessionId(), ReservationActions.BOOK),
                 "振込支払期限が変わりました。内容を確認して、もう一度同意してください。", null, null, null);
         }
         ReservationConfirmationResult.Rejected rejected = (ReservationConfirmationResult.Rejected) result;
@@ -266,7 +271,7 @@ public class ReservationController {
         }
         if (!"true".equals(values.getFirst("termsAgreed"))) {
             return showConfirmation(model, response, visitor, confirmation,
-                receptionTokens.issue(visitor.sessionId(), ReservationEntry.CARD_ACTION), null,
+                receptionTokens.issue(visitor.sessionId(), ReservationActions.CARD), null,
                 "旅行条件書への同意が必要です。", null, null);
         }
         return showCardEntry(model, response, visitor, confirmation, null);
@@ -330,7 +335,7 @@ public class ReservationController {
         Confirmation transfer = new Confirmation(confirmation.reservation(), confirmation.participants(),
             confirmation.contact(), PaymentMethod.BANK_TRANSFER, confirmation.reservation().paymentDeadline());
         return showConfirmation(model, response, visitor, transfer,
-            receptionTokens.issue(visitor.sessionId(), ReservationEntry.BOOK_ACTION), null, null, null, null);
+            receptionTokens.issue(visitor.sessionId(), ReservationActions.BOOK), null, null, null, null);
     }
 
     private String showCardEntry(Model model, HttpServletResponse response, VisitorSession.Current visitor,
@@ -338,7 +343,7 @@ public class ReservationController {
         model.addAttribute("confirmation", confirmation);
         model.addAttribute("confirmationSignature", confirmationSignatures.sign(visitor.sessionId(),
             CONFIRMATION_SIGNATURE_PURPOSE, signatureContent(confirmation)));
-        model.addAttribute("receiptToken", receptionTokens.issue(visitor.sessionId(), ReservationEntry.CARD_ACTION));
+        model.addAttribute("receiptToken", receptionTokens.issue(visitor.sessionId(), ReservationActions.CARD));
         model.addAttribute("csrfToken", visitors.csrfToken(visitor));
         model.addAttribute("cardErrorMessage", error);
         model.addAttribute("cardWidgetUrl", cardWidgetUrl);
