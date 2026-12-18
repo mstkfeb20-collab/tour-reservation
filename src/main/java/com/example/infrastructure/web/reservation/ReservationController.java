@@ -1,6 +1,7 @@
 package com.example.infrastructure.web.reservation;
 
-import com.example.application.reservation.ReservationEntry;
+import com.example.application.reservation.ConfirmCardReservation;
+import com.example.application.reservation.CheckCardReservationPayment;
 import com.example.application.reservation.ConfirmBankReservation;
 import com.example.application.reservation.GetReservationCompletion;
 import com.example.application.reservation.ReservationActions;
@@ -44,7 +45,8 @@ public class ReservationController {
     private static final String CONFIRM_ACTION = "RESERVATION_CONFIRM";
     private static final String CONFIRMATION_SIGNATURE_PURPOSE = "RESERVATION_CONFIRM";
 
-    private final ReservationEntry entry;
+    private final ConfirmCardReservation confirmCardReservation;
+    private final CheckCardReservationPayment checkCardReservationPayment;
     private final ConfirmBankReservation confirmBankReservation;
     private final GetReservationCompletion getReservationCompletion;
     private final StartReservationHold startReservationHold;
@@ -57,7 +59,9 @@ public class ReservationController {
     private final SmtpMailOutboundSender.Settings mailSettings;
     private final String cardWidgetUrl;
 
-    public ReservationController(ReservationEntry entry, ConfirmBankReservation confirmBankReservation,
+    public ReservationController(ConfirmCardReservation confirmCardReservation,
+                                 CheckCardReservationPayment checkCardReservationPayment,
+                                 ConfirmBankReservation confirmBankReservation,
                                  GetReservationCompletion getReservationCompletion,
                                  StartReservationHold startReservationHold,
                                  CancelReservationHold cancelReservationHold,
@@ -66,7 +70,8 @@ public class ReservationController {
                                  CsrfTokens confirmationSignatures, MemberDataAuthorization authorization,
                                  SmtpMailOutboundSender.Settings mailSettings,
                                  @Value("${app.payment.widget-url:https://payment.invalid/widget}") String cardWidgetUrl) {
-        this.entry = entry;
+        this.confirmCardReservation = confirmCardReservation;
+        this.checkCardReservationPayment = checkCardReservationPayment;
         this.confirmBankReservation = confirmBankReservation;
         this.getReservationCompletion = getReservationCompletion;
         this.startReservationHold = startReservationHold;
@@ -301,7 +306,7 @@ public class ReservationController {
         if (!"true".equals(values.getFirst("termsAgreed"))) {
             return showCardEntry(model, response, visitor, confirmation, "旅行条件書への同意が必要です。");
         }
-        ReservationConfirmationResult result = entry.confirmCard(visitor.sessionId(), visitor.memberId(),
+        ReservationConfirmationResult result = confirmCardReservation.confirm(visitor.sessionId(), visitor.memberId(),
             booking(confirmation), values.getFirst("paymentToken"), values.getFirst("_receiptToken"));
         return cardResponse(result, model, response, visitor, confirmation);
     }
@@ -320,7 +325,7 @@ public class ReservationController {
             return unavailable(model, response, visitor, "この照会はすでに受け付けています。画面を更新してください。");
         }
         ReservationConfirmationResult result =
-            entry.checkCardPayment(visitor.sessionId(), visitor.memberId(), accepted.get());
+            checkCardReservationPayment.check(visitor.sessionId(), visitor.memberId(), accepted.get());
         return cardResponse(result, model, response, visitor, null);
     }
 
@@ -408,7 +413,7 @@ public class ReservationController {
                                  jakarta.servlet.http.HttpServletRequest request, HttpServletResponse response,
                                  Model model) {
         VisitorSession.Current visitor = visitors.resolve(request, response);
-        if (!entry.cardPaymentBelongsTo(visitor.memberId(), paymentOrderNo)) {
+        if (!checkCardReservationPayment.belongsTo(visitor.memberId(), paymentOrderNo)) {
             return unavailable(model, response, visitor, MessageId.E_00001.text());
         }
         model.addAttribute("paymentOrderNo", paymentOrderNo);

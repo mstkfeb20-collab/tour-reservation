@@ -1,51 +1,27 @@
 package com.example.application.reservation;
 
-import com.example.application.session.ReceptionTokens;
 import com.example.application.outbound.OutboundMailPayload;
 import com.example.application.outbound.OutboundRequests;
 import com.example.application.tx.TransactionBoundary;
-import com.example.domain.code.DepartureStatus;
-import com.example.domain.code.PaymentOrderStatus;
-import com.example.domain.code.ParticipantType;
 import com.example.domain.code.PaymentMethod;
-import com.example.domain.code.SessionStatus;
+import com.example.domain.code.PaymentOrderStatus;
 import com.example.domain.lock.LockKey;
 import com.example.domain.lock.LockSession;
 import com.example.domain.lock.LockTarget;
 import com.example.domain.lock.RowLocker;
-import com.example.domain.message.MessageId;
 import com.example.domain.outbound.NewOutboundRequest;
-import com.example.domain.payment.CardPaymentOutcome;
 import com.example.domain.payment.CardPaymentOrderRules;
-import com.example.domain.reservation.CardReservationEligibility;
-import com.example.domain.reservation.ReservationConfirmationTerms;
-import com.example.domain.reservation.ReservationEntryStore;
-import com.example.domain.reservation.ReservationHold;
-import com.example.domain.reservation.ReservationNumbers;
-import com.example.domain.reservation.ReservationParameters;
-import com.example.domain.reservation.ReservationParty;
-import com.example.domain.reservation.ReservationParticipants;
-import com.example.domain.reservation.ReservationPrice;
+import com.example.domain.payment.CardPaymentOutcome;
 import com.example.domain.reservation.CardPaymentGateway;
 import com.example.domain.reservation.CardPaymentOrderStore;
-import com.example.domain.session.SessionIds;
-import com.example.domain.session.SessionPolicy;
-import com.example.domain.session.SessionStore;
-import com.example.domain.time.BankCalendar;
-import com.example.domain.time.BusinessTime;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
+import com.example.domain.reservation.CardReservationEligibility;
+import com.example.domain.reservation.ReservationEntryStore;
+import com.example.domain.reservation.ReservationNumbers;
+import com.example.domain.reservation.ReservationParticipants;
 import java.time.Clock;
-import java.time.Duration;
-import java.time.Instant;
-import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 
-/** SC-02からの仮押さえ作成と予約入力情報の組み立て。 */
-public final class ReservationEntry {
-
+public final class ConfirmCardReservation {
     private static final String ACTOR_PREFIX = "member:";
 
     private final ReservationEntryStore store;
@@ -53,80 +29,52 @@ public final class ReservationEntry {
     private final CardPaymentGateway paymentGateway;
     private final CardReservationSnapshotCodec snapshotCodec;
     private final PrepareCardReservation prepareCardReservation;
-    private final SessionStore sessions;
     private final OutboundRequests outbound;
     private final TransactionBoundary tx;
     private final RowLocker locker;
-    private final ReceptionTokens receptionTokens;
-    private final ReservationParameters parameters;
-    private final BankCalendar bankCalendar;
     private final Clock clock;
 
-    public ReservationEntry(ReservationEntryStore store, CardPaymentOrderStore paymentOrders,
-                            CardPaymentGateway paymentGateway, CardReservationSnapshotCodec snapshotCodec,
-                            PrepareCardReservation prepareCardReservation, SessionStore sessions,
-                            OutboundRequests outbound,
-                            TransactionBoundary tx,
-                            RowLocker locker, ReceptionTokens receptionTokens, ReservationParameters parameters,
-                            BankCalendar bankCalendar, Clock clock) {
+    public ConfirmCardReservation(ReservationEntryStore store, CardPaymentOrderStore paymentOrders,
+                                  CardPaymentGateway paymentGateway, CardReservationSnapshotCodec snapshotCodec,
+                                  PrepareCardReservation prepareCardReservation, OutboundRequests outbound,
+                                  TransactionBoundary tx, RowLocker locker, Clock clock) {
         this.store = store;
         this.paymentOrders = paymentOrders;
         this.paymentGateway = paymentGateway;
         this.snapshotCodec = snapshotCodec;
         this.prepareCardReservation = prepareCardReservation;
-        this.sessions = sessions;
         this.outbound = outbound;
         this.tx = tx;
         this.locker = locker;
-        this.receptionTokens = receptionTokens;
-        this.parameters = parameters;
-        this.bankCalendar = bankCalendar;
         this.clock = clock;
     }
 
-    public ReservationConfirmationResult confirmCard(String sessionId, long memberId, ReservationBooking booking,
-                                                       String paymentToken, String receiptToken) {
-        if (sessionId == null || memberId < 1 || booking == null || paymentToken == null
-            || paymentToken.isBlank() || paymentToken.length() > 4096) {
-            return rejected(ReservationConfirmationResult.Reason.INVALID_REQUEST);
-        }
+    public ReservationConfirmationResult confirm(String sessionId, long memberId, ReservationBooking booking,
+                                                   String paymentToken, String receiptToken) {
         PrepareCardReservation.Prepared prepared =
             prepareCardReservation.prepare(sessionId, memberId, booking, paymentToken, receiptToken);
         if (prepared.order() == null) {
             return prepared.result();
         }
-        CardPaymentGateway.Result result = chargeAndInquire(prepared.order(), paymentToken);
-        return handleCardResult(prepared.order().paymentOrderNo(), result);
+        return handleCardResult(prepared.order().paymentOrderNo(), chargeAndInquire(prepared.order(), paymentToken));
     }
 
-    public ReservationConfirmationResult checkCardPayment(String sessionId, long memberId, String paymentOrderNo) {
-        if (sessionId == null || memberId < 1 || paymentOrderNo == null || paymentOrderNo.isBlank()) {
-            return rejected(ReservationConfirmationResult.Reason.INVALID_REQUEST);
-        }
-        CardPaymentOrderStore.Order order = paymentOrders.find(paymentOrderNo).orElse(null);
-        if (order == null) {
-            return rejected(ReservationConfirmationResult.Reason.HOLD_UNAVAILABLE);
-        }
-        CardReservationSnapshot snapshot = snapshotCodec.decode(order.reservationInput());
-        if (snapshot.memberId() != memberId) {
-            return rejected(ReservationConfirmationResult.Reason.MEMBER_UNAVAILABLE);
-        }
-        return switch (CardPaymentOrderRules.nextAction(order.status(), order.reservationId(), order.reservationNo())) {
-            case COMPLETED -> new ReservationConfirmationResult.Completed(order.reservationNo());
-            case CANCELLED -> new ReservationConfirmationResult.CardCancelled();
-            case FAILED -> new ReservationConfirmationResult.CardFailed(paymentOrderNo);
-            case CANCEL_UNRESERVED -> cancelUnreservedCardPayment(order);
-            case INQUIRE -> handleCardResult(paymentOrderNo, inquire(paymentOrderNo));
-        };
+    public ReservationConfirmationResult inquireAndHandle(String paymentOrderNo) {
+        return handleCardResult(paymentOrderNo, inquire(paymentOrderNo));
     }
 
-    public boolean cardPaymentBelongsTo(long memberId, String paymentOrderNo) {
-        if (memberId < 1 || paymentOrderNo == null || paymentOrderNo.isBlank()) {
-            return false;
+    public ReservationConfirmationResult cancelUnreservedCardPayment(CardPaymentOrderStore.Order order) {
+        CardPaymentGateway.Result result;
+        try {
+            tx.requireNoTransaction();
+            result = paymentGateway.cancel(order.paymentOrderNo(), order.cardPaymentNo(), order.amount());
+        } catch (RuntimeException e) {
+            result = new CardPaymentGateway.Result(CardPaymentGateway.Status.UNKNOWN, null, null);
         }
-        return paymentOrders.find(paymentOrderNo)
-            .map(order -> snapshotCodec.decode(order.reservationInput()).memberId() == memberId)
-            .orElse(false);
+        if (result != null && result.status() == CardPaymentGateway.Status.CANCELLED) {
+            return completeCardCancellation(order.paymentOrderNo());
+        }
+        return new ReservationConfirmationResult.CardPending(order.paymentOrderNo());
     }
 
     private CardPaymentGateway.Result chargeAndInquire(CardPaymentOrderStore.Order order, String paymentToken) {
@@ -205,11 +153,7 @@ public final class ReservationEntry {
                     clock.instant(), actor);
                 return CardFinalization.cancel(withCardPaymentNo(order, cardPaymentNo));
             }
-            List<ReservationEntryStore.Participant> participants = booking.participants().stream()
-                .map(p -> new ReservationEntryStore.Participant(p.order(), p.type(), p.lastName(), p.firstName(),
-                    p.lastNameKana(), p.firstNameKana(), p.gender(), p.birthDate()))
-                .toList();
-            store.createParticipants(reservation.reservationId(), participants, actor);
+            store.createParticipants(reservation.reservationId(), participants(booking), actor);
             store.createPaidCardPayment(reservation.reservationId(), order.amount(), paymentOrderNo, cardPaymentNo,
                 clock.instant(), actor);
             if (!paymentOrders.updateResult(paymentOrderNo, PaymentOrderStatus.SUCCEEDED, cardPaymentNo,
@@ -238,20 +182,6 @@ public final class ReservationEntry {
         return cancelUnreservedCardPayment(finalization.order());
     }
 
-    private ReservationConfirmationResult cancelUnreservedCardPayment(CardPaymentOrderStore.Order order) {
-        CardPaymentGateway.Result result;
-        try {
-            tx.requireNoTransaction();
-            result = paymentGateway.cancel(order.paymentOrderNo(), order.cardPaymentNo(), order.amount());
-        } catch (RuntimeException e) {
-            result = new CardPaymentGateway.Result(CardPaymentGateway.Status.UNKNOWN, null, null);
-        }
-        if (result != null && result.status() == CardPaymentGateway.Status.CANCELLED) {
-            return completeCardCancellation(order.paymentOrderNo());
-        }
-        return new ReservationConfirmationResult.CardPending(order.paymentOrderNo());
-    }
-
     private ReservationConfirmationResult completeCardCancellation(String paymentOrderNo) {
         return tx.required(() -> {
             CardPaymentOrderStore.Order order = lockCardOrder(paymentOrderNo);
@@ -266,10 +196,10 @@ public final class ReservationEntry {
                 var hold = store.findActiveHoldById(order.reservationHoldId()).orElse(null);
                 if (hold != null && hold.inPayment()) {
                     int seats = hold.adultSeats() + hold.childSeats();
-                    if (!store.setHoldInPayment(hold.reservationHoldId(), false,
-                            ACTOR_PREFIX + snapshotCodec.decode(order.reservationInput()).memberId())
+                    String actor = ACTOR_PREFIX + snapshotCodec.decode(order.reservationInput()).memberId();
+                    if (!store.setHoldInPayment(hold.reservationHoldId(), false, actor)
                         || !store.releaseHoldAndRestoreSeats(hold.reservationHoldId(), hold.departureId(), seats,
-                            ACTOR_PREFIX + snapshotCodec.decode(order.reservationInput()).memberId())) {
+                            actor)) {
                         throw new IllegalStateException("取消済み決済の仮押さえを解放できませんでした");
                     }
                 }

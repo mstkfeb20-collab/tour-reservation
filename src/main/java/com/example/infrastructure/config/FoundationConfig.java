@@ -8,10 +8,11 @@ import com.example.application.member.MemberProfileChange;
 import com.example.application.member.MemberWithdrawal;
 import com.example.application.outbound.OutboundPolicy;
 import com.example.application.outbound.OutboundRequests;
+import com.example.application.reservation.ConfirmCardReservation;
 import com.example.application.reservation.ConfirmBankReservation;
+import com.example.application.reservation.CheckCardReservationPayment;
 import com.example.application.reservation.PrepareCardReservation;
 import com.example.application.reservation.GetReservationCompletion;
-import com.example.application.reservation.ReservationEntry;
 import com.example.application.reservation.StartReservationHold;
 import com.example.application.reservation.ResumeReservationEntry;
 import com.example.application.reservation.CancelReservationHold;
@@ -257,17 +258,22 @@ public class FoundationConfig {
     }
 
     @Bean
-    public ReservationEntry reservationEntry(JdbcReservationEntryStore store,
-                                               CardPaymentOrderStore paymentOrders,
-                                               CardPaymentGateway paymentGateway,
-                                               CardReservationSnapshotCodec snapshotCodec,
-                                               PrepareCardReservation prepareCardReservation, SessionStore sessions,
-                                               OutboundRequests outbound, TransactionBoundary tx, RowLocker locker,
-                                               ReceptionTokens receptionTokens,
-                                               ReservationParameters parameters, BankCalendar bankCalendar,
-                                               Clock clock) {
-        return new ReservationEntry(store, paymentOrders, paymentGateway, snapshotCodec, prepareCardReservation,
-            sessions, outbound, tx, locker, receptionTokens, parameters, bankCalendar, clock);
+    public ConfirmCardReservation confirmCardReservation(JdbcReservationEntryStore store,
+                                                         CardPaymentOrderStore paymentOrders,
+                                                         CardPaymentGateway paymentGateway,
+                                                         CardReservationSnapshotCodec snapshotCodec,
+                                                         PrepareCardReservation prepareCardReservation,
+                                                         OutboundRequests outbound, TransactionBoundary tx,
+                                                         RowLocker locker, Clock clock) {
+        return new ConfirmCardReservation(store, paymentOrders, paymentGateway, snapshotCodec, prepareCardReservation,
+            outbound, tx, locker, clock);
+    }
+
+    @Bean
+    public CheckCardReservationPayment checkCardReservationPayment(CardPaymentOrderStore paymentOrders,
+                                                                  CardReservationSnapshotCodec snapshotCodec,
+                                                                  ConfirmCardReservation confirmCardReservation) {
+        return new CheckCardReservationPayment(paymentOrders, snapshotCodec, confirmCardReservation);
     }
 
     @Bean
