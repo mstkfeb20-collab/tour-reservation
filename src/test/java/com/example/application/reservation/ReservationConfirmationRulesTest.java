@@ -139,6 +139,27 @@ class ReservationConfirmationRulesTest {
     }
 
     @Test
+    @Tag("S-26-006/D-15001/1")
+    void bankConfirmationLocksRowsInCommonOrderAndConsumesTokenLast() {
+        Fixture f = new Fixture();
+        when(f.store.availableAccountIds()).thenReturn(List.of(1L));
+        when(f.store.accountAvailable(1L)).thenReturn(false);
+
+        assertThat(f.confirm()).isEqualTo(new ReservationConfirmationResult.TransferUnavailable("E-00010"));
+
+        var order = inOrder(f.locker, f.sessions, f.store, f.tokens);
+        order.verify(f.locker).lock(new LockKey(LockTarget.MEMBER, 1));
+        order.verify(f.locker).lock(new LockKey(LockTarget.DEPARTURE, 2));
+        order.verify(f.locker).lock(new LockKey(LockTarget.SESSION, SessionIds.hash(SESSION)));
+        order.verify(f.sessions).lockForRequest(SessionIds.hash(SESSION));
+        order.verify(f.locker).lock(new LockKey(LockTarget.HOLD, 3));
+        order.verify(f.store).availableAccountIds();
+        order.verify(f.locker).lock(new LockKey(LockTarget.VIRTUAL_ACCOUNT, 1));
+        order.verify(f.store).accountAvailable(1L);
+        order.verify(f.tokens).consume(anyString(), anyString(), anyString());
+    }
+
+    @Test
     @Tag("S-22-006/D-06003/3")
     @DisplayName("確定中に会員・出発日・セッション・仮押さえの行を取得できなければ成立させない")
     void refusesWhenRowsCannotBeLocked() {
@@ -171,7 +192,7 @@ class ReservationConfirmationRulesTest {
     @DisplayName("期限が変わった場合は前の同意のまま振込予約を成立させない")
     void changedPaymentDeadlineRequiresReconfirmation() {
         Fixture f = new Fixture();
-        assertThat(f.entry.confirmBankTransfer(SESSION, 1, f.booking(TODAY), TOKEN))
+        assertThat(f.bank.confirmBankTransfer(SESSION, 1, f.booking(TODAY), TOKEN))
             .isEqualTo(new ReservationConfirmationResult.TermsChanged());
     }
 
@@ -288,10 +309,9 @@ class ReservationConfirmationRulesTest {
         LocalDate date = TODAY.plusDays(21);
         f.departure(date, DepartureStatus.RECRUITING);
         BankCalendar holidays = new BankCalendar(d -> !d.isBefore(TODAY.minusDays(10)));
-        ReservationEntry entry = new ReservationEntry(f.store, f.paymentOrders, f.paymentGateway, f.snapshotCodec,
-            f.sessions, null, f.tx, f.locker, new ReceptionTokens(f.tokens, f.tx), PARAMETERS, holidays,
-            Clock.fixed(NOW, ZoneId.of("Asia/Tokyo")));
-        assertThat(entry.confirmBankTransfer(SESSION, 1, f.booking(TODAY), TOKEN))
+        ConfirmBankReservation bank = new ConfirmBankReservation(f.store, f.sessions, null, f.locker,
+            new ReceptionTokens(f.tokens, f.tx), PARAMETERS, holidays, Clock.fixed(NOW, ZoneId.of("Asia/Tokyo")));
+        assertThat(bank.confirmBankTransfer(SESSION, 1, f.booking(TODAY), TOKEN))
             .isEqualTo(new ReservationConfirmationResult.TransferUnavailable("E-00012"));
         verify(f.store, never()).releaseHoldAndRestoreSeats(anyLong(), anyLong(), anyInt(), anyString());
     }
@@ -319,7 +339,7 @@ class ReservationConfirmationRulesTest {
             Fixture f = new Fixture();
             ReservationBooking booking = new ReservationBooking(3, 2, PARTY, CONTACT,
                 PARAMETERS.paymentDeadline(TODAY, DEPARTURE, CALENDAR), List.of(changed));
-            assertThat(f.entry.confirmBankTransfer(SESSION, 1, booking, TOKEN))
+            assertThat(f.bank.confirmBankTransfer(SESSION, 1, booking, TOKEN))
                 .isEqualTo(rejected(ReservationConfirmationResult.Reason.INVALID_REQUEST));
         }
     }
@@ -341,7 +361,7 @@ class ReservationConfirmationRulesTest {
                 3, 2, 1, 1, SessionIds.hash(SESSION), NOW.plusSeconds(600), false)));
             ReservationBooking booking = new ReservationBooking(3, 2, new ReservationParty(1, 1, 0), CONTACT,
                 PARAMETERS.paymentDeadline(TODAY, DEPARTURE, CALENDAR), List.of(member, child));
-            assertThat(f.entry.confirmBankTransfer(SESSION, 1, booking, TOKEN))
+            assertThat(f.bank.confirmBankTransfer(SESSION, 1, booking, TOKEN))
                 .isEqualTo(rejected(ReservationConfirmationResult.Reason.INVALID_REQUEST));
         }
     }
@@ -372,16 +392,12 @@ class ReservationConfirmationRulesTest {
 
     private static final class Fixture {
         final ReservationEntryStore store = mock(ReservationEntryStore.class);
-        final CardPaymentOrderStore paymentOrders = mock(CardPaymentOrderStore.class);
-        final CardPaymentGateway paymentGateway = mock(CardPaymentGateway.class);
-        final CardReservationSnapshotCodec snapshotCodec = mock(CardReservationSnapshotCodec.class);
         final SessionStore sessions = mock(SessionStore.class);
         final ReceptionTokenStore tokens = mock(ReceptionTokenStore.class);
         final RowLocker locker = mock(RowLocker.class);
         final FakeTransactionBoundary tx = new FakeTransactionBoundary();
-        final ReservationEntry entry = new ReservationEntry(store, paymentOrders, paymentGateway, snapshotCodec,
-            sessions, null, tx, locker, new ReceptionTokens(tokens, tx), PARAMETERS, CALENDAR,
-            Clock.fixed(NOW, ZoneId.of("Asia/Tokyo")));
+        final ConfirmBankReservation bank = new ConfirmBankReservation(store, sessions, null, locker,
+            new ReceptionTokens(tokens, tx), PARAMETERS, CALENDAR, Clock.fixed(NOW, ZoneId.of("Asia/Tokyo")));
         final CancelReservationHold cancel = new CancelReservationHold(
             store, sessions, locker, new ReceptionTokens(tokens, tx));
 
@@ -412,7 +428,7 @@ class ReservationConfirmationRulesTest {
         }
 
         ReservationConfirmationResult confirm() {
-            return entry.confirmBankTransfer(SESSION, 1,
+            return bank.confirmBankTransfer(SESSION, 1,
                 booking(PARAMETERS.paymentDeadline(TODAY, DEPARTURE, CALENDAR)), TOKEN);
         }
     }

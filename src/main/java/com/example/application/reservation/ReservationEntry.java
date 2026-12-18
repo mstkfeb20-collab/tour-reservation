@@ -81,18 +81,6 @@ public final class ReservationEntry {
         this.clock = clock;
     }
 
-    public ReservationConfirmationResult confirmBankTransfer(String sessionId, long memberId,
-                                                              ReservationBooking booking, String receiptToken) {
-        if (sessionId == null || memberId < 1 || booking == null) {
-            return new ReservationConfirmationResult.Rejected(
-                ReservationConfirmationResult.Reason.INVALID_REQUEST);
-        }
-        var result = receptionTokens.execute(sessionId, ReservationActions.BOOK, receiptToken,
-            () -> confirmBankTransferInTransaction(sessionId, memberId, booking));
-        return result.orElseGet(() -> new ReservationConfirmationResult.Rejected(
-            ReservationConfirmationResult.Reason.REQUEST_ALREADY_USED));
-    }
-
     public ReservationConfirmationResult confirmCard(String sessionId, long memberId, ReservationBooking booking,
                                                        String paymentToken, String receiptToken) {
         if (sessionId == null || memberId < 1 || booking == null || paymentToken == null
@@ -432,137 +420,6 @@ public final class ReservationEntry {
             cardPaymentNo, order.reservationInput(), order.reservationNo());
     }
 
-    private ReservationConfirmationResult confirmBankTransferInTransaction(String sessionId, long memberId,
-                                                                            ReservationBooking booking) {
-        String actor = ACTOR_PREFIX + memberId;
-        var initialHold = store.findActiveHold(memberId).orElse(null);
-        if (initialHold == null || initialHold.reservationHoldId() != booking.reservationHoldId()
-            || initialHold.departureId() != booking.departureId()) {
-            return rejected(ReservationConfirmationResult.Reason.HOLD_UNAVAILABLE);
-        }
-        String sessionHash = SessionIds.hash(sessionId);
-        LockSession locks = new LockSession(locker);
-        if (!locks.lock(new LockKey(LockTarget.MEMBER, memberId))) {
-            return rejected(ReservationConfirmationResult.Reason.MEMBER_UNAVAILABLE);
-        }
-        if (!locks.lock(new LockKey(LockTarget.DEPARTURE, initialHold.departureId()))) {
-            return rejected(ReservationConfirmationResult.Reason.DEPARTURE_UNAVAILABLE);
-        }
-        if (!locks.lock(new LockKey(LockTarget.SESSION, sessionHash))) {
-            return rejected(ReservationConfirmationResult.Reason.SESSION_EXPIRED);
-        }
-        SessionStore.LockedSession session = sessions.lockForRequest(sessionHash).orElse(null);
-        if (!activeMemberSession(session, memberId)) {
-            return rejected(ReservationConfirmationResult.Reason.SESSION_EXPIRED);
-        }
-        var expiredReason = SessionPolicy.expiredReason(session.lastActivityAt(), session.createdAt(), session.dbNow());
-        if (expiredReason != null) {
-            sessions.end(sessionHash, expiredReason, "visitor");
-            return rejected(ReservationConfirmationResult.Reason.SESSION_EXPIRED);
-        }
-        if (!locks.lock(new LockKey(LockTarget.HOLD, initialHold.reservationHoldId()))) {
-            return rejected(ReservationConfirmationResult.Reason.HOLD_UNAVAILABLE);
-        }
-        var hold = store.findActiveHold(memberId).orElse(null);
-        if (hold == null || hold.reservationHoldId() != initialHold.reservationHoldId()
-            || hold.departureId() != booking.departureId()
-            || !ReservationHold.from(hold.inPayment()).canStartPayment()
-            || hold.adultSeats() != booking.party().adults() || hold.childSeats() != booking.party().children()
-            || hold.sessionHash() == null
-            || !MessageDigest.isEqual(sessionHash.getBytes(StandardCharsets.US_ASCII),
-                hold.sessionHash().getBytes(StandardCharsets.US_ASCII))) {
-            return rejected(ReservationConfirmationResult.Reason.HOLD_UNAVAILABLE);
-        }
-        var member = store.findMember(memberId).orElse(null);
-        if (member == null || !member.active()) {
-            return rejected(ReservationConfirmationResult.Reason.MEMBER_UNAVAILABLE);
-        }
-        var departure = store.findDeparture(hold.departureId()).orElse(null);
-        if (departure == null) {
-            return rejected(ReservationConfirmationResult.Reason.DEPARTURE_UNAVAILABLE);
-        }
-        if (!hold.expiresAt().isAfter(session.dbNow())) {
-            releaseHold(hold, actor);
-            return rejected(ReservationConfirmationResult.Reason.SESSION_EXPIRED);
-        }
-        LocalDate today = BusinessTime.today(clock);
-        if (departure.status() == DepartureStatus.DEPARTURE_CANCELLED
-            || today.isAfter(parameters.bookingCutoff(departure.departureDate()))) {
-            releaseHold(hold, actor);
-            return rejected(ReservationConfirmationResult.Reason.DEPARTURE_UNAVAILABLE);
-        }
-        if (!bookingMatchesMemberAndDeparture(booking, member, departure)) {
-            return rejected(ReservationConfirmationResult.Reason.INVALID_REQUEST);
-        }
-        LocalDate paymentDueDate = parameters.paymentDeadline(today, departure.departureDate(), bankCalendar);
-        var terms = ReservationConfirmationTerms.evaluate(today, paymentDueDate,
-            !today.isAfter(parameters.bankTransferCutoff(departure.departureDate())), true);
-        if (terms != ReservationConfirmationTerms.AVAILABLE) {
-            return transferUnavailable(transferError(terms));
-        }
-        if (!paymentDueDate.equals(booking.confirmedPaymentDeadline())) {
-            return new ReservationConfirmationResult.TermsChanged();
-        }
-
-        Long virtualAccountId = lockAvailableAccount(locks);
-        if (virtualAccountId == null) {
-            return transferUnavailable(MessageId.E_00010.id());
-        }
-        ReservationPrice price = ReservationPrice.calculate(departure.adultPrice(), departure.childPrice(),
-            booking.party());
-        ReservationEntryStore.Reservation reservation = null;
-        for (int attempt = 0; attempt < 5 && reservation == null; attempt++) {
-            reservation = store.createReservation(ReservationNumbers.generate(), memberId, departure.departureId(),
-                booking.party(), price.yen(), booking.contact(), PaymentMethod.BANK_TRANSFER, paymentDueDate, actor)
-                .orElse(null);
-        }
-        if (reservation == null) {
-            return rejected(ReservationConfirmationResult.Reason.RESERVATION_NUMBER_UNAVAILABLE);
-        }
-
-        List<ReservationEntryStore.Participant> participants = booking.participants().stream()
-            .map(p -> new ReservationEntryStore.Participant(p.order(), p.type(), p.lastName(), p.firstName(),
-                p.lastNameKana(), p.firstNameKana(), p.gender(), p.birthDate()))
-            .toList();
-        store.createParticipants(reservation.reservationId(), participants, actor);
-        store.createUnpaidPayment(reservation.reservationId(), price.yen(), actor);
-        if (!store.assignVirtualAccount(virtualAccountId, reservation.reservationId(), clock.instant(), actor)
-            || !store.convertHold(hold.reservationHoldId(), actor)) {
-            throw new IllegalStateException("予約・口座・仮押さえを一括確定できませんでした");
-        }
-        var completion = store.findCompletion(reservation.reservationNo())
-            .orElseThrow(() -> new IllegalStateException("予約完了情報が見つかりません"));
-        var representative = booking.participants().stream()
-            .min(java.util.Comparator.comparingInt(ReservationBooking.Participant::order))
-            .orElseThrow(() -> new IllegalStateException("予約代表者が見つかりません"));
-        outbound.record(NewOutboundRequest.mail("reservation-confirmed:" + reservation.reservationId(),
-            OutboundMailPayload.json("template", "M-00003", "reservationId", reservation.reservationId(),
-                "to", booking.contact().email(), "representativeName",
-                representative.lastName() + representative.firstName(), "reservationNo", reservation.reservationNo(),
-                "tourName", departure.tourName(), "departureDate", departure.departureDate().toString(),
-                "participantCount", booking.party().totalParticipants(), "totalPrice", price.yen(),
-                "accountNumber", completion.accountNumber(), "paymentDueDate",
-                completion.paymentDueDate().toString())), actor);
-        return new ReservationConfirmationResult.Completed(reservation.reservationNo());
-    }
-
-    private Long lockAvailableAccount(LockSession locks) {
-        for (long accountId : store.availableAccountIds()) {
-            if (locks.lock(new LockKey(LockTarget.VIRTUAL_ACCOUNT, accountId))
-                && store.accountAvailable(accountId)) {
-                return accountId;
-            }
-        }
-        return null;
-    }
-
-    private void releaseHold(ReservationEntryStore.ActiveHold hold, String actor) {
-        int seats = hold.adultSeats() + hold.childSeats();
-        if (!store.releaseHoldAndRestoreSeats(hold.reservationHoldId(), hold.departureId(), seats, actor)) {
-            throw new IllegalStateException("仮押さえの解放と残席の復元を一括実行できませんでした");
-        }
-    }
-
     private static boolean bookingMatchesMemberAndDeparture(ReservationBooking booking,
                                                              ReservationEntryStore.Member member,
                                                              ReservationEntryStore.Departure departure) {
@@ -588,19 +445,6 @@ public final class ReservationEntry {
 
     private static ReservationConfirmationResult rejected(ReservationConfirmationResult.Reason reason) {
         return new ReservationConfirmationResult.Rejected(reason);
-    }
-
-    private static ReservationConfirmationResult transferUnavailable(String messageId) {
-        return new ReservationConfirmationResult.TransferUnavailable(messageId);
-    }
-
-    private static String transferError(ReservationConfirmationTerms terms) {
-        return switch (terms) {
-            case SELECTION_CLOSED -> MessageId.E_00011.id();
-            case DEADLINE_PASSED -> MessageId.E_00012.id();
-            case NO_ACCOUNT -> MessageId.E_00006.id();
-            case AVAILABLE -> null;
-        };
     }
 
     private record CardPreparation(CardPaymentOrderStore.Order order, ReservationConfirmationResult result) {

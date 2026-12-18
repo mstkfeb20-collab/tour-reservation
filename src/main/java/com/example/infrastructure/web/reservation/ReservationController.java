@@ -1,6 +1,7 @@
 package com.example.infrastructure.web.reservation;
 
 import com.example.application.reservation.ReservationEntry;
+import com.example.application.reservation.ConfirmBankReservation;
 import com.example.application.reservation.ReservationActions;
 import com.example.application.reservation.StartReservationHold;
 import com.example.application.reservation.ResumeReservationEntry;
@@ -43,6 +44,7 @@ public class ReservationController {
     private static final String CONFIRMATION_SIGNATURE_PURPOSE = "RESERVATION_CONFIRM";
 
     private final ReservationEntry entry;
+    private final ConfirmBankReservation confirmBankReservation;
     private final StartReservationHold startReservationHold;
     private final CancelReservationHold cancelReservationHold;
     private final ResumeReservationEntry resumeReservationEntry;
@@ -53,7 +55,8 @@ public class ReservationController {
     private final SmtpMailOutboundSender.Settings mailSettings;
     private final String cardWidgetUrl;
 
-    public ReservationController(ReservationEntry entry, StartReservationHold startReservationHold,
+    public ReservationController(ReservationEntry entry, ConfirmBankReservation confirmBankReservation,
+                                 StartReservationHold startReservationHold,
                                  CancelReservationHold cancelReservationHold,
                                  ResumeReservationEntry resumeReservationEntry,
                                  VisitorSession visitors, ReceptionTokens receptionTokens,
@@ -61,6 +64,7 @@ public class ReservationController {
                                  SmtpMailOutboundSender.Settings mailSettings,
                                  @Value("${app.payment.widget-url:https://payment.invalid/widget}") String cardWidgetUrl) {
         this.entry = entry;
+        this.confirmBankReservation = confirmBankReservation;
         this.startReservationHold = startReservationHold;
         this.cancelReservationHold = cancelReservationHold;
         this.resumeReservationEntry = resumeReservationEntry;
@@ -230,7 +234,7 @@ public class ReservationController {
         }
 
         ReservationBooking booking = booking(confirmation);
-        ReservationConfirmationResult result = entry.confirmBankTransfer(
+        ReservationConfirmationResult result = confirmBankReservation.confirmBankTransfer(
             visitor.sessionId(), visitor.memberId(), booking, receiptToken);
         if (result instanceof ReservationConfirmationResult.Completed completed) {
             noStore(response);

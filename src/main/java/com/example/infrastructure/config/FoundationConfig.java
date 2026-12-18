@@ -8,6 +8,7 @@ import com.example.application.member.MemberProfileChange;
 import com.example.application.member.MemberWithdrawal;
 import com.example.application.outbound.OutboundPolicy;
 import com.example.application.outbound.OutboundRequests;
+import com.example.application.reservation.ConfirmBankReservation;
 import com.example.application.reservation.ReservationEntry;
 import com.example.application.reservation.StartReservationHold;
 import com.example.application.reservation.ResumeReservationEntry;
@@ -225,6 +226,16 @@ public class FoundationConfig {
     public CancelReservationHold cancelReservationHold(JdbcReservationEntryStore store, SessionStore sessions,
                                                         RowLocker locker, ReceptionTokens receptionTokens) {
         return new CancelReservationHold(store, sessions, locker, receptionTokens);
+    }
+
+    @Bean
+    public ConfirmBankReservation confirmBankReservation(JdbcReservationEntryStore store, SessionStore sessions,
+                                                         OutboundRequests outbound, RowLocker locker,
+                                                         ReceptionTokens receptionTokens,
+                                                         ReservationParameters parameters, BankCalendar bankCalendar,
+                                                         Clock clock) {
+        return new ConfirmBankReservation(store, sessions, outbound, locker, receptionTokens, parameters,
+            bankCalendar, clock);
     }
 
     @Bean
