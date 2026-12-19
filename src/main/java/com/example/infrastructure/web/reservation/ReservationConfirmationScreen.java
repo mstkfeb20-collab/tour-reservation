@@ -26,8 +26,7 @@ import org.springframework.util.MultiValueMap;
 @Component
 final class ReservationConfirmationScreen {
 
-    protected static final String CONFIRM_ACTION = "RESERVATION_CONFIRM";
-    protected static final String CONFIRMATION_SIGNATURE_PURPOSE = "RESERVATION_CONFIRM";
+    private static final String CONFIRMATION_SIGNATURE_PURPOSE = "RESERVATION_CONFIRM";
 
     private final ResumeReservationEntry resumeReservationEntry;
     private final CsrfTokens confirmationSignatures;
@@ -47,9 +46,7 @@ final class ReservationConfirmationScreen {
                                     String consentError, String cardReceiptToken, String cancelReceiptToken) {
         model.addAttribute("confirmation", confirmation);
         model.addAttribute("receiptToken", receiptToken);
-        model.addAttribute("confirmationSignature", confirmationSignatures.sign(
-            visitor.sessionId(), CONFIRMATION_SIGNATURE_PURPOSE,
-            ReservationScreenFormat.signatureContent(confirmation)));
+        model.addAttribute("confirmationSignature", sign(visitor, confirmation));
         model.addAttribute("transferUnavailableMessage", transferError);
         model.addAttribute("consentError", consentError);
         model.addAttribute("cardErrorMessage", null);
@@ -60,6 +57,16 @@ final class ReservationConfirmationScreen {
         screenCommon.addHeader(model, visitor);
         screenCommon.noStore(response);
         return "reservation/confirm";
+    }
+
+    String sign(VisitorSession.Current visitor, Confirmation confirmation) {
+        return confirmationSignatures.sign(visitor.sessionId(), CONFIRMATION_SIGNATURE_PURPOSE,
+            ReservationScreenFormat.signatureContent(confirmation));
+    }
+
+    boolean isValidSignature(VisitorSession.Current visitor, Confirmation confirmation, String signature) {
+        return confirmationSignatures.isValidSignature(visitor.sessionId(), CONFIRMATION_SIGNATURE_PURPOSE,
+            ReservationScreenFormat.signatureContent(confirmation), signature);
     }
 
     protected Confirmation submittedConfirmation(VisitorSession.Current visitor, MultiValueMap<String, String> values,

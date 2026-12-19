@@ -12,7 +12,6 @@ import com.example.domain.code.PaymentMethod;
 import com.example.domain.message.MessageId;
 import com.example.domain.reservation.ReservationContact;
 import com.example.domain.reservation.ReservationParty;
-import com.example.domain.security.CsrfTokens;
 import com.example.infrastructure.web.MemberRequired;
 import com.example.infrastructure.web.VisitorSession;
 import com.example.infrastructure.web.reservation.ReservationConfirmationScreen.Confirmation;
@@ -30,25 +29,22 @@ import org.springframework.web.bind.annotation.RequestParam;
 @Controller
 public final class ReservationConfirmationController {
     private static final String CONFIRM_ACTION = "RESERVATION_CONFIRM";
-    private static final String CONFIRMATION_SIGNATURE_PURPOSE = "RESERVATION_CONFIRM";
     private final ConfirmBankReservation confirmBankReservation;
     private final ResumeReservationEntry resumeReservationEntry;
     private final VisitorSession visitors;
     private final ReceptionTokens receptionTokens;
-    private final CsrfTokens confirmationSignatures;
     private final ReservationScreenCommon screenCommon;
     private final ReservationInputScreen inputScreen;
     private final ReservationConfirmationScreen confirmationScreen;
 
     public ReservationConfirmationController(ConfirmBankReservation confirmBankReservation,
         ResumeReservationEntry resumeReservationEntry, VisitorSession visitors, ReceptionTokens receptionTokens,
-        CsrfTokens confirmationSignatures, ReservationScreenCommon screenCommon, ReservationInputScreen inputScreen,
+        ReservationScreenCommon screenCommon, ReservationInputScreen inputScreen,
         ReservationConfirmationScreen confirmationScreen) {
         this.confirmBankReservation = confirmBankReservation;
         this.resumeReservationEntry = resumeReservationEntry;
         this.visitors = visitors;
         this.receptionTokens = receptionTokens;
-        this.confirmationSignatures = confirmationSignatures;
         this.screenCommon = screenCommon;
         this.inputScreen = inputScreen;
         this.confirmationScreen = confirmationScreen;
@@ -118,8 +114,7 @@ public final class ReservationConfirmationController {
         Confirmation confirmation = confirmationScreen.submittedConfirmation(visitor, values, fieldErrors);
         if (confirmation == null || !fieldErrors.isEmpty()
             || confirmation.paymentMethod() != PaymentMethod.BANK_TRANSFER
-            || !confirmationSignatures.isValidSignature(visitor.sessionId(), CONFIRMATION_SIGNATURE_PURPOSE,
-                ReservationScreenFormat.signatureContent(confirmation), values.getFirst("_confirmationSignature"))) {
+            || !confirmationScreen.isValidSignature(visitor, confirmation, values.getFirst("_confirmationSignature"))) {
             return screenCommon.unavailable(model, response, visitor, MessageId.E_00001.text());
         }
         String receiptToken = values.getFirst("_receiptToken");

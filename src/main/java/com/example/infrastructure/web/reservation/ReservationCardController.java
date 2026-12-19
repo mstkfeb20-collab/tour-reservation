@@ -8,7 +8,6 @@ import com.example.application.reservation.ReservationBooking;
 import com.example.application.reservation.ReservationConfirmationResult;
 import com.example.domain.code.PaymentMethod;
 import com.example.domain.message.MessageId;
-import com.example.domain.security.CsrfTokens;
 import com.example.infrastructure.web.MemberRequired;
 import com.example.infrastructure.web.VisitorSession;
 import com.example.infrastructure.web.reservation.ReservationConfirmationScreen.Confirmation;
@@ -24,26 +23,23 @@ import org.springframework.web.bind.annotation.RequestParam;
 
 @Controller
 public final class ReservationCardController {
-    private static final String CONFIRMATION_SIGNATURE_PURPOSE = "RESERVATION_CONFIRM";
     private final ConfirmCardReservation confirmCardReservation;
     private final CheckCardReservationPayment checkCardReservationPayment;
     private final VisitorSession visitors;
     private final ReceptionTokens receptionTokens;
-    private final CsrfTokens confirmationSignatures;
     private final ReservationScreenCommon screenCommon;
     private final ReservationConfirmationScreen confirmationScreen;
     private final String cardWidgetUrl;
 
     public ReservationCardController(ConfirmCardReservation confirmCardReservation,
         CheckCardReservationPayment checkCardReservationPayment, VisitorSession visitors, ReceptionTokens receptionTokens,
-        CsrfTokens confirmationSignatures, ReservationScreenCommon screenCommon,
+        ReservationScreenCommon screenCommon,
         ReservationConfirmationScreen confirmationScreen,
         @Value("${app.payment.widget-url:https://payment.invalid/widget}") String cardWidgetUrl) {
         this.confirmCardReservation = confirmCardReservation;
         this.checkCardReservationPayment = checkCardReservationPayment;
         this.visitors = visitors;
         this.receptionTokens = receptionTokens;
-        this.confirmationSignatures = confirmationSignatures;
         this.screenCommon = screenCommon;
         this.confirmationScreen = confirmationScreen;
         this.cardWidgetUrl = allowedCardWidgetUrl(cardWidgetUrl);
@@ -67,8 +63,7 @@ public final class ReservationCardController {
     private String showCardEntry(Model model, HttpServletResponse response, VisitorSession.Current visitor,
                                  Confirmation confirmation, String error) {
         model.addAttribute("confirmation", confirmation);
-        model.addAttribute("confirmationSignature", confirmationSignatures.sign(visitor.sessionId(),
-            CONFIRMATION_SIGNATURE_PURPOSE, ReservationScreenFormat.signatureContent(confirmation)));
+        model.addAttribute("confirmationSignature", confirmationScreen.sign(visitor, confirmation));
         model.addAttribute("receiptToken", receptionTokens.issue(visitor.sessionId(), ReservationActions.CARD));
         model.addAttribute("csrfToken", visitors.csrfToken(visitor));
         model.addAttribute("cardErrorMessage", error);
@@ -132,8 +127,7 @@ public final class ReservationCardController {
         Map<String, String> errors = new LinkedHashMap<>();
         Confirmation confirmation = confirmationScreen.submittedConfirmation(visitor, values, errors);
         if (confirmation == null || !errors.isEmpty() || confirmation.paymentMethod() != PaymentMethod.CARD
-            || !confirmationSignatures.isValidSignature(visitor.sessionId(), CONFIRMATION_SIGNATURE_PURPOSE,
-                ReservationScreenFormat.signatureContent(confirmation), values.getFirst("_confirmationSignature"))) {
+            || !confirmationScreen.isValidSignature(visitor, confirmation, values.getFirst("_confirmationSignature"))) {
             return screenCommon.unavailable(model, response, visitor, MessageId.E_00001.text());
         }
         if (!"true".equals(values.getFirst("termsAgreed"))) {
@@ -153,8 +147,7 @@ public final class ReservationCardController {
         Map<String, String> errors = new LinkedHashMap<>();
         Confirmation confirmation = confirmationScreen.submittedConfirmation(visitor, values, errors);
         if (confirmation == null || !errors.isEmpty() || confirmation.paymentMethod() != PaymentMethod.CARD
-            || !confirmationSignatures.isValidSignature(visitor.sessionId(), CONFIRMATION_SIGNATURE_PURPOSE,
-                ReservationScreenFormat.signatureContent(confirmation), values.getFirst("_confirmationSignature"))) {
+            || !confirmationScreen.isValidSignature(visitor, confirmation, values.getFirst("_confirmationSignature"))) {
             return screenCommon.unavailable(model, response, visitor, MessageId.E_00001.text());
         }
         if (!"true".equals(values.getFirst("termsAgreed"))) {
@@ -194,9 +187,7 @@ public final class ReservationCardController {
         Map<String, String> errors = new LinkedHashMap<>();
         Confirmation confirmation = confirmationScreen.submittedConfirmation(visitor, values, errors);
         if (confirmation == null || !errors.isEmpty() || confirmation.paymentMethod() != PaymentMethod.CARD
-            || !confirmationSignatures.isValidSignature(visitor.sessionId(), CONFIRMATION_SIGNATURE_PURPOSE,
-                ReservationScreenFormat.signatureContent(confirmation),
-                values.getFirst("_confirmationSignature"))
+            || !confirmationScreen.isValidSignature(visitor, confirmation, values.getFirst("_confirmationSignature"))
             || !"true".equals(values.getFirst("termsAgreed"))
             || !confirmation.reservation().bankTransferAvailable()) {
             return screenCommon.unavailable(model, response, visitor, MessageId.E_00001.text());
