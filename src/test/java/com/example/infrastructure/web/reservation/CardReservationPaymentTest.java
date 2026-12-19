@@ -836,7 +836,7 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
     }
 
     private static String allowedWidgetUrl(String value) {
-        return ReservationControllerSupport.allowedCardWidgetUrl(value);
+        return ReservationCardController.allowedCardWidgetUrl(value);
     }
 
     private MvcResult submitCard(String body, Cookie session, String token) throws Exception {

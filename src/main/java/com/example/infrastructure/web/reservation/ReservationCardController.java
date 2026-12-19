@@ -10,6 +10,7 @@ import com.example.infrastructure.web.VisitorSession;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.util.MultiValueMap;
@@ -18,8 +19,84 @@ import org.springframework.web.bind.annotation.RequestParam;
 
 @Controller
 public final class ReservationCardController extends ReservationControllerSupport {
-    public ReservationCardController(ReservationControllerDependencies dependencies) {
+    private final String cardWidgetUrl;
+
+    public ReservationCardController(ReservationControllerDependencies dependencies,
+        @Value("${app.payment.widget-url:https://payment.invalid/widget}") String cardWidgetUrl) {
         super(dependencies);
+        this.cardWidgetUrl = allowedCardWidgetUrl(cardWidgetUrl);
+    }
+
+    static String allowedCardWidgetUrl(String value) {
+        java.net.URI uri = java.net.URI.create(value);
+        String host = uri.getHost();
+        String normalizedHost = host == null ? null : host.replace("[", "").replace("]", "");
+        boolean localTest = normalizedHost != null && (normalizedHost.equals("localhost")
+            || normalizedHost.equals("127.0.0.1") || normalizedHost.equals("::1"));
+        boolean reservedDummy = normalizedHost != null && normalizedHost.endsWith(".invalid");
+        if ((!localTest && !reservedDummy) || (localTest
+            ? !("http".equals(uri.getScheme()) || "https".equals(uri.getScheme()))
+            : !"https".equals(uri.getScheme())) || uri.getUserInfo() != null) {
+            throw new IllegalArgumentException("カード入力部品のURLは .invalid または localhost に限ります");
+        }
+        return uri.toString();
+    }
+
+    private String showCardEntry(Model model, HttpServletResponse response, VisitorSession.Current visitor,
+                                 Confirmation confirmation, String error) {
+        model.addAttribute("confirmation", confirmation);
+        model.addAttribute("confirmationSignature", confirmationSignatures.sign(visitor.sessionId(),
+            CONFIRMATION_SIGNATURE_PURPOSE, ReservationScreenFormat.signatureContent(confirmation)));
+        model.addAttribute("receiptToken", receptionTokens.issue(visitor.sessionId(), ReservationActions.CARD));
+        model.addAttribute("csrfToken", visitors.csrfToken(visitor));
+        model.addAttribute("cardErrorMessage", error);
+        model.addAttribute("cardWidgetUrl", cardWidgetUrl);
+        model.addAttribute("cancellationTerms",
+            ReservationScreenFormat.cancellationTerms(confirmation.reservation().tourType()));
+        addHeader(model, visitor);
+        noStore(response);
+        return "reservation/card";
+    }
+
+    private String cardResponse(ReservationConfirmationResult result, Model model, HttpServletResponse response,
+                                VisitorSession.Current visitor, Confirmation confirmation) {
+        if (result instanceof ReservationConfirmationResult.Completed completed) {
+            noStore(response);
+            return "redirect:/reservations/completed/" + completed.reservationNo();
+        }
+        if (result instanceof ReservationConfirmationResult.CardFailed) {
+            if (confirmation != null) {
+                return showCardEntry(model, response, visitor, confirmation,
+                    "カード決済が完了しませんでした。カード情報を再入力するか、振込に切り替えてください。");
+            }
+            model.addAttribute("resultMessage", "カード決済が完了しませんでした。予約は成立していません。");
+            model.addAttribute("loggedIn", true);
+            addHeader(model, visitor);
+            noStore(response);
+            return "reservation/card-result";
+        }
+        if (result instanceof ReservationConfirmationResult.CardPending pending) {
+            model.addAttribute("paymentOrderNo", pending.paymentOrderNo());
+            try {
+                model.addAttribute("statusReceiptToken",
+                    receptionTokens.issue(visitor.sessionId(), "CARD_STATUS"));
+                model.addAttribute("loggedIn", true);
+                addHeader(model, visitor);
+            } catch (RuntimeException e) {
+                noStore(response);
+                return "redirect:/reservations/card/status/" + pending.paymentOrderNo();
+            }
+            noStore(response);
+            return "reservation/card-pending";
+        }
+        if (result instanceof ReservationConfirmationResult.CardCancelled) {
+            model.addAttribute("resultMessage", "催行中止または退会のため予約は成立せず、カード決済を全額取り消しました。");
+            model.addAttribute("loggedIn", false);
+            noStore(response);
+            return "reservation/card-result";
+        }
+        ReservationConfirmationResult.Rejected rejected = (ReservationConfirmationResult.Rejected) result;
+        return unavailable(model, response, visitor, confirmationRejectionMessage(rejected.reason()));
     }
 
     @MemberRequired
