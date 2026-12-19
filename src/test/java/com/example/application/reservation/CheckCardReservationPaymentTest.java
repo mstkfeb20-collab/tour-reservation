@@ -52,13 +52,8 @@ class CheckCardReservationPaymentTest {
         var snapshot = new CardReservationSnapshot(1, booking);
         var member = new ReservationEntryStore.Member(1, "山田", "太郎", "ヤマダ", "タロウ",
             LocalDate.of(1990, 1, 1), Gender.MALE, "09012345678", "a@example.com", true);
-        var prepare = new PrepareCardReservation(store, orders, codec, mock(SessionStore.class), locker,
-            new ReceptionTokens(mock(ReceptionTokenStore.class), tx),
-            new ReservationParameters(10, 21, 7, 15, 14), Clock.fixed(
-                java.time.Instant.parse("2026-12-01T10:00:00Z"), ZoneId.of("Asia/Tokyo")));
-        var confirm = new ConfirmCardReservation(store, orders, gateway, codec, prepare, null, tx, locker,
-            Clock.systemUTC());
-        var check = new CheckCardReservationPayment(orders, codec, confirm);
+        var results = new CardPaymentResultProcessor(store, orders, gateway, codec, null, tx, locker, Clock.systemUTC());
+        var check = new CheckCardReservationPayment(orders, codec, results);
         when(orders.find("order-1")).thenReturn(Optional.of(order));
         when(codec.decode("snapshot")).thenReturn(snapshot);
         when(gateway.inquire("order-1"))

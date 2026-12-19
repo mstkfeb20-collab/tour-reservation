@@ -6,14 +6,14 @@ import com.example.domain.reservation.CardPaymentOrderStore;
 public final class CheckCardReservationPayment {
     private final CardPaymentOrderStore paymentOrders;
     private final CardReservationSnapshotCodec snapshotCodec;
-    private final ConfirmCardReservation confirmCardReservation;
+    private final CardPaymentResultProcessor results;
 
     public CheckCardReservationPayment(CardPaymentOrderStore paymentOrders,
                                        CardReservationSnapshotCodec snapshotCodec,
-                                       ConfirmCardReservation confirmCardReservation) {
+                                       CardPaymentResultProcessor results) {
         this.paymentOrders = paymentOrders;
         this.snapshotCodec = snapshotCodec;
-        this.confirmCardReservation = confirmCardReservation;
+        this.results = results;
     }
 
     public ReservationConfirmationResult check(String sessionId, long memberId, String paymentOrderNo) {
@@ -32,8 +32,8 @@ public final class CheckCardReservationPayment {
             case COMPLETED -> new ReservationConfirmationResult.Completed(order.reservationNo());
             case CANCELLED -> new ReservationConfirmationResult.CardCancelled();
             case FAILED -> new ReservationConfirmationResult.CardFailed(paymentOrderNo);
-            case CANCEL_UNRESERVED -> confirmCardReservation.cancelUnreservedCardPayment(order);
-            case INQUIRE -> confirmCardReservation.inquireAndHandle(paymentOrderNo);
+            case CANCEL_UNRESERVED -> results.cancelUnreservedCardPayment(order);
+            case INQUIRE -> results.inquireAndHandle(paymentOrderNo);
         };
     }
 

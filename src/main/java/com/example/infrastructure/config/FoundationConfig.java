@@ -9,6 +9,7 @@ import com.example.application.member.MemberWithdrawal;
 import com.example.application.outbound.OutboundPolicy;
 import com.example.application.outbound.OutboundRequests;
 import com.example.application.reservation.ConfirmCardReservation;
+import com.example.application.reservation.CardPaymentResultProcessor;
 import com.example.application.reservation.ConfirmBankReservation;
 import com.example.application.reservation.CheckCardReservationPayment;
 import com.example.application.reservation.PrepareCardReservation;
@@ -258,22 +259,28 @@ public class FoundationConfig {
     }
 
     @Bean
-    public ConfirmCardReservation confirmCardReservation(JdbcReservationEntryStore store,
+    public CardPaymentResultProcessor cardPaymentResultProcessor(JdbcReservationEntryStore store,
                                                          CardPaymentOrderStore paymentOrders,
                                                          CardPaymentGateway paymentGateway,
                                                          CardReservationSnapshotCodec snapshotCodec,
-                                                         PrepareCardReservation prepareCardReservation,
                                                          OutboundRequests outbound, TransactionBoundary tx,
                                                          RowLocker locker, Clock clock) {
-        return new ConfirmCardReservation(store, paymentOrders, paymentGateway, snapshotCodec, prepareCardReservation,
+        return new CardPaymentResultProcessor(store, paymentOrders, paymentGateway, snapshotCodec,
             outbound, tx, locker, clock);
+    }
+
+    @Bean
+    public ConfirmCardReservation confirmCardReservation(PrepareCardReservation prepareCardReservation,
+                                                         CardPaymentGateway paymentGateway, TransactionBoundary tx,
+                                                         CardPaymentResultProcessor results) {
+        return new ConfirmCardReservation(prepareCardReservation, paymentGateway, tx, results);
     }
 
     @Bean
     public CheckCardReservationPayment checkCardReservationPayment(CardPaymentOrderStore paymentOrders,
                                                                   CardReservationSnapshotCodec snapshotCodec,
-                                                                  ConfirmCardReservation confirmCardReservation) {
-        return new CheckCardReservationPayment(paymentOrders, snapshotCodec, confirmCardReservation);
+                                                                  CardPaymentResultProcessor results) {
+        return new CheckCardReservationPayment(paymentOrders, snapshotCodec, results);
     }
 
     @Bean
