@@ -68,14 +68,21 @@ KINDS = {
 }
 
 
-def fingerprint(design):
-    """設計書（S-*.md）の中身の指紋。ID設計.md・Excel は含めない（機能一覧を直しただけで点検し直しにならないように）"""
+def fingerprint(design, legacy=False):
+    """設計書（S-*.md）の中身の指紋。ID設計.md・Excel は含めない（機能一覧を直しただけで点検し直しにならないように）。
+    「（案）」の印は含めない（人が（案）を確かめて印を外しただけで、点検し直しにならないように。中身を変えたら変わる）"""
     h = hashlib.sha1()
     for inst, name in sorted(catalog.design_files(design).items()):
         h.update(name.encode())
         with open(os.path.join(design, name), "rb") as fp:
-            h.update(fp.read())
+            data = fp.read()
+            h.update(data if legacy else data.replace("（案）".encode("utf-8"), b""))
     return h.hexdigest()[:12]
+
+
+def same_design(recorded, design):
+    """記録の指紋が今の設計書と同じか。v0.36.0 より前の記録（（案）の印を含めて取った指紋）も同じとみなす"""
+    return recorded in (fingerprint(design), fingerprint(design, legacy=True))
 
 
 def read_record(path):
@@ -113,8 +120,9 @@ def pending_proposals(design):
         _, lines, _ = catalog.parse_design(open(os.path.join(design, name), encoding="utf-8").read())
         for _, num, text, under in lines:
             it = cat.items.get(under) or {}
-            if num is not None and text.startswith("（案）") and it.get("業務承認") == "要":
-                out.append((catalog.line_id(inst, under, num), it.get("設計項目", ""), text[len("（案）"):].strip()))
+            if num is not None and "（案）" in text and it.get("業務承認") == "要":
+                # 行の頭でも途中でも（「…（年1回）（案）: …」のように文の途中に置いた（案）も見逃さない）
+                out.append((catalog.line_id(inst, under, num), it.get("設計項目", ""), text.replace("（案）", "", 1).strip()))
     return out
 
 
@@ -168,7 +176,7 @@ def stamp(root, design, kind="整合", diff_base=None):
     if began is None:
         print(f"WARN  点検を始めたときの指紋がありません（begin{' --kind 技術' if kind == '技術' else ''} を点検の前に実行する）。"
               "点検した設計書と今の設計書が同じかを確かめられません", file=sys.stderr)
-    elif began != now:
+    elif not same_design(began, design):
         sys.exit(f"点検を始めたときと今とで、設計書が違います（始め {began}・今 {now}）。古い設計書を点検したか、点検の途中で設計書が"
                  f"変わりました。記録は付けません。今のブランチの最新で begin からやり直してください")
     lines = [l for l in raw if not l.startswith((HEAD, BEGIN, DIFF))]
@@ -305,7 +313,7 @@ def check(root, design):
                              + ("（技術: 処理・データ・方式が業務の決定を満たし、本番で動き続けるか）" if kind == "技術" else ""),
                              f"点検役 {k['agent']}（スキル {k['skill']}）で点検し、結果の表を {rec} に保存して "
                              f"python3 scripts/design/review_record.py stamp{opt} を実行してください", k["ref"]))
-        elif fp_ != now:
+        elif not same_design(fp_, design):
             problems.append((rec, f"{k['name']}の後に設計書が変わっています",
                              "記録は、点検したときの設計書に対するものです。直した後の設計書は点検されていません",
                              f"点検役 {k['agent']}（スキル {k['skill']}）で点検し直し、記録を書き直して stamp{opt} を実行してください"

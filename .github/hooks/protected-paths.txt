@@ -39,3 +39,4 @@ harness/design-gate.txt
 #
 # --- 案件で追加するもの ---
 harness/secret-allow.txt
+harness/hardcode-allow.txt
