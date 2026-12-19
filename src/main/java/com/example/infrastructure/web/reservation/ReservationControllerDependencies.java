@@ -30,5 +30,6 @@ public record ReservationControllerDependencies(
     MemberDataAuthorization authorization,
     SmtpMailOutboundSender.Settings mailSettings,
     ReservationScreenCommon screenCommon,
+    ReservationInputScreen inputScreen,
     @Value("${app.payment.widget-url:https://payment.invalid/widget}") String cardWidgetUrl) {
 }

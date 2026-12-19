@@ -2,9 +2,12 @@ package com.example.infrastructure.web.reservation;
 
 import com.example.application.reservation.ReservationActions;
 import com.example.application.reservation.ReservationEntryResult;
+import com.example.application.reservation.StartReservationHold;
+import com.example.application.session.ReceptionTokens;
 import com.example.domain.message.MessageId;
 import com.example.domain.reservation.ReservationParty;
 import com.example.infrastructure.web.MemberRequired;
+import com.example.infrastructure.web.VisitorSession;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.List;
 import java.util.Map;
@@ -14,9 +17,22 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.ui.Model;
 
 @Controller
-public final class ReservationInputController extends ReservationControllerSupport {
-    public ReservationInputController(ReservationControllerDependencies dependencies) {
-        super(dependencies);
+public final class ReservationInputController {
+    private static final String CONFIRM_ACTION = "RESERVATION_CONFIRM";
+    private final StartReservationHold startReservationHold;
+    private final VisitorSession visitors;
+    private final ReceptionTokens receptionTokens;
+    private final ReservationInputScreen inputScreen;
+    private final ReservationScreenCommon screenCommon;
+
+    public ReservationInputController(StartReservationHold startReservationHold, VisitorSession visitors,
+                                      ReceptionTokens receptionTokens, ReservationInputScreen inputScreen,
+                                      ReservationScreenCommon screenCommon) {
+        this.startReservationHold = startReservationHold;
+        this.visitors = visitors;
+        this.receptionTokens = receptionTokens;
+        this.inputScreen = inputScreen;
+        this.screenCommon = screenCommon;
     }
 
     @MemberRequired
@@ -40,7 +56,7 @@ public final class ReservationInputController extends ReservationControllerSuppo
             model.addAttribute("loggedIn", true);
             model.addAttribute("csrfToken", visitors.csrfToken(visitor));
             model.addAttribute("logoutReceiptToken", receptionTokens.issue(visitor.sessionId(), "LOGOUT"));
-            noStore(response);
+            screenCommon.noStore(response);
             return "reservation/unavailable";
         }
         ReservationEntryResult result = startReservationHold.start(visitor.sessionId(), visitor.memberId(),
@@ -51,22 +67,22 @@ public final class ReservationInputController extends ReservationControllerSuppo
             model.addAttribute("csrfToken", visitors.csrfToken(visitor));
             model.addAttribute("loggedIn", true);
             model.addAttribute("logoutReceiptToken", receptionTokens.issue(visitor.sessionId(), "LOGOUT"));
-            noStore(response);
+            screenCommon.noStore(response);
             return "reservation/hold-conflict";
         }
         if (result instanceof ReservationEntryResult.Rejected rejected) {
-            model.addAttribute("errorMessage", rejectionMessage(rejected.reason()));
+            model.addAttribute("errorMessage", ReservationControllerSupport.rejectionMessage(rejected.reason()));
             model.addAttribute("errorHeadline", "予約入力を開始できません。");
-            model.addAttribute("errorSummary", List.of(rejectionMessage(rejected.reason())));
+            model.addAttribute("errorSummary", List.of(ReservationControllerSupport.rejectionMessage(rejected.reason())));
             model.addAttribute("loggedIn", true);
             model.addAttribute("csrfToken", visitors.csrfToken(visitor));
             model.addAttribute("logoutReceiptToken", receptionTokens.issue(visitor.sessionId(), "LOGOUT"));
-            noStore(response);
+            screenCommon.noStore(response);
             return "reservation/unavailable";
         }
         var started = (ReservationEntryResult.Started) result;
         model.addAttribute("reservation", started);
-        model.addAttribute("participantSlots", participantSlots(started.party(), started.member().participantType()));
+        model.addAttribute("participantSlots", inputScreen.participantSlots(started.party(), started.member().participantType()));
         model.addAttribute("formValues", Map.of());
         model.addAttribute("fieldErrors", Map.of());
         model.addAttribute("errorHeadline", null);
@@ -75,8 +91,8 @@ public final class ReservationInputController extends ReservationControllerSuppo
         model.addAttribute("confirmReceiptToken", receptionTokens.issue(visitor.sessionId(), CONFIRM_ACTION));
         model.addAttribute("loggedIn", true);
         model.addAttribute("logoutReceiptToken", receptionTokens.issue(visitor.sessionId(), "LOGOUT"));
-        model.addAttribute("bankTransferErrorMessage", bankTransferMessage(started.bankTransferError()));
-        noStore(response);
+        model.addAttribute("bankTransferErrorMessage", ReservationControllerSupport.bankTransferMessage(started.bankTransferError()));
+        screenCommon.noStore(response);
         return "reservation/input";
     }
 }

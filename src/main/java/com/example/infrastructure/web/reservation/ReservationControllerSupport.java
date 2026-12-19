@@ -24,6 +24,7 @@ import com.example.infrastructure.web.MemberRequired;
 import com.example.infrastructure.web.MemberDataAuthorization;
 import com.example.infrastructure.web.VisitorSession;
 import com.example.infrastructure.outbound.SmtpMailOutboundSender;
+import com.example.infrastructure.web.reservation.ReservationInputScreen.ParticipantSlot;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -53,6 +54,7 @@ abstract class ReservationControllerSupport {
     protected final SmtpMailOutboundSender.Settings mailSettings;
     protected final String cardWidgetUrl;
     private final ReservationScreenCommon screenCommon;
+    private final ReservationInputScreen inputScreen;
 
     protected ReservationControllerSupport(ReservationControllerDependencies dependencies) {
         this.confirmCardReservation = dependencies.confirmCardReservation();
@@ -68,6 +70,7 @@ abstract class ReservationControllerSupport {
         this.authorization = dependencies.authorization();
         this.mailSettings = dependencies.mailSettings();
         this.screenCommon = dependencies.screenCommon();
+        this.inputScreen = dependencies.inputScreen();
         this.cardWidgetUrl = allowedCardWidgetUrl(dependencies.cardWidgetUrl());
     }
 
@@ -146,20 +149,7 @@ abstract class ReservationControllerSupport {
     protected String showInput(Model model, HttpServletResponse response, VisitorSession.Current visitor,
                              ReservationEntryResult.Started started, String receiptToken,
                              Map<String, String> values, Map<String, String> fieldErrors) {
-        model.addAttribute("reservation", started);
-        model.addAttribute("participantSlots", participantSlots(started.party(), started.member().participantType()));
-        model.addAttribute("formValues", values);
-        model.addAttribute("fieldErrors", fieldErrors);
-        List<String> summary = fieldErrors.entrySet().stream()
-            .map(error -> errorLabel(error.getKey()) + "：" + error.getValue()).toList();
-        model.addAttribute("errorHeadline", "入力内容にエラーが" + summary.size() + "件あります。");
-        model.addAttribute("errorSummary", summary);
-        model.addAttribute("csrfToken", visitors.csrfToken(visitor));
-        model.addAttribute("confirmReceiptToken", receiptToken);
-        addHeader(model, visitor);
-        model.addAttribute("bankTransferErrorMessage", bankTransferMessage(started.bankTransferError()));
-        noStore(response);
-        return "reservation/input";
+        return inputScreen.showInput(model, response, visitor, started, receiptToken, values, fieldErrors);
     }
 
     protected String unavailable(Model model, HttpServletResponse response, VisitorSession.Current visitor,
@@ -238,7 +228,7 @@ abstract class ReservationControllerSupport {
     protected List<ParticipantView> validateParticipants(ReservationEntryResult.Started started,
                                                         MultiValueMap<String, String> values,
                                                         Map<String, String> errors) {
-        List<ParticipantSlot> slots = participantSlots(started.party(), started.member().participantType());
+        List<ParticipantSlot> slots = inputScreen.participantSlots(started.party(), started.member().participantType());
         List<ParticipantView> participants = new ArrayList<>();
         var member = started.member();
         participants.add(new ParticipantView(1, member.participantType(), member.lastName(), member.firstName(),
@@ -305,26 +295,6 @@ abstract class ReservationControllerSupport {
         screenCommon.addHeader(model, visitor);
     }
 
-    protected static List<ParticipantSlot> participantSlots(ReservationParty party, ParticipantType firstType) {
-        List<ParticipantSlot> slots = new ArrayList<>();
-        slots.add(new ParticipantSlot(1, firstType, true));
-        int adults = party.adults() - (firstType == ParticipantType.ADULT ? 1 : 0);
-        int children = party.children() - (firstType == ParticipantType.CHILD ? 1 : 0);
-        int infants = party.infants() - (firstType == ParticipantType.INFANT ? 1 : 0);
-        int order = 2;
-        order = addSlots(slots, order, ParticipantType.ADULT, adults);
-        order = addSlots(slots, order, ParticipantType.CHILD, children);
-        addSlots(slots, order, ParticipantType.INFANT, infants);
-        return List.copyOf(slots);
-    }
-
-    protected static int addSlots(List<ParticipantSlot> slots, int order, ParticipantType type, int count) {
-        for (int i = 0; i < count; i++) {
-            slots.add(new ParticipantSlot(order++, type, false));
-        }
-        return order;
-    }
-
     protected static String rejectionMessage(ReservationEntryResult.Reason reason) {
         return switch (reason) {
             case DEPARTURE_UNAVAILABLE, SEATS_UNAVAILABLE ->
@@ -364,9 +334,6 @@ abstract class ReservationControllerSupport {
 
     protected static void noStore(HttpServletResponse response) {
         response.setHeader("Cache-Control", "no-store");
-    }
-
-    public record ParticipantSlot(int order, ParticipantType type, boolean member) {
     }
 
     public record ParticipantView(int order, ParticipantType type, String lastName, String firstName,
