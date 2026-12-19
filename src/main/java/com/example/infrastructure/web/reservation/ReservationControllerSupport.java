@@ -164,12 +164,7 @@ abstract class ReservationControllerSupport {
 
     protected String unavailable(Model model, HttpServletResponse response, VisitorSession.Current visitor,
                               String message) {
-        model.addAttribute("errorMessage", message);
-        model.addAttribute("errorHeadline", "予約入力を開始できません。");
-        model.addAttribute("errorSummary", List.of(message));
-        addHeader(model, visitor);
-        noStore(response);
-        return "reservation/unavailable";
+        return screenCommon.unavailable(model, response, visitor, message);
     }
 
     protected String showConfirmation(Model model, HttpServletResponse response, VisitorSession.Current visitor,
@@ -363,19 +358,8 @@ abstract class ReservationControllerSupport {
         return MessageId.E_00012.id().equals(messageId) ? MessageId.E_00012.text() : null;
     }
 
-    protected static String confirmationRejectionMessage(ReservationConfirmationResult.Reason reason) {
-        return switch (reason) {
-            case DEPARTURE_UNAVAILABLE, SEATS_UNAVAILABLE ->
-                MessageId.E_00003.text();
-            case SESSION_EXPIRED, MEMBER_UNAVAILABLE ->
-                "セッションが切れました。ログインし直してください。";
-            case REQUEST_ALREADY_USED, HOLD_UNAVAILABLE ->
-                MessageId.E_00004.text();
-            case INVALID_REQUEST ->
-                MessageId.E_00001.text();
-            case RESERVATION_NUMBER_UNAVAILABLE ->
-                MessageId.S_00001.text();
-        };
+    protected String confirmationRejectionMessage(ReservationConfirmationResult.Reason reason) {
+        return screenCommon.confirmationRejectionMessage(reason);
     }
 
     protected static void noStore(HttpServletResponse response) {

@@ -1,5 +1,6 @@
 package com.example.infrastructure.web.reservation;
 
+import com.example.application.reservation.CancelReservationHold;
 import com.example.application.reservation.ReservationConfirmationResult;
 import com.example.infrastructure.web.MemberRequired;
 import com.example.infrastructure.web.VisitorSession;
@@ -11,9 +12,16 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
 @Controller
-public final class ReservationHoldController extends ReservationControllerSupport {
-    public ReservationHoldController(ReservationControllerDependencies dependencies) {
-        super(dependencies);
+public final class ReservationHoldController {
+    private final CancelReservationHold cancelReservationHold;
+    private final VisitorSession visitors;
+    private final ReservationScreenCommon screenCommon;
+
+    public ReservationHoldController(CancelReservationHold cancelReservationHold, VisitorSession visitors,
+                                     ReservationScreenCommon screenCommon) {
+        this.cancelReservationHold = cancelReservationHold;
+        this.visitors = visitors;
+        this.screenCommon = screenCommon;
     }
 
     @MemberRequired
@@ -26,11 +34,11 @@ public final class ReservationHoldController extends ReservationControllerSuppor
             .orElse(0);
         ReservationConfirmationResult result = cancelReservationHold.cancelHold(visitor.sessionId(),
             visitor.memberId(), holdId, values.getFirst("_receiptToken"));
-        noStore(response);
+        screenCommon.noStore(response);
         if (result instanceof ReservationConfirmationResult.Cancelled) {
             return "redirect:/tours";
         }
-        return unavailable(model, response, visitor,
-            confirmationRejectionMessage(((ReservationConfirmationResult.Rejected) result).reason()));
+        return screenCommon.unavailable(model, response, visitor,
+            screenCommon.confirmationRejectionMessage(((ReservationConfirmationResult.Rejected) result).reason()));
     }
 }
