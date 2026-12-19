@@ -1,5 +1,8 @@
 package com.example.infrastructure.web.reservation;
 
+import com.example.application.reservation.GetReservationCompletion;
+import com.example.infrastructure.outbound.SmtpMailOutboundSender;
+import com.example.infrastructure.web.MemberDataAuthorization;
 import com.example.infrastructure.web.MemberRequired;
 import com.example.infrastructure.web.VisitorSession;
 import jakarta.servlet.http.HttpServletResponse;
@@ -7,9 +10,21 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 
 @Controller
-public final class ReservationCompletionController extends ReservationControllerSupport {
-    public ReservationCompletionController(ReservationControllerDependencies dependencies) {
-        super(dependencies);
+public final class ReservationCompletionController {
+    private final GetReservationCompletion getReservationCompletion;
+    private final VisitorSession visitors;
+    private final MemberDataAuthorization authorization;
+    private final SmtpMailOutboundSender.Settings mailSettings;
+    private final ReservationScreenCommon screenCommon;
+
+    public ReservationCompletionController(GetReservationCompletion getReservationCompletion, VisitorSession visitors,
+                                            MemberDataAuthorization authorization, SmtpMailOutboundSender.Settings mailSettings,
+                                            ReservationScreenCommon screenCommon) {
+        this.getReservationCompletion = getReservationCompletion;
+        this.visitors = visitors;
+        this.authorization = authorization;
+        this.mailSettings = mailSettings;
+        this.screenCommon = screenCommon;
     }
 
     @MemberRequired
@@ -21,8 +36,8 @@ public final class ReservationCompletionController extends ReservationController
         authorization.requireOwner(visitor, completion == null ? null : completion.memberId());
         model.addAttribute("completion", completion);
         model.addAttribute("mailSettings", mailSettings);
-        addHeader(model, visitor);
-        noStore(response);
+        screenCommon.addHeader(model, visitor);
+        screenCommon.noStore(response);
         return "reservation/completed";
     }
 }

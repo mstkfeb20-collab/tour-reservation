@@ -52,6 +52,7 @@ abstract class ReservationControllerSupport {
     protected final MemberDataAuthorization authorization;
     protected final SmtpMailOutboundSender.Settings mailSettings;
     protected final String cardWidgetUrl;
+    private final ReservationScreenCommon screenCommon;
 
     protected ReservationControllerSupport(ReservationControllerDependencies dependencies) {
         this.confirmCardReservation = dependencies.confirmCardReservation();
@@ -66,6 +67,7 @@ abstract class ReservationControllerSupport {
         this.confirmationSignatures = dependencies.confirmationSignatures();
         this.authorization = dependencies.authorization();
         this.mailSettings = dependencies.mailSettings();
+        this.screenCommon = dependencies.screenCommon();
         this.cardWidgetUrl = allowedCardWidgetUrl(dependencies.cardWidgetUrl());
     }
 
@@ -305,10 +307,7 @@ abstract class ReservationControllerSupport {
     }
 
     protected void addHeader(Model model, VisitorSession.Current visitor) {
-        model.addAttribute("loggedIn", visitor.isLoggedIn());
-        model.addAttribute("csrfToken", visitors.csrfToken(visitor));
-        model.addAttribute("logoutReceiptToken",
-            visitor.isLoggedIn() ? receptionTokens.issue(visitor.sessionId(), "LOGOUT") : null);
+        screenCommon.addHeader(model, visitor);
     }
 
     protected static List<ParticipantSlot> participantSlots(ReservationParty party, ParticipantType firstType) {

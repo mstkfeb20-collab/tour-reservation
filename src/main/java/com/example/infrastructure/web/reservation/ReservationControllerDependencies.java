@@ -29,5 +29,6 @@ public record ReservationControllerDependencies(
     CsrfTokens confirmationSignatures,
     MemberDataAuthorization authorization,
     SmtpMailOutboundSender.Settings mailSettings,
+    ReservationScreenCommon screenCommon,
     @Value("${app.payment.widget-url:https://payment.invalid/widget}") String cardWidgetUrl) {
 }
