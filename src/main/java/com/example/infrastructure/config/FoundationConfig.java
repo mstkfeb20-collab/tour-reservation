@@ -8,7 +8,15 @@ import com.example.application.member.MemberProfileChange;
 import com.example.application.member.MemberWithdrawal;
 import com.example.application.outbound.OutboundPolicy;
 import com.example.application.outbound.OutboundRequests;
-import com.example.application.reservation.ReservationEntry;
+import com.example.application.reservation.ConfirmCardReservation;
+import com.example.application.reservation.CardPaymentResultProcessor;
+import com.example.application.reservation.ConfirmBankReservation;
+import com.example.application.reservation.CheckCardReservationPayment;
+import com.example.application.reservation.PrepareCardReservation;
+import com.example.application.reservation.GetReservationCompletion;
+import com.example.application.reservation.StartReservationHold;
+import com.example.application.reservation.ResumeReservationEntry;
+import com.example.application.reservation.CancelReservationHold;
 import com.example.application.reservation.CardReservationSnapshotCodec;
 import com.example.application.session.SharedSessions;
 import com.example.application.session.ReceptionTokens;
@@ -203,16 +211,76 @@ public class FoundationConfig {
     }
 
     @Bean
-    public ReservationEntry reservationEntry(JdbcReservationEntryStore store,
-                                               CardPaymentOrderStore paymentOrders,
-                                               CardPaymentGateway paymentGateway,
-                                               CardReservationSnapshotCodec snapshotCodec, SessionStore sessions,
-                                               OutboundRequests outbound, TransactionBoundary tx, RowLocker locker,
-                                               ReceptionTokens receptionTokens,
-                                               ReservationParameters parameters, BankCalendar bankCalendar,
-                                               Clock clock) {
-        return new ReservationEntry(store, paymentOrders, paymentGateway, snapshotCodec, sessions, outbound, tx,
-            locker, receptionTokens, parameters, bankCalendar, clock);
+    public StartReservationHold startReservationHold(JdbcReservationEntryStore store, SessionStore sessions,
+                                                     TransactionBoundary tx, RowLocker locker,
+                                                     ReceptionTokens receptionTokens,
+                                                     ReservationParameters parameters, BankCalendar bankCalendar,
+                                                     Clock clock) {
+        return new StartReservationHold(store, sessions, tx, locker, receptionTokens, parameters, bankCalendar, clock);
+    }
+
+    @Bean
+    public ResumeReservationEntry resumeReservationEntry(JdbcReservationEntryStore store, TransactionBoundary tx,
+                                                         Clock clock, ReservationParameters parameters,
+                                                         BankCalendar calendar) {
+        return new ResumeReservationEntry(store, tx, clock, parameters, calendar);
+    }
+
+    @Bean
+    public CancelReservationHold cancelReservationHold(JdbcReservationEntryStore store, SessionStore sessions,
+                                                        RowLocker locker, ReceptionTokens receptionTokens) {
+        return new CancelReservationHold(store, sessions, locker, receptionTokens);
+    }
+
+    @Bean
+    public ConfirmBankReservation confirmBankReservation(JdbcReservationEntryStore store, SessionStore sessions,
+                                                         OutboundRequests outbound, RowLocker locker,
+                                                         ReceptionTokens receptionTokens,
+                                                         ReservationParameters parameters, BankCalendar bankCalendar,
+                                                         Clock clock) {
+        return new ConfirmBankReservation(store, sessions, outbound, locker, receptionTokens, parameters,
+            bankCalendar, clock);
+    }
+
+    @Bean
+    public PrepareCardReservation prepareCardReservation(JdbcReservationEntryStore store,
+                                                         CardPaymentOrderStore paymentOrders,
+                                                         CardReservationSnapshotCodec snapshotCodec,
+                                                         SessionStore sessions, RowLocker locker,
+                                                         ReceptionTokens receptionTokens,
+                                                         ReservationParameters parameters, Clock clock) {
+        return new PrepareCardReservation(store, paymentOrders, snapshotCodec, sessions, locker,
+            receptionTokens, parameters, clock);
+    }
+
+    @Bean
+    public GetReservationCompletion getReservationCompletion(JdbcReservationEntryStore store) {
+        return new GetReservationCompletion(store);
+    }
+
+    @Bean
+    public CardPaymentResultProcessor cardPaymentResultProcessor(JdbcReservationEntryStore store,
+                                                         CardPaymentOrderStore paymentOrders,
+                                                         CardPaymentGateway paymentGateway,
+                                                         CardReservationSnapshotCodec snapshotCodec,
+                                                         OutboundRequests outbound, TransactionBoundary tx,
+                                                         RowLocker locker, Clock clock) {
+        return new CardPaymentResultProcessor(store, paymentOrders, paymentGateway, snapshotCodec,
+            outbound, tx, locker, clock);
+    }
+
+    @Bean
+    public ConfirmCardReservation confirmCardReservation(PrepareCardReservation prepareCardReservation,
+                                                         CardPaymentGateway paymentGateway, TransactionBoundary tx,
+                                                         CardPaymentResultProcessor results) {
+        return new ConfirmCardReservation(prepareCardReservation, paymentGateway, tx, results);
+    }
+
+    @Bean
+    public CheckCardReservationPayment checkCardReservationPayment(CardPaymentOrderStore paymentOrders,
+                                                                  CardReservationSnapshotCodec snapshotCodec,
+                                                                  CardPaymentResultProcessor results) {
+        return new CheckCardReservationPayment(paymentOrders, snapshotCodec, results);
     }
 
     @Bean

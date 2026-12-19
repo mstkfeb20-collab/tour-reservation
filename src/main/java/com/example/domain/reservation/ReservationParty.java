@@ -1,6 +1,7 @@
 package com.example.domain.reservation;
 
 import com.example.domain.input.WholeNumberInput;
+import com.example.domain.code.ParticipantType;
 import java.util.Optional;
 
 /** 予約人数（S-22-006/D-03004）。 */
@@ -35,5 +36,13 @@ public record ReservationParty(int adults, int children, int infants) {
 
     public int totalParticipants() {
         return seats() + infants;
+    }
+
+    public int count(ParticipantType type) {
+        return switch (type) {
+            case ADULT -> adults;
+            case CHILD -> children;
+            case INFANT -> infants;
+        };
     }
 }

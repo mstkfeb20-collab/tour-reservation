@@ -6,7 +6,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.example.application.reservation.ReservationBooking;
 import com.example.application.reservation.ReservationConfirmationResult;
-import com.example.application.reservation.ReservationEntry;
+import com.example.application.reservation.ConfirmCardReservation;
+import com.example.application.reservation.CheckCardReservationPayment;
+import com.example.application.reservation.ReservationActions;
+import com.example.application.reservation.StartReservationHold;
+import com.example.application.reservation.ResumeReservationEntry;
+import com.example.application.reservation.CancelReservationHold;
 import com.example.application.reservation.ReservationEntryResult;
 import com.example.domain.code.Gender;
 import com.example.domain.code.ParticipantType;
@@ -73,7 +78,11 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
 
     @Autowired MockMvc mvc;
     @Autowired FakeCardPaymentGateway gateway;
-    @Autowired ReservationEntry entry;
+    @Autowired ConfirmCardReservation confirmCardReservation;
+    @Autowired CheckCardReservationPayment checkCardReservationPayment;
+    @Autowired StartReservationHold startReservationHold;
+    @Autowired ResumeReservationEntry resumeReservationEntry;
+    @Autowired CancelReservationHold cancelReservationHold;
     @Autowired ReservationEntryStore entryStore;
     @Autowired CardPaymentOrderStore paymentOrders;
     @Autowired ReceptionTokens receptionTokens;
@@ -122,7 +131,7 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
         String paymentOrderNo = jdbc.queryForObject("""
             SELECT payment_order_no FROM payment_order WHERE reservation_id = ?
             """, String.class, reservationId);
-        assertThat(entry.checkCardPayment("session", flow.memberId(), paymentOrderNo))
+        assertThat(checkCardReservationPayment.check("session", flow.memberId(), paymentOrderNo))
             .isInstanceOf(ReservationConfirmationResult.Completed.class);
         assertThat(queryPaymentStatus(flow.session(), paymentOrderNo).getResponse().getHeader("Location"))
             .matches("/reservations/completed/[A-HJKMNP-Z2-9]{12}");
@@ -147,7 +156,7 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
         String paymentOrderNo = jdbc.queryForObject("""
             SELECT payment_order_no FROM payment_order WHERE reservation_hold_id = ?
             """, String.class, flow.holdId());
-        assertThat(entry.checkCardPayment("session", flow.memberId(), paymentOrderNo))
+        assertThat(checkCardReservationPayment.check("session", flow.memberId(), paymentOrderNo))
             .isInstanceOf(ReservationConfirmationResult.CardFailed.class);
         assertThat(queryPaymentStatus(flow.session(), paymentOrderNo).getResponse().getContentAsString())
             .contains("予約は成立していません");
@@ -241,7 +250,7 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
         String paymentOrderNo = jdbc.queryForObject("""
             SELECT payment_order_no FROM payment_order WHERE reservation_hold_id = ?
             """, String.class, flow.holdId());
-        assertThat(entry.checkCardPayment("session", flow.memberId(), paymentOrderNo))
+        assertThat(checkCardReservationPayment.check("session", flow.memberId(), paymentOrderNo))
             .isInstanceOf(ReservationConfirmationResult.CardCancelled.class);
         jdbc.update("DELETE FROM payment_order WHERE reservation_hold_id = ?", flow.holdId());
         jdbc.update("DELETE FROM reservation_hold WHERE reservation_hold_id = ?", flow.holdId());
@@ -272,7 +281,7 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
         String paymentOrderNo = jdbc.queryForObject("""
             SELECT payment_order_no FROM payment_order WHERE reservation_hold_id = ?
             """, String.class, flow.holdId());
-        assertThat(entry.checkCardPayment("session", flow.memberId(), paymentOrderNo))
+        assertThat(checkCardReservationPayment.check("session", flow.memberId(), paymentOrderNo))
             .isInstanceOf(ReservationConfirmationResult.CardCancelled.class);
         assertThat(queryPaymentStatus(flow.session(), paymentOrderNo).getResponse().getContentAsString())
             .contains("全額取り消しました");
@@ -377,7 +386,7 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
 
         gateway.cancelResult = new CardPaymentGateway.Result(CardPaymentGateway.Status.CANCELLED, null, null);
         String paymentOrderNo = fields.get("paymentOrderNo");
-        assertThat(entry.checkCardPayment("session", flow.memberId(), paymentOrderNo))
+        assertThat(checkCardReservationPayment.check("session", flow.memberId(), paymentOrderNo))
             .isInstanceOf(ReservationConfirmationResult.CardCancelled.class);
         MockHttpServletRequestBuilder request = post("/reservations/card/status").cookie(flow.session());
         fields.forEach(request::param);
@@ -400,10 +409,10 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
         MvcResult pending = submitCard(flow.confirmationBody(), flow.session(), "ephemeral-card-token-wrong-order");
         Map<String, String> fields = fields(pending.getResponse().getContentAsString(), STATUS_FORM);
         String paymentOrderNo = fields.get("paymentOrderNo");
-        assertThat(entry.cardPaymentBelongsTo(flow.memberId(), paymentOrderNo)).isTrue();
-        assertThat(entry.cardPaymentBelongsTo(flow.memberId() + 1, paymentOrderNo)).isFalse();
+        assertThat(checkCardReservationPayment.belongsTo(flow.memberId(), paymentOrderNo)).isTrue();
+        assertThat(checkCardReservationPayment.belongsTo(flow.memberId() + 1, paymentOrderNo)).isFalse();
         ReservationConfirmationResult.Rejected wrongMember = (ReservationConfirmationResult.Rejected)
-            entry.checkCardPayment("session", flow.memberId() + 1, paymentOrderNo);
+            checkCardReservationPayment.check("session", flow.memberId() + 1, paymentOrderNo);
         assertThat(wrongMember.reason()).isEqualTo(ReservationConfirmationResult.Reason.MEMBER_UNAVAILABLE);
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
             .get("/reservations/card/status/" + paymentOrderNo).cookie(flow.session()))
@@ -574,7 +583,7 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
             SELECT payment_order_no FROM payment_order WHERE reservation_hold_id = ?
             """, String.class, flow.holdId());
         gateway.cancelResult = new CardPaymentGateway.Result(CardPaymentGateway.Status.CANCELLED, null, null);
-        assertThat(entry.checkCardPayment("session", flow.memberId(), paymentOrderNo))
+        assertThat(checkCardReservationPayment.check("session", flow.memberId(), paymentOrderNo))
             .isInstanceOf(ReservationConfirmationResult.CardCancelled.class);
         assertThat(jdbc.queryForObject("""
             SELECT status FROM payment_order WHERE payment_order_no = ?
@@ -595,9 +604,9 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
             flow.departureId());
 
         String sessionId = flow.session().getValue();
-        ReservationConfirmationResult resultFromEntry = entry.confirmCard(sessionId, flow.memberId(),
+        ReservationConfirmationResult resultFromEntry = confirmCardReservation.confirm(sessionId, flow.memberId(),
             validBooking(flow), "ephemeral-card-token-cancelled-trip",
-            receptionTokens.issue(sessionId, ReservationEntry.CARD_ACTION));
+            receptionTokens.issue(sessionId, ReservationActions.CARD));
         assertThat(resultFromEntry).isInstanceOf(ReservationConfirmationResult.Rejected.class);
         assertThat(((ReservationConfirmationResult.Rejected) resultFromEntry).reason())
             .isEqualTo(ReservationConfirmationResult.Reason.DEPARTURE_UNAVAILABLE);
@@ -625,9 +634,9 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
             flow.holdId());
 
         String sessionId = flow.session().getValue();
-        ReservationConfirmationResult resultFromEntry = entry.confirmCard(sessionId, flow.memberId(),
+        ReservationConfirmationResult resultFromEntry = confirmCardReservation.confirm(sessionId, flow.memberId(),
             validBooking(flow), "ephemeral-card-token-duplicate",
-            receptionTokens.issue(sessionId, ReservationEntry.CARD_ACTION));
+            receptionTokens.issue(sessionId, ReservationActions.CARD));
         assertThat(resultFromEntry).isInstanceOf(ReservationConfirmationResult.Rejected.class);
         assertThat(((ReservationConfirmationResult.Rejected) resultFromEntry).reason())
             .isEqualTo(ReservationConfirmationResult.Reason.HOLD_UNAVAILABLE);
@@ -655,9 +664,10 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
         jdbc.update("UPDATE reservation_hold SET in_payment = false WHERE reservation_hold_id = ?",
             flow.holdId());
         String sessionId = flow.session().getValue();
-        ReservationConfirmationResult repeated = entry.confirmCard(sessionId, flow.memberId(), validBooking(flow),
+        ReservationConfirmationResult repeated = confirmCardReservation.confirm(sessionId, flow.memberId(),
+            validBooking(flow),
             "ephemeral-card-token-repeat",
-            receptionTokens.issue(sessionId, ReservationEntry.CARD_ACTION));
+            receptionTokens.issue(sessionId, ReservationActions.CARD));
 
         assertThat(repeated).isInstanceOf(ReservationConfirmationResult.CardPending.class);
         assertThat(gateway.chargeCalls).isEqualTo(1);
@@ -694,33 +704,33 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
             new ReservationContact("09012345678", "booking@example.com"), LocalDate.now(),
             java.util.List.of(new ReservationBooking.Participant(1, ParticipantType.ADULT, "山田", "太郎",
                 "ヤマダ", "タロウ", Gender.MALE, LocalDate.of(1990, 1, 1))));
-        assertThat(entry.confirmCard(null, 0, null, null, null))
+        assertThat(confirmCardReservation.confirm(null, 0, null, null, null))
             .isInstanceOf(ReservationConfirmationResult.Rejected.class);
-        assertThat(entry.confirmCard("session", 1, booking, null, "receipt"))
+        assertThat(confirmCardReservation.confirm("session", 1, booking, null, "receipt"))
             .isInstanceOf(ReservationConfirmationResult.Rejected.class);
-        assertThat(entry.confirmCard("session", 1, booking, " ", "receipt"))
+        assertThat(confirmCardReservation.confirm("session", 1, booking, " ", "receipt"))
             .isInstanceOf(ReservationConfirmationResult.Rejected.class);
-        assertThat(entry.confirmCard("session", 1, booking, "x".repeat(4097), "receipt"))
+        assertThat(confirmCardReservation.confirm("session", 1, booking, "x".repeat(4097), "receipt"))
             .isInstanceOf(ReservationConfirmationResult.Rejected.class);
-        assertThat(entry.checkCardPayment(null, 0, null))
+        assertThat(checkCardReservationPayment.check(null, 0, null))
             .isInstanceOf(ReservationConfirmationResult.Rejected.class);
-        assertThat(entry.checkCardPayment(null, 1, "missing-order"))
+        assertThat(checkCardReservationPayment.check(null, 1, "missing-order"))
             .isInstanceOf(ReservationConfirmationResult.Rejected.class);
-        assertThat(entry.checkCardPayment("session", 0, "missing-order"))
+        assertThat(checkCardReservationPayment.check("session", 0, "missing-order"))
             .isInstanceOf(ReservationConfirmationResult.Rejected.class);
-        assertThat(entry.checkCardPayment("session", 1, " "))
+        assertThat(checkCardReservationPayment.check("session", 1, " "))
             .isInstanceOf(ReservationConfirmationResult.Rejected.class);
-        assertThat(entry.checkCardPayment("session", 1, "missing-order"))
+        assertThat(checkCardReservationPayment.check("session", 1, "missing-order"))
             .isInstanceOf(ReservationConfirmationResult.Rejected.class);
-        assertThat(entry.cardPaymentBelongsTo(0, "missing-order")).isFalse();
-        assertThat(entry.cardPaymentBelongsTo(1, null)).isFalse();
-        assertThat(entry.cardPaymentBelongsTo(1, " ")).isFalse();
-        assertThat(entry.cardPaymentBelongsTo(1, "missing-order")).isFalse();
-        assertThat(entry.cancelHold(null, 0, 0, null))
+        assertThat(checkCardReservationPayment.belongsTo(0, "missing-order")).isFalse();
+        assertThat(checkCardReservationPayment.belongsTo(1, null)).isFalse();
+        assertThat(checkCardReservationPayment.belongsTo(1, " ")).isFalse();
+        assertThat(checkCardReservationPayment.belongsTo(1, "missing-order")).isFalse();
+        assertThat(cancelReservationHold.cancelHold(null, 0, 0, null))
             .isInstanceOf(ReservationConfirmationResult.Rejected.class);
-        assertThat(entry.start(null, 0, 0, null, null, false))
+        assertThat(startReservationHold.start(null, 0, 0, null, null, false))
             .isInstanceOf(ReservationEntryResult.Rejected.class);
-        assertThat(entry.resume(null, 0, -1)).isInstanceOf(ReservationEntryResult.Rejected.class);
+        assertThat(resumeReservationEntry.resume(null, 0, -1)).isInstanceOf(ReservationEntryResult.Rejected.class);
     }
 
     @Test
@@ -825,17 +835,8 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
                 "ヤマダ", "タロウ", Gender.MALE, LocalDate.of(1990, 1, 1))));
     }
 
-    private static String allowedWidgetUrl(String value) throws ReflectiveOperationException {
-        var method = ReservationController.class.getDeclaredMethod("allowedCardWidgetUrl", String.class);
-        method.setAccessible(true);
-        try {
-            return (String) method.invoke(null, value);
-        } catch (java.lang.reflect.InvocationTargetException e) {
-            if (e.getCause() instanceof RuntimeException runtime) {
-                throw runtime;
-            }
-            throw e;
-        }
+    private static String allowedWidgetUrl(String value) {
+        return ReservationCardController.allowedCardWidgetUrl(value);
     }
 
     private MvcResult submitCard(String body, Cookie session, String token) throws Exception {

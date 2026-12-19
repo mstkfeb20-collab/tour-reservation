@@ -1,0 +1,71 @@
+package com.example.application.reservation;
+
+import com.example.application.tx.TransactionBoundary;
+import com.example.domain.code.DepartureStatus;
+import com.example.domain.code.ParticipantType;
+import com.example.domain.reservation.ReservationEntryStore;
+import com.example.domain.reservation.ReservationParty;
+import com.example.domain.reservation.ReservationParameters;
+import com.example.domain.reservation.ReservationPrice;
+import com.example.domain.session.SessionIds;
+import com.example.domain.time.BankCalendar;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.time.Clock;
+
+public final class ResumeReservationEntry {
+    private final ReservationEntryStore store;
+    private final TransactionBoundary tx;
+    private final Clock clock;
+    private final ReservationEntryView view;
+
+    public ResumeReservationEntry(ReservationEntryStore store, TransactionBoundary tx, Clock clock,
+                                  ReservationParameters parameters, BankCalendar calendar) {
+        this.store = store;
+        this.tx = tx;
+        this.clock = clock;
+        this.view = new ReservationEntryView(store, parameters, calendar, clock);
+    }
+
+    public ReservationEntryResult resume(String sessionId, long memberId, int infants) {
+        if (sessionId == null || memberId < 1 || infants < 0 || infants > 9) {
+            return new ReservationEntryResult.Rejected(ReservationEntryResult.Reason.INVALID_REQUEST, 0);
+        }
+        return tx.required(() -> {
+            String sessionHash = SessionIds.hash(sessionId);
+            var hold = store.findActiveHold(memberId).orElse(null);
+            if (hold == null || hold.sessionHash() == null
+                || !MessageDigest.isEqual(sessionHash.getBytes(StandardCharsets.UTF_8),
+                    hold.sessionHash().getBytes(StandardCharsets.UTF_8))
+                || !hold.expiresAt().isAfter(clock.instant())) {
+                return new ReservationEntryResult.Rejected(
+                    ReservationEntryResult.Reason.SESSION_EXPIRED, hold == null ? 0 : hold.departureId());
+            }
+            var member = store.findMember(memberId).orElse(null);
+            var departure = store.findDeparture(hold.departureId()).orElse(null);
+            if (member == null || !member.active()) {
+                return new ReservationEntryResult.Rejected(
+                    ReservationEntryResult.Reason.MEMBER_UNAVAILABLE, hold.departureId());
+            }
+            if (departure == null || departure.status() == DepartureStatus.DEPARTURE_CANCELLED) {
+                return new ReservationEntryResult.Rejected(
+                    ReservationEntryResult.Reason.DEPARTURE_UNAVAILABLE, hold.departureId());
+            }
+            ReservationParty party;
+            try {
+                party = new ReservationParty(hold.adultSeats(), hold.childSeats(), infants);
+            } catch (IllegalArgumentException e) {
+                return new ReservationEntryResult.Rejected(
+                    ReservationEntryResult.Reason.INVALID_REQUEST, hold.departureId());
+            }
+            ParticipantType memberType = ParticipantType.atDeparture(member.birthDate(), departure.departureDate());
+            if (party.count(memberType) == 0) {
+                return new ReservationEntryResult.Rejected(
+                    ReservationEntryResult.Reason.INVALID_REQUEST, hold.departureId());
+            }
+            ReservationPrice price = ReservationPrice.calculate(
+                departure.adultPrice(), departure.childPrice(), party);
+            return view.started(hold.reservationHoldId(), hold.expiresAt(), member, memberType, departure, party, price);
+        });
+    }
+}

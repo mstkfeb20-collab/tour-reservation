@@ -1,0 +1,20 @@
+package com.example.domain.reservation;
+
+import com.example.domain.code.DepartureStatus;
+import com.example.domain.code.PaymentOrderStatus;
+
+public final class CardReservationEligibility {
+    private CardReservationEligibility() {
+    }
+
+    public static boolean canComplete(PaymentOrderStatus status, ReservationEntryStore.ActiveHold hold,
+                                      ReservationEntryStore.Member member, ReservationEntryStore.Departure departure,
+                                      ReservationParty party, java.util.List<ReservationEntryStore.Participant> people,
+                                      int amount) {
+        return status != PaymentOrderStatus.CANCELLED && hold != null && hold.inPayment()
+            && member != null && member.active() && departure != null
+            && departure.status() != DepartureStatus.DEPARTURE_CANCELLED
+            && ReservationParticipants.matches(party, people, member, departure.departureDate())
+            && ReservationPrice.calculate(departure.adultPrice(), departure.childPrice(), party).yen() == amount;
+    }
+}
