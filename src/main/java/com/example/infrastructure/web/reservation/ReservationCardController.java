@@ -1,12 +1,17 @@
 package com.example.infrastructure.web.reservation;
 
 import com.example.application.reservation.ReservationActions;
+import com.example.application.reservation.ConfirmCardReservation;
+import com.example.application.reservation.CheckCardReservationPayment;
+import com.example.application.session.ReceptionTokens;
 import com.example.application.reservation.ReservationBooking;
 import com.example.application.reservation.ReservationConfirmationResult;
 import com.example.domain.code.PaymentMethod;
 import com.example.domain.message.MessageId;
+import com.example.domain.security.CsrfTokens;
 import com.example.infrastructure.web.MemberRequired;
 import com.example.infrastructure.web.VisitorSession;
+import com.example.infrastructure.web.reservation.ReservationConfirmationScreen.Confirmation;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -18,12 +23,29 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
 @Controller
-public final class ReservationCardController extends ReservationControllerSupport {
+public final class ReservationCardController {
+    private static final String CONFIRMATION_SIGNATURE_PURPOSE = "RESERVATION_CONFIRM";
+    private final ConfirmCardReservation confirmCardReservation;
+    private final CheckCardReservationPayment checkCardReservationPayment;
+    private final VisitorSession visitors;
+    private final ReceptionTokens receptionTokens;
+    private final CsrfTokens confirmationSignatures;
+    private final ReservationScreenCommon screenCommon;
+    private final ReservationConfirmationScreen confirmationScreen;
     private final String cardWidgetUrl;
 
-    public ReservationCardController(ReservationControllerDependencies dependencies,
+    public ReservationCardController(ConfirmCardReservation confirmCardReservation,
+        CheckCardReservationPayment checkCardReservationPayment, VisitorSession visitors, ReceptionTokens receptionTokens,
+        CsrfTokens confirmationSignatures, ReservationScreenCommon screenCommon,
+        ReservationConfirmationScreen confirmationScreen,
         @Value("${app.payment.widget-url:https://payment.invalid/widget}") String cardWidgetUrl) {
-        super(dependencies);
+        this.confirmCardReservation = confirmCardReservation;
+        this.checkCardReservationPayment = checkCardReservationPayment;
+        this.visitors = visitors;
+        this.receptionTokens = receptionTokens;
+        this.confirmationSignatures = confirmationSignatures;
+        this.screenCommon = screenCommon;
+        this.confirmationScreen = confirmationScreen;
         this.cardWidgetUrl = allowedCardWidgetUrl(cardWidgetUrl);
     }
 
@@ -53,15 +75,15 @@ public final class ReservationCardController extends ReservationControllerSuppor
         model.addAttribute("cardWidgetUrl", cardWidgetUrl);
         model.addAttribute("cancellationTerms",
             ReservationScreenFormat.cancellationTerms(confirmation.reservation().tourType()));
-        addHeader(model, visitor);
-        noStore(response);
+        screenCommon.addHeader(model, visitor);
+        screenCommon.noStore(response);
         return "reservation/card";
     }
 
     private String cardResponse(ReservationConfirmationResult result, Model model, HttpServletResponse response,
                                 VisitorSession.Current visitor, Confirmation confirmation) {
         if (result instanceof ReservationConfirmationResult.Completed completed) {
-            noStore(response);
+            screenCommon.noStore(response);
             return "redirect:/reservations/completed/" + completed.reservationNo();
         }
         if (result instanceof ReservationConfirmationResult.CardFailed) {
@@ -71,8 +93,8 @@ public final class ReservationCardController extends ReservationControllerSuppor
             }
             model.addAttribute("resultMessage", "カード決済が完了しませんでした。予約は成立していません。");
             model.addAttribute("loggedIn", true);
-            addHeader(model, visitor);
-            noStore(response);
+            screenCommon.addHeader(model, visitor);
+            screenCommon.noStore(response);
             return "reservation/card-result";
         }
         if (result instanceof ReservationConfirmationResult.CardPending pending) {
@@ -81,22 +103,23 @@ public final class ReservationCardController extends ReservationControllerSuppor
                 model.addAttribute("statusReceiptToken",
                     receptionTokens.issue(visitor.sessionId(), "CARD_STATUS"));
                 model.addAttribute("loggedIn", true);
-                addHeader(model, visitor);
+                screenCommon.addHeader(model, visitor);
             } catch (RuntimeException e) {
-                noStore(response);
+                screenCommon.noStore(response);
                 return "redirect:/reservations/card/status/" + pending.paymentOrderNo();
             }
-            noStore(response);
+            screenCommon.noStore(response);
             return "reservation/card-pending";
         }
         if (result instanceof ReservationConfirmationResult.CardCancelled) {
             model.addAttribute("resultMessage", "催行中止または退会のため予約は成立せず、カード決済を全額取り消しました。");
             model.addAttribute("loggedIn", false);
-            noStore(response);
+            screenCommon.noStore(response);
             return "reservation/card-result";
         }
         ReservationConfirmationResult.Rejected rejected = (ReservationConfirmationResult.Rejected) result;
-        return unavailable(model, response, visitor, confirmationRejectionMessage(rejected.reason()));
+        return screenCommon.unavailable(model, response, visitor,
+            screenCommon.confirmationRejectionMessage(rejected.reason()));
     }
 
     @MemberRequired
@@ -107,14 +130,14 @@ public final class ReservationCardController extends ReservationControllerSuppor
         VisitorSession.Current visitor = visitors.resolve(request, response);
         visitors.requireCsrf(visitor, values.getFirst(VisitorSession.CSRF_PARAMETER));
         Map<String, String> errors = new LinkedHashMap<>();
-        Confirmation confirmation = submittedConfirmation(visitor, values, errors);
+        Confirmation confirmation = confirmationScreen.submittedConfirmation(visitor, values, errors);
         if (confirmation == null || !errors.isEmpty() || confirmation.paymentMethod() != PaymentMethod.CARD
             || !confirmationSignatures.isValidSignature(visitor.sessionId(), CONFIRMATION_SIGNATURE_PURPOSE,
                 ReservationScreenFormat.signatureContent(confirmation), values.getFirst("_confirmationSignature"))) {
-            return unavailable(model, response, visitor, MessageId.E_00001.text());
+            return screenCommon.unavailable(model, response, visitor, MessageId.E_00001.text());
         }
         if (!"true".equals(values.getFirst("termsAgreed"))) {
-            return showConfirmation(model, response, visitor, confirmation,
+            return confirmationScreen.showConfirmation(model, response, visitor, confirmation,
                 receptionTokens.issue(visitor.sessionId(), ReservationActions.CARD), null,
                 "旅行条件書への同意が必要です。", null, null);
         }
@@ -128,16 +151,16 @@ public final class ReservationCardController extends ReservationControllerSuppor
         VisitorSession.Current visitor = visitors.resolve(request, response);
         visitors.requireCsrf(visitor, values.getFirst(VisitorSession.CSRF_PARAMETER));
         Map<String, String> errors = new LinkedHashMap<>();
-        Confirmation confirmation = submittedConfirmation(visitor, values, errors);
+        Confirmation confirmation = confirmationScreen.submittedConfirmation(visitor, values, errors);
         if (confirmation == null || !errors.isEmpty() || confirmation.paymentMethod() != PaymentMethod.CARD
             || !confirmationSignatures.isValidSignature(visitor.sessionId(), CONFIRMATION_SIGNATURE_PURPOSE,
                 ReservationScreenFormat.signatureContent(confirmation), values.getFirst("_confirmationSignature"))) {
-            return unavailable(model, response, visitor, MessageId.E_00001.text());
+            return screenCommon.unavailable(model, response, visitor, MessageId.E_00001.text());
         }
         if (!"true".equals(values.getFirst("termsAgreed"))) {
             return showCardEntry(model, response, visitor, confirmation, "旅行条件書への同意が必要です。");
         }
-        ReservationBooking booking = booking(confirmation);
+        ReservationBooking booking = ReservationConfirmationScreen.booking(confirmation);
         ReservationConfirmationResult result = confirmCardReservation.confirm(visitor.sessionId(),
             visitor.memberId(), booking, values.getFirst("paymentToken"), values.getFirst("_receiptToken"));
         return cardResponse(result, model, response, visitor, confirmation);
@@ -154,7 +177,7 @@ public final class ReservationCardController extends ReservationControllerSuppor
         String orderNo = values.getFirst("paymentOrderNo");
         var accepted = receptionTokens.execute(visitor.sessionId(), "CARD_STATUS", receipt, () -> orderNo);
         if (accepted.isEmpty()) {
-            return unavailable(model, response, visitor, "この照会はすでに受け付けています。画面を更新してください。");
+            return screenCommon.unavailable(model, response, visitor, "この照会はすでに受け付けています。画面を更新してください。");
         }
         ReservationConfirmationResult result =
             checkCardReservationPayment.check(visitor.sessionId(), visitor.memberId(), accepted.get());
@@ -169,18 +192,18 @@ public final class ReservationCardController extends ReservationControllerSuppor
         VisitorSession.Current visitor = visitors.resolve(request, response);
         visitors.requireCsrf(visitor, values.getFirst(VisitorSession.CSRF_PARAMETER));
         Map<String, String> errors = new LinkedHashMap<>();
-        Confirmation confirmation = submittedConfirmation(visitor, values, errors);
+        Confirmation confirmation = confirmationScreen.submittedConfirmation(visitor, values, errors);
         if (confirmation == null || !errors.isEmpty() || confirmation.paymentMethod() != PaymentMethod.CARD
             || !confirmationSignatures.isValidSignature(visitor.sessionId(), CONFIRMATION_SIGNATURE_PURPOSE,
                 ReservationScreenFormat.signatureContent(confirmation),
                 values.getFirst("_confirmationSignature"))
             || !"true".equals(values.getFirst("termsAgreed"))
             || !confirmation.reservation().bankTransferAvailable()) {
-            return unavailable(model, response, visitor, MessageId.E_00001.text());
+            return screenCommon.unavailable(model, response, visitor, MessageId.E_00001.text());
         }
         Confirmation transfer = new Confirmation(confirmation.reservation(), confirmation.participants(),
             confirmation.contact(), PaymentMethod.BANK_TRANSFER, confirmation.reservation().paymentDeadline());
-        return showConfirmation(model, response, visitor, transfer,
+        return confirmationScreen.showConfirmation(model, response, visitor, transfer,
             receptionTokens.issue(visitor.sessionId(), ReservationActions.BOOK), null, null, null, null);
     }
 
@@ -191,13 +214,13 @@ public final class ReservationCardController extends ReservationControllerSuppor
                                  Model model) {
         VisitorSession.Current visitor = visitors.resolve(request, response);
         if (!checkCardReservationPayment.belongsTo(visitor.memberId(), paymentOrderNo)) {
-            return unavailable(model, response, visitor, MessageId.E_00001.text());
+            return screenCommon.unavailable(model, response, visitor, MessageId.E_00001.text());
         }
         model.addAttribute("paymentOrderNo", paymentOrderNo);
         model.addAttribute("statusReceiptToken", receptionTokens.issue(visitor.sessionId(), "CARD_STATUS"));
         model.addAttribute("loggedIn", true);
-        addHeader(model, visitor);
-        noStore(response);
+        screenCommon.addHeader(model, visitor);
+        screenCommon.noStore(response);
         return "reservation/card-pending";
     }
 }

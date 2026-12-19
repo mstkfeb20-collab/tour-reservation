@@ -7,7 +7,7 @@ final class ReservationScreenFormat {
     private ReservationScreenFormat() {
     }
 
-    static String signatureContent(ReservationControllerSupport.Confirmation confirmation) {
+    static String signatureContent(ReservationConfirmationScreen.Confirmation confirmation) {
         StringBuilder content = new StringBuilder();
         var reservation = confirmation.reservation();
         appendSigned(content, reservation.reservationHoldId());
@@ -25,7 +25,7 @@ final class ReservationScreenFormat {
         appendSigned(content, confirmation.contact().phone());
         appendSigned(content, confirmation.contact().email());
         appendSigned(content, confirmation.confirmedPaymentDeadline());
-        for (ReservationControllerSupport.ParticipantView participant : confirmation.participants()) {
+        for (ReservationConfirmationScreen.ParticipantView participant : confirmation.participants()) {
             appendSigned(content, participant.order());
             appendSigned(content, participant.type().name());
             appendSigned(content, participant.lastName());

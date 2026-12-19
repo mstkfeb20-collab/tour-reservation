@@ -1,17 +1,8 @@
 package com.example.infrastructure.web.reservation;
 
-import com.example.application.reservation.ConfirmCardReservation;
-import com.example.application.reservation.CheckCardReservationPayment;
-import com.example.application.reservation.ConfirmBankReservation;
-import com.example.application.reservation.GetReservationCompletion;
-import com.example.application.reservation.ReservationActions;
-import com.example.application.reservation.StartReservationHold;
 import com.example.application.reservation.ResumeReservationEntry;
-import com.example.application.reservation.CancelReservationHold;
 import com.example.application.reservation.ReservationEntryResult;
 import com.example.application.reservation.ReservationBooking;
-import com.example.application.reservation.ReservationConfirmationResult;
-import com.example.application.session.ReceptionTokens;
 import com.example.domain.code.ParticipantType;
 import com.example.domain.code.Gender;
 import com.example.domain.code.PaymentMethod;
@@ -20,67 +11,35 @@ import com.example.domain.security.CsrfTokens;
 import com.example.domain.reservation.ReservationContact;
 import com.example.domain.reservation.ReservationParticipantInput;
 import com.example.domain.reservation.ReservationParty;
-import com.example.infrastructure.web.MemberRequired;
-import com.example.infrastructure.web.MemberDataAuthorization;
 import com.example.infrastructure.web.VisitorSession;
-import com.example.infrastructure.outbound.SmtpMailOutboundSender;
 import com.example.infrastructure.web.reservation.ReservationInputScreen.ParticipantSlot;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
+import org.springframework.stereotype.Component;
 import org.springframework.ui.Model;
 import org.springframework.util.MultiValueMap;
 
-abstract class ReservationControllerSupport {
+@Component
+final class ReservationConfirmationScreen {
 
     protected static final String CONFIRM_ACTION = "RESERVATION_CONFIRM";
     protected static final String CONFIRMATION_SIGNATURE_PURPOSE = "RESERVATION_CONFIRM";
 
-    protected final ConfirmCardReservation confirmCardReservation;
-    protected final CheckCardReservationPayment checkCardReservationPayment;
-    protected final ConfirmBankReservation confirmBankReservation;
-    protected final GetReservationCompletion getReservationCompletion;
-    protected final StartReservationHold startReservationHold;
-    protected final CancelReservationHold cancelReservationHold;
-    protected final ResumeReservationEntry resumeReservationEntry;
-    protected final VisitorSession visitors;
-    protected final ReceptionTokens receptionTokens;
-    protected final CsrfTokens confirmationSignatures;
-    protected final MemberDataAuthorization authorization;
-    protected final SmtpMailOutboundSender.Settings mailSettings;
+    private final ResumeReservationEntry resumeReservationEntry;
+    private final CsrfTokens confirmationSignatures;
     private final ReservationScreenCommon screenCommon;
     private final ReservationInputScreen inputScreen;
 
-    protected ReservationControllerSupport(ReservationControllerDependencies dependencies) {
-        this.confirmCardReservation = dependencies.confirmCardReservation();
-        this.checkCardReservationPayment = dependencies.checkCardReservationPayment();
-        this.confirmBankReservation = dependencies.confirmBankReservation();
-        this.getReservationCompletion = dependencies.getReservationCompletion();
-        this.startReservationHold = dependencies.startReservationHold();
-        this.cancelReservationHold = dependencies.cancelReservationHold();
-        this.resumeReservationEntry = dependencies.resumeReservationEntry();
-        this.visitors = dependencies.visitors();
-        this.receptionTokens = dependencies.receptionTokens();
-        this.confirmationSignatures = dependencies.confirmationSignatures();
-        this.authorization = dependencies.authorization();
-        this.mailSettings = dependencies.mailSettings();
-        this.screenCommon = dependencies.screenCommon();
-        this.inputScreen = dependencies.inputScreen();
-    }
-
-    protected String showInput(Model model, HttpServletResponse response, VisitorSession.Current visitor,
-                             ReservationEntryResult.Started started, String receiptToken,
-                             Map<String, String> values, Map<String, String> fieldErrors) {
-        return inputScreen.showInput(model, response, visitor, started, receiptToken, values, fieldErrors);
-    }
-
-    protected String unavailable(Model model, HttpServletResponse response, VisitorSession.Current visitor,
-                              String message) {
-        return screenCommon.unavailable(model, response, visitor, message);
+    ReservationConfirmationScreen(ResumeReservationEntry resumeReservationEntry, CsrfTokens confirmationSignatures,
+                                  ReservationScreenCommon screenCommon, ReservationInputScreen inputScreen) {
+        this.resumeReservationEntry = resumeReservationEntry;
+        this.confirmationSignatures = confirmationSignatures;
+        this.screenCommon = screenCommon;
+        this.inputScreen = inputScreen;
     }
 
     protected String showConfirmation(Model model, HttpServletResponse response, VisitorSession.Current visitor,
@@ -98,8 +57,8 @@ abstract class ReservationControllerSupport {
         model.addAttribute("cancelReceiptToken", cancelReceiptToken);
         model.addAttribute("cancellationTerms",
             ReservationScreenFormat.cancellationTerms(confirmation.reservation().tourType()));
-        addHeader(model, visitor);
-        noStore(response);
+        screenCommon.addHeader(model, visitor);
+        screenCommon.noStore(response);
         return "reservation/confirm";
     }
 
@@ -193,36 +152,6 @@ abstract class ReservationControllerSupport {
             }
         }
         return null;
-    }
-
-    protected static Map<String, String> firstValues(MultiValueMap<String, String> values) {
-        Map<String, String> result = new LinkedHashMap<>();
-        values.forEach((key, items) -> {
-            if (items != null && !items.isEmpty()) {
-                result.put(key, items.get(0));
-            }
-        });
-        return Map.copyOf(result);
-    }
-
-    protected void addHeader(Model model, VisitorSession.Current visitor) {
-        screenCommon.addHeader(model, visitor);
-    }
-
-    protected String rejectionMessage(ReservationEntryResult.Reason reason) {
-        return screenCommon.rejectionMessage(reason);
-    }
-
-    protected String bankTransferMessage(String messageId) {
-        return screenCommon.bankTransferMessage(messageId);
-    }
-
-    protected String confirmationRejectionMessage(ReservationConfirmationResult.Reason reason) {
-        return screenCommon.confirmationRejectionMessage(reason);
-    }
-
-    protected static void noStore(HttpServletResponse response) {
-        response.setHeader("Cache-Control", "no-store");
     }
 
     public record ParticipantView(int order, ParticipantType type, String lastName, String firstName,

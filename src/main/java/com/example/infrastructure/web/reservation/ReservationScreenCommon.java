@@ -7,8 +7,11 @@ import com.example.domain.message.MessageId;
 import com.example.infrastructure.web.VisitorSession;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import org.springframework.stereotype.Component;
 import org.springframework.ui.Model;
+import org.springframework.util.MultiValueMap;
 
 @Component
 final class ReservationScreenCommon {
@@ -98,5 +101,15 @@ final class ReservationScreenCommon {
             case "paymentMethod" -> "支払方法";
             default -> "入力内容";
         };
+    }
+
+    Map<String, String> firstValues(MultiValueMap<String, String> values) {
+        Map<String, String> result = new LinkedHashMap<>();
+        values.forEach((key, items) -> {
+            if (items != null && !items.isEmpty()) {
+                result.put(key, items.get(0));
+            }
+        });
+        return Map.copyOf(result);
     }
 }

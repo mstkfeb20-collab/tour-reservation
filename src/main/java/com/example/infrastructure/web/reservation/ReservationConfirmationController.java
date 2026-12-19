@@ -2,6 +2,9 @@ package com.example.infrastructure.web.reservation;
 
 import com.example.application.reservation.ReservationActions;
 import com.example.application.reservation.ReservationBooking;
+import com.example.application.reservation.ConfirmBankReservation;
+import com.example.application.reservation.ResumeReservationEntry;
+import com.example.application.session.ReceptionTokens;
 import com.example.application.reservation.ReservationConfirmationResult;
 import com.example.application.reservation.CancelReservationHold;
 import com.example.application.reservation.ReservationEntryResult;
@@ -12,6 +15,8 @@ import com.example.domain.reservation.ReservationParty;
 import com.example.domain.security.CsrfTokens;
 import com.example.infrastructure.web.MemberRequired;
 import com.example.infrastructure.web.VisitorSession;
+import com.example.infrastructure.web.reservation.ReservationConfirmationScreen.Confirmation;
+import com.example.infrastructure.web.reservation.ReservationConfirmationScreen.ParticipantView;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -23,9 +28,30 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
 @Controller
-public final class ReservationConfirmationController extends ReservationControllerSupport {
-    public ReservationConfirmationController(ReservationControllerDependencies dependencies) {
-        super(dependencies);
+public final class ReservationConfirmationController {
+    private static final String CONFIRM_ACTION = "RESERVATION_CONFIRM";
+    private static final String CONFIRMATION_SIGNATURE_PURPOSE = "RESERVATION_CONFIRM";
+    private final ConfirmBankReservation confirmBankReservation;
+    private final ResumeReservationEntry resumeReservationEntry;
+    private final VisitorSession visitors;
+    private final ReceptionTokens receptionTokens;
+    private final CsrfTokens confirmationSignatures;
+    private final ReservationScreenCommon screenCommon;
+    private final ReservationInputScreen inputScreen;
+    private final ReservationConfirmationScreen confirmationScreen;
+
+    public ReservationConfirmationController(ConfirmBankReservation confirmBankReservation,
+        ResumeReservationEntry resumeReservationEntry, VisitorSession visitors, ReceptionTokens receptionTokens,
+        CsrfTokens confirmationSignatures, ReservationScreenCommon screenCommon, ReservationInputScreen inputScreen,
+        ReservationConfirmationScreen confirmationScreen) {
+        this.confirmBankReservation = confirmBankReservation;
+        this.resumeReservationEntry = resumeReservationEntry;
+        this.visitors = visitors;
+        this.receptionTokens = receptionTokens;
+        this.confirmationSignatures = confirmationSignatures;
+        this.screenCommon = screenCommon;
+        this.inputScreen = inputScreen;
+        this.confirmationScreen = confirmationScreen;
     }
 
     @MemberRequired
@@ -37,34 +63,34 @@ public final class ReservationConfirmationController extends ReservationControll
         var requestedParty = ReservationParty.parse(values.getFirst("adultCount"), values.getFirst("childCount"),
             values.getFirst("infantCount"));
         if (requestedParty.isEmpty()) {
-            return unavailable(model, response, visitor, MessageId.E_00001.text());
+            return screenCommon.unavailable(model, response, visitor, MessageId.E_00001.text());
         }
         ReservationEntryResult entryResult = resumeReservationEntry.resume(visitor.sessionId(), visitor.memberId(),
             requestedParty.get().infants());
         if (!(entryResult instanceof ReservationEntryResult.Started started)
             || started.party().adults() != requestedParty.get().adults()
             || started.party().children() != requestedParty.get().children()) {
-            return unavailable(model, response, visitor, rejectionMessage(
+            return screenCommon.unavailable(model, response, visitor, screenCommon.rejectionMessage(
                 entryResult instanceof ReservationEntryResult.Rejected rejected
                     ? rejected.reason() : ReservationEntryResult.Reason.INVALID_REQUEST));
         }
-        Map<String, String> formValues = firstValues(values);
+        Map<String, String> formValues = screenCommon.firstValues(values);
         Map<String, String> fieldErrors = new LinkedHashMap<>();
-        List<ParticipantView> participants = validateParticipants(started, values, fieldErrors);
+        List<ParticipantView> participants = confirmationScreen.validateParticipants(started, values, fieldErrors);
         ReservationContact contact = ReservationContact.parse(
             values.getFirst("contactPhone"), values.getFirst("contactEmail")).orElse(null);
         if (contact == null) {
             fieldErrors.put("contactPhone", MessageId.E_00001.text());
             fieldErrors.put("contactEmail", MessageId.E_00001.text());
         }
-        PaymentMethod paymentMethod = paymentMethod(values.getFirst("paymentMethod"));
+        PaymentMethod paymentMethod = ReservationConfirmationScreen.paymentMethod(values.getFirst("paymentMethod"));
         if (paymentMethod == null) {
             fieldErrors.put("paymentMethod", MessageId.E_00001.text());
         } else if (paymentMethod == PaymentMethod.BANK_TRANSFER && !started.bankTransferAvailable()) {
-            fieldErrors.put("paymentMethod", bankTransferMessage(started.bankTransferError()));
+            fieldErrors.put("paymentMethod", screenCommon.bankTransferMessage(started.bankTransferError()));
         }
         if (!fieldErrors.isEmpty()) {
-            return showInput(model, response, visitor, started, values.getFirst("_receiptToken"),
+            return inputScreen.showInput(model, response, visitor, started, values.getFirst("_receiptToken"),
                 formValues, fieldErrors);
         }
         var confirmation = new Confirmation(started, participants, contact, paymentMethod,
@@ -73,12 +99,12 @@ public final class ReservationConfirmationController extends ReservationControll
             values.getFirst("_receiptToken"), () -> confirmation);
         if (accepted.isEmpty()) {
             fieldErrors.put("_receiptToken", "この操作はすでに受け付けています。画面を更新してください。");
-            return showInput(model, response, visitor, started,
+            return inputScreen.showInput(model, response, visitor, started,
                 receptionTokens.issue(visitor.sessionId(), CONFIRM_ACTION), formValues, fieldErrors);
         }
         String action = accepted.get().paymentMethod() == PaymentMethod.BANK_TRANSFER
             ? ReservationActions.BOOK : ReservationActions.CARD;
-        return showConfirmation(model, response, visitor, accepted.get(),
+        return confirmationScreen.showConfirmation(model, response, visitor, accepted.get(),
             receptionTokens.issue(visitor.sessionId(), action), null, null, null, null);
     }
 
@@ -89,41 +115,41 @@ public final class ReservationConfirmationController extends ReservationControll
         VisitorSession.Current visitor = visitors.resolve(request, response);
         visitors.requireCsrf(visitor, values.getFirst(VisitorSession.CSRF_PARAMETER));
         Map<String, String> fieldErrors = new LinkedHashMap<>();
-        Confirmation confirmation = submittedConfirmation(visitor, values, fieldErrors);
+        Confirmation confirmation = confirmationScreen.submittedConfirmation(visitor, values, fieldErrors);
         if (confirmation == null || !fieldErrors.isEmpty()
             || confirmation.paymentMethod() != PaymentMethod.BANK_TRANSFER
             || !confirmationSignatures.isValidSignature(visitor.sessionId(), CONFIRMATION_SIGNATURE_PURPOSE,
                 ReservationScreenFormat.signatureContent(confirmation), values.getFirst("_confirmationSignature"))) {
-            return unavailable(model, response, visitor, MessageId.E_00001.text());
+            return screenCommon.unavailable(model, response, visitor, MessageId.E_00001.text());
         }
         String receiptToken = values.getFirst("_receiptToken");
         if (!"true".equals(values.getFirst("termsAgreed"))) {
-            return showConfirmation(model, response, visitor, confirmation, receiptToken, null,
+            return confirmationScreen.showConfirmation(model, response, visitor, confirmation, receiptToken, null,
                 "旅行条件書への同意が必要です。", null, null);
         }
-        ReservationBooking booking = booking(confirmation);
+        ReservationBooking booking = ReservationConfirmationScreen.booking(confirmation);
         ReservationConfirmationResult result = confirmBankReservation.confirmBankTransfer(
             visitor.sessionId(), visitor.memberId(), booking, receiptToken);
         if (result instanceof ReservationConfirmationResult.Completed completed) {
-            noStore(response);
+            screenCommon.noStore(response);
             return "redirect:/reservations/completed/" + completed.reservationNo();
         }
         if (result instanceof ReservationConfirmationResult.TransferUnavailable unavailable) {
             Confirmation current = new Confirmation(confirmation.reservation(), confirmation.participants(),
                 confirmation.contact(), confirmation.paymentMethod(), confirmation.reservation().paymentDeadline());
-            return showConfirmation(model, response, visitor, current, null,
-                bankTransferMessage(unavailable.messageId()), null,
+            return confirmationScreen.showConfirmation(model, response, visitor, current, null,
+                screenCommon.bankTransferMessage(unavailable.messageId()), null,
                 receptionTokens.issue(visitor.sessionId(), ReservationActions.CARD),
                 receptionTokens.issue(visitor.sessionId(), CancelReservationHold.ACTION));
         }
         if (result instanceof ReservationConfirmationResult.TermsChanged) {
             Confirmation updated = new Confirmation(confirmation.reservation(), confirmation.participants(),
                 confirmation.contact(), confirmation.paymentMethod(), confirmation.reservation().paymentDeadline());
-            return showConfirmation(model, response, visitor, updated,
+            return confirmationScreen.showConfirmation(model, response, visitor, updated,
                 receptionTokens.issue(visitor.sessionId(), ReservationActions.BOOK),
                 "振込支払期限が変わりました。内容を確認して、もう一度同意してください。", null, null, null);
         }
         ReservationConfirmationResult.Rejected rejected = (ReservationConfirmationResult.Rejected) result;
-        return unavailable(model, response, visitor, confirmationRejectionMessage(rejected.reason()));
+        return screenCommon.unavailable(model, response, visitor, screenCommon.confirmationRejectionMessage(rejected.reason()));
     }
 }
