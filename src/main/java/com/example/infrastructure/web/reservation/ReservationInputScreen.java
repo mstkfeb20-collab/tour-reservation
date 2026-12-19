@@ -29,14 +29,14 @@ final class ReservationInputScreen {
         model.addAttribute("formValues", values);
         model.addAttribute("fieldErrors", fieldErrors);
         List<String> summary = fieldErrors.entrySet().stream()
-            .map(error -> ReservationControllerSupport.errorLabel(error.getKey()) + "：" + error.getValue()).toList();
+            .map(error -> screenCommon.errorLabel(error.getKey()) + "：" + error.getValue()).toList();
         model.addAttribute("errorHeadline", "入力内容にエラーが" + summary.size() + "件あります。");
         model.addAttribute("errorSummary", summary);
         model.addAttribute("csrfToken", visitors.csrfToken(visitor));
         model.addAttribute("confirmReceiptToken", receiptToken);
         screenCommon.addHeader(model, visitor);
         model.addAttribute("bankTransferErrorMessage",
-            ReservationControllerSupport.bankTransferMessage(started.bankTransferError()));
+            screenCommon.bankTransferMessage(started.bankTransferError()));
         screenCommon.noStore(response);
         return "reservation/input";
     }

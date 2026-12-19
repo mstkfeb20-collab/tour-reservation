@@ -71,9 +71,9 @@ public final class ReservationInputController {
             return "reservation/hold-conflict";
         }
         if (result instanceof ReservationEntryResult.Rejected rejected) {
-            model.addAttribute("errorMessage", ReservationControllerSupport.rejectionMessage(rejected.reason()));
+            model.addAttribute("errorMessage", screenCommon.rejectionMessage(rejected.reason()));
             model.addAttribute("errorHeadline", "予約入力を開始できません。");
-            model.addAttribute("errorSummary", List.of(ReservationControllerSupport.rejectionMessage(rejected.reason())));
+            model.addAttribute("errorSummary", List.of(screenCommon.rejectionMessage(rejected.reason())));
             model.addAttribute("loggedIn", true);
             model.addAttribute("csrfToken", visitors.csrfToken(visitor));
             model.addAttribute("logoutReceiptToken", receptionTokens.issue(visitor.sessionId(), "LOGOUT"));
@@ -91,7 +91,7 @@ public final class ReservationInputController {
         model.addAttribute("confirmReceiptToken", receptionTokens.issue(visitor.sessionId(), CONFIRM_ACTION));
         model.addAttribute("loggedIn", true);
         model.addAttribute("logoutReceiptToken", receptionTokens.issue(visitor.sessionId(), "LOGOUT"));
-        model.addAttribute("bankTransferErrorMessage", ReservationControllerSupport.bankTransferMessage(started.bankTransferError()));
+        model.addAttribute("bankTransferErrorMessage", screenCommon.bankTransferMessage(started.bankTransferError()));
         screenCommon.noStore(response);
         return "reservation/input";
     }
