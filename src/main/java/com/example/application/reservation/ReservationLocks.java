@@ -28,4 +28,8 @@ final class ReservationLocks {
     boolean hold(long holdId) {
         return locks.lock(new LockKey(LockTarget.HOLD, holdId));
     }
+
+    boolean paymentOrder(String paymentOrderNo) {
+        return locks.lock(new LockKey(LockTarget.PAYMENT_ORDER, paymentOrderNo));
+    }
 }
