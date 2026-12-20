@@ -3,9 +3,15 @@ package com.example.infrastructure.reservation;
 import com.example.domain.code.Codes;
 import com.example.domain.code.DepartureStatus;
 import com.example.domain.code.Gender;
+import com.example.domain.code.HoldStatus;
+import com.example.domain.code.MemberStatus;
+import com.example.domain.code.OutboundRequestStatus;
 import com.example.domain.code.PaymentMethod;
 import com.example.domain.code.PaymentOrderStatus;
+import com.example.domain.code.PaymentStatus;
+import com.example.domain.code.ReservationStatus;
 import com.example.domain.code.TourType;
+import com.example.domain.code.VirtualAccountStatus;
 import com.example.domain.reservation.CardPaymentOrderStore;
 import com.example.domain.reservation.ReservationEntryStore;
 import com.example.domain.reservation.ReservationParty;
@@ -37,7 +43,8 @@ public final class JdbcReservationEntryStore implements ReservationEntryStore, C
             """, (rs, row) -> new Member(rs.getLong("member_id"), rs.getString("last_name"),
             rs.getString("first_name"), rs.getString("last_name_kana"), rs.getString("first_name_kana"),
             rs.getDate("birth_date").toLocalDate(), Codes.of(Gender.class, rs.getString("gender")),
-            rs.getString("phone"), rs.getString("email"), "ACTIVE".equals(rs.getString("status"))),
+            rs.getString("phone"), rs.getString("email"),
+            MemberStatus.ACTIVE.code().equals(rs.getString("status"))),
             memberId).stream().findFirst();
     }
 
@@ -61,10 +68,11 @@ public final class JdbcReservationEntryStore implements ReservationEntryStore, C
         return jdbc.query("""
             SELECT reservation_hold_id, departure_id, adult_seats, child_seats, session_hash, expires_at, in_payment
               FROM reservation_hold
-             WHERE member_id = ? AND status = 'ACTIVE'
+             WHERE member_id = ? AND status = ?
             """, (rs, row) -> new ActiveHold(rs.getLong("reservation_hold_id"), rs.getLong("departure_id"),
             rs.getInt("adult_seats"), rs.getInt("child_seats"), rs.getString("session_hash"),
-            rs.getTimestamp("expires_at").toInstant(), rs.getBoolean("in_payment")), memberId).stream().findFirst();
+            rs.getTimestamp("expires_at").toInstant(), rs.getBoolean("in_payment")),
+            memberId, HoldStatus.ACTIVE.code()).stream().findFirst();
     }
 
     @Override
@@ -72,30 +80,31 @@ public final class JdbcReservationEntryStore implements ReservationEntryStore, C
         return jdbc.query("""
             SELECT reservation_hold_id, departure_id, adult_seats, child_seats, session_hash, expires_at, in_payment
               FROM reservation_hold
-             WHERE reservation_hold_id = ? AND status = 'ACTIVE'
+             WHERE reservation_hold_id = ? AND status = ?
             """, (rs, row) -> new ActiveHold(rs.getLong("reservation_hold_id"), rs.getLong("departure_id"),
             rs.getInt("adult_seats"), rs.getInt("child_seats"), rs.getString("session_hash"),
             rs.getTimestamp("expires_at").toInstant(), rs.getBoolean("in_payment")),
-            reservationHoldId).stream().findFirst();
+            reservationHoldId, HoldStatus.ACTIVE.code()).stream().findFirst();
     }
 
     @Override
     public int availableAccountCount() {
-        return jdbc.queryForObject("SELECT count(*) FROM virtual_account WHERE status = 'AVAILABLE'", Integer.class);
+        return jdbc.queryForObject("SELECT count(*) FROM virtual_account WHERE status = ?", Integer.class,
+            VirtualAccountStatus.AVAILABLE.code());
     }
 
     @Override
     public List<Long> availableAccountIds() {
         return jdbc.queryForList(
-            "SELECT virtual_account_id FROM virtual_account WHERE status = 'AVAILABLE' ORDER BY virtual_account_id",
-            Long.class);
+            "SELECT virtual_account_id FROM virtual_account WHERE status = ? ORDER BY virtual_account_id",
+            Long.class, VirtualAccountStatus.AVAILABLE.code());
     }
 
     @Override
     public boolean accountAvailable(long virtualAccountId) {
         return Boolean.TRUE.equals(jdbc.queryForObject(
-            "SELECT EXISTS (SELECT 1 FROM virtual_account WHERE virtual_account_id = ? AND status = 'AVAILABLE')",
-            Boolean.class, virtualAccountId));
+            "SELECT EXISTS (SELECT 1 FROM virtual_account WHERE virtual_account_id = ? AND status = ?)",
+            Boolean.class, virtualAccountId, VirtualAccountStatus.AVAILABLE.code()));
     }
 
     @Override
@@ -112,7 +121,7 @@ public final class JdbcReservationEntryStore implements ReservationEntryStore, C
             RETURNING reservation_id, reservation_no
             """, (rs, row) -> new Reservation(rs.getLong("reservation_id"), rs.getString("reservation_no").trim()),
             reservationNo, memberId, departureId, party.adults(), party.children(), party.infants(), totalPrice,
-            contact.phone(), contact.email(), paymentMethod.name(),
+            contact.phone(), contact.email(), paymentMethod.code(),
             paymentDueDate == null ? null : Date.valueOf(paymentDueDate), actor, actor)
             .stream().findFirst();
     }
@@ -142,8 +151,8 @@ public final class JdbcReservationEntryStore implements ReservationEntryStore, C
     public void createUnpaidPayment(long reservationId, int amount, String actor) {
         jdbc.update("""
             INSERT INTO payment (reservation_id, payment_method, amount, paid_amount, status, created_by, updated_by)
-            VALUES (?, 'BANK_TRANSFER', ?, 0, 'UNPAID', ?, ?)
-            """, reservationId, amount, actor, actor);
+            VALUES (?, ?, ?, 0, ?, ?, ?)
+            """, reservationId, PaymentMethod.BANK_TRANSFER.code(), amount, PaymentStatus.UNPAID.code(), actor, actor);
     }
 
     @Override
@@ -152,18 +161,19 @@ public final class JdbcReservationEntryStore implements ReservationEntryStore, C
         jdbc.update("""
             INSERT INTO payment (reservation_id, payment_method, amount, paid_amount, status, payment_order_no,
                                  card_payment_no, payment_confirmed_at, created_by, updated_by)
-            VALUES (?, 'CARD', ?, ?, 'PAID', ?, ?, ?, ?, ?)
-            """, reservationId, amount, amount, paymentOrderNo, cardPaymentNo, Timestamp.from(confirmedAt),
-            actor, actor);
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, reservationId, PaymentMethod.CARD.code(), amount, amount, PaymentStatus.PAID.code(),
+            paymentOrderNo, cardPaymentNo, Timestamp.from(confirmedAt), actor, actor);
     }
 
     @Override
     public boolean assignVirtualAccount(long virtualAccountId, long reservationId, Instant assignedAt, String actor) {
         if (jdbc.update("""
             UPDATE virtual_account
-               SET status = 'ASSIGNED', reservation_id = ?, updated_at = clock_timestamp(), updated_by = ?
-             WHERE virtual_account_id = ? AND status = 'AVAILABLE'
-            """, reservationId, actor, virtualAccountId) != 1) {
+               SET status = ?, reservation_id = ?, updated_at = clock_timestamp(), updated_by = ?
+             WHERE virtual_account_id = ? AND status = ?
+            """, VirtualAccountStatus.ASSIGNED.code(), reservationId, actor, virtualAccountId,
+            VirtualAccountStatus.AVAILABLE.code()) != 1) {
             return false;
         }
         jdbc.update("""
@@ -177,20 +187,20 @@ public final class JdbcReservationEntryStore implements ReservationEntryStore, C
     public boolean convertHold(long reservationHoldId, String actor) {
         return jdbc.update("""
             UPDATE reservation_hold
-               SET status = 'CONVERTED', ended_at = clock_timestamp(), updated_at = clock_timestamp(),
+               SET status = ?, ended_at = clock_timestamp(), updated_at = clock_timestamp(),
                    updated_by = ?
-             WHERE reservation_hold_id = ? AND status = 'ACTIVE' AND NOT in_payment
-            """, actor, reservationHoldId) == 1;
+             WHERE reservation_hold_id = ? AND status = ? AND NOT in_payment
+            """, HoldStatus.CONVERTED.code(), actor, reservationHoldId, HoldStatus.ACTIVE.code()) == 1;
     }
 
     @Override
     public boolean convertPaymentHold(long reservationHoldId, String actor) {
         return jdbc.update("""
             UPDATE reservation_hold
-               SET status = 'CONVERTED', in_payment = FALSE, ended_at = clock_timestamp(),
+               SET status = ?, in_payment = FALSE, ended_at = clock_timestamp(),
                    updated_at = clock_timestamp(), updated_by = ?
-             WHERE reservation_hold_id = ? AND status = 'ACTIVE' AND in_payment
-            """, actor, reservationHoldId) == 1;
+             WHERE reservation_hold_id = ? AND status = ? AND in_payment
+            """, HoldStatus.CONVERTED.code(), actor, reservationHoldId, HoldStatus.ACTIVE.code()) == 1;
     }
 
     @Override
@@ -198,8 +208,8 @@ public final class JdbcReservationEntryStore implements ReservationEntryStore, C
         return jdbc.update("""
             UPDATE reservation_hold
                SET in_payment = ?, updated_at = clock_timestamp(), updated_by = ?
-             WHERE reservation_hold_id = ? AND status = 'ACTIVE' AND in_payment = ?
-            """, inPayment, actor, reservationHoldId, !inPayment) == 1;
+             WHERE reservation_hold_id = ? AND status = ? AND in_payment = ?
+            """, inPayment, actor, reservationHoldId, HoldStatus.ACTIVE.code(), !inPayment) == 1;
     }
 
     @Override
@@ -217,18 +227,19 @@ public final class JdbcReservationEntryStore implements ReservationEntryStore, C
                    r.payment_method, r.payment_due_date, va.account_number,
                    EXISTS (SELECT 1 FROM outbound_request o
                             WHERE o.request_key = 'reservation-confirmed:' || r.reservation_id
-                              AND o.status = 'DONE') AS confirmation_email_sent
+                             AND o.status = ?) AS confirmation_email_sent
               FROM reservation r
               JOIN departure d ON d.departure_id = r.departure_id
               JOIN tour t ON t.tour_id = d.tour_id
-              LEFT JOIN virtual_account va ON va.reservation_id = r.reservation_id AND va.status = 'ASSIGNED'
-             WHERE r.reservation_no = ? AND r.status = 'RESERVED'
+              LEFT JOIN virtual_account va ON va.reservation_id = r.reservation_id AND va.status = ?
+             WHERE r.reservation_no = ? AND r.status = ?
             """, (rs, row) -> new Completion(rs.getLong("member_id"), rs.getString("reservation_no").trim(),
             rs.getString("tour_name"), rs.getDate("departure_date").toLocalDate(), rs.getInt("total_price"),
             PaymentMethod.valueOf(rs.getString("payment_method")),
             rs.getDate("payment_due_date") == null ? null : rs.getDate("payment_due_date").toLocalDate(),
             rs.getString("account_number"), rs.getBoolean("confirmation_email_sent")),
-            reservationNo).stream().findFirst();
+            OutboundRequestStatus.DONE.code(), VirtualAccountStatus.ASSIGNED.code(), reservationNo,
+            ReservationStatus.RESERVED.code()).stream().findFirst();
     }
 
     @Override
@@ -253,10 +264,10 @@ public final class JdbcReservationEntryStore implements ReservationEntryStore, C
     public boolean releaseHold(long reservationHoldId, String actor) {
         return jdbc.update("""
             UPDATE reservation_hold
-               SET status = 'RELEASED', ended_at = clock_timestamp(), updated_at = clock_timestamp(),
+               SET status = ?, ended_at = clock_timestamp(), updated_at = clock_timestamp(),
                    updated_by = ?
-             WHERE reservation_hold_id = ? AND status = 'ACTIVE' AND NOT in_payment
-            """, actor, reservationHoldId) == 1;
+             WHERE reservation_hold_id = ? AND status = ? AND NOT in_payment
+            """, HoldStatus.RELEASED.code(), actor, reservationHoldId, HoldStatus.ACTIVE.code()) == 1;
     }
 
     @Override

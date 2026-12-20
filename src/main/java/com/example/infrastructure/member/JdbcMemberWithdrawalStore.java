@@ -1,5 +1,9 @@
 package com.example.infrastructure.member;
 
+import com.example.domain.code.Codes;
+import com.example.domain.code.ReservationStatus;
+import com.example.domain.code.SessionEndReason;
+import com.example.domain.code.SessionStatus;
 import com.example.domain.member.MemberWithdrawalStore;
 import java.util.List;
 import java.util.Optional;
@@ -31,7 +35,8 @@ public final class JdbcMemberWithdrawalStore implements MemberWithdrawalStore {
             WHERE r.member_id = ?
             ORDER BY r.reservation_id
             """, (rs, row) -> new Reservation(rs.getLong("reservation_id"), rs.getLong("departure_id"),
-            rs.getString("reservation_no"), rs.getString("status"), rs.getDate("departure_date").toLocalDate(),
+            rs.getString("reservation_no"), Codes.of(ReservationStatus.class, rs.getString("status")),
+            rs.getDate("departure_date").toLocalDate(),
             rs.getString("tour_name")), memberId);
         List<Session> sessions = jdbc.query(
             "SELECT session_hash, status FROM app_session WHERE member_id = ? ORDER BY session_hash",
@@ -47,10 +52,11 @@ public final class JdbcMemberWithdrawalStore implements MemberWithdrawalStore {
     public int endActiveSessions(long memberId, String actor) {
         return jdbc.update("""
             UPDATE app_session
-            SET status = 'ENDED', end_reason = 'WITHDRAWAL', ended_at = clock_timestamp(),
+            SET status = ?, end_reason = ?, ended_at = clock_timestamp(),
                 updated_at = clock_timestamp(), updated_by = ?
-            WHERE member_id = ? AND status = 'ACTIVE'
-            """, actor, memberId);
+            WHERE member_id = ? AND status = ?
+            """, SessionStatus.ENDED.code(), SessionEndReason.WITHDRAWAL.code(), actor, memberId,
+            SessionStatus.ACTIVE.code());
     }
 
     @Override

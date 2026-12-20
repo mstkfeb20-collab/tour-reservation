@@ -3,6 +3,7 @@ package com.example.application.member;
 import com.example.application.tx.TransactionBoundary;
 import com.example.domain.auth.LoginPassword;
 import com.example.domain.auth.PasswordHasher;
+import com.example.domain.code.ReservationStatus;
 import com.example.domain.lock.LockKey;
 import com.example.domain.lock.LockSession;
 import com.example.domain.lock.LockTarget;
@@ -102,7 +103,7 @@ public final class MemberWithdrawal {
     private List<Reservation> blockers(List<Reservation> reservations) {
         var today = BusinessTime.today(clock);
         return reservations.stream()
-            .filter(reservation -> reservation.status().equals("RESERVED"))
+            .filter(reservation -> reservation.status() == ReservationStatus.RESERVED)
             .filter(reservation -> reservation.departureDate().isAfter(today))
             .toList();
     }

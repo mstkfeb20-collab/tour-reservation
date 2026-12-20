@@ -6,6 +6,7 @@ import com.example.domain.job.JobLease;
 import com.example.domain.job.LeaseAcquisition;
 import com.example.domain.job.LeaseLostException;
 import com.example.domain.job.LeaseStore;
+import com.example.domain.code.JobExecutionRowKind;
 import java.time.Duration;
 import java.util.List;
 import org.springframework.dao.CannotAcquireLockException;
@@ -52,9 +53,9 @@ public final class JdbcLeaseStore implements LeaseStore {
         if (row == null) {
             int inserted = jdbc.update(
                 "INSERT INTO job_execution (row_kind, job_id, lease_owner, lease_generation, lease_expires_at, "
-                    + "created_by, updated_by) VALUES ('LEASE', ?, ?, 1, clock_timestamp() + ? * interval '1 millisecond', "
+                    + "created_by, updated_by) VALUES (?, ?, ?, 1, clock_timestamp() + ? * interval '1 millisecond', "
                     + "?, ?) ON CONFLICT DO NOTHING",
-                jobId.name(), owner, term.toMillis(), actor, actor);
+                JobExecutionRowKind.LEASE.code(), jobId.name(), owner, term.toMillis(), actor, actor);
             return inserted == 1
                 ? LeaseAcquisition.acquired(new JobLease(jobId, owner, 1))
                 : LeaseAcquisition.contended();
@@ -67,8 +68,8 @@ public final class JdbcLeaseStore implements LeaseStore {
             "UPDATE job_execution SET lease_owner = ?, lease_generation = ?, "
                 + "lease_expires_at = clock_timestamp() + ? * interval '1 millisecond', "
                 + "updated_at = clock_timestamp(), updated_by = ? "
-                + "WHERE row_kind = 'LEASE' AND job_id = ?",
-            owner, generation, term.toMillis(), actor, jobId.name());
+                + "WHERE row_kind = ? AND job_id = ?",
+            owner, generation, term.toMillis(), actor, JobExecutionRowKind.LEASE.code(), jobId.name());
         return LeaseAcquisition.acquired(new JobLease(jobId, owner, generation));
     }
 
@@ -81,8 +82,8 @@ public final class JdbcLeaseStore implements LeaseStore {
             }
             jdbc.update(
                 "UPDATE job_execution SET lease_expires_at = clock_timestamp() + ? * interval '1 millisecond', "
-                    + "updated_at = clock_timestamp(), updated_by = ? WHERE row_kind = 'LEASE' AND job_id = ?",
-                term.toMillis(), actor, lease.jobId().name());
+                    + "updated_at = clock_timestamp(), updated_by = ? WHERE row_kind = ? AND job_id = ?",
+                term.toMillis(), actor, JobExecutionRowKind.LEASE.code(), lease.jobId().name());
             return true;
         });
     }
@@ -96,8 +97,8 @@ public final class JdbcLeaseStore implements LeaseStore {
             }
             jdbc.update(
                 "UPDATE job_execution SET lease_owner = NULL, lease_expires_at = clock_timestamp(), "
-                    + "updated_at = clock_timestamp(), updated_by = ? WHERE row_kind = 'LEASE' AND job_id = ?",
-                actor, lease.jobId().name());
+                    + "updated_at = clock_timestamp(), updated_by = ? WHERE row_kind = ? AND job_id = ?",
+                actor, JobExecutionRowKind.LEASE.code(), lease.jobId().name());
             return true;
         });
     }
@@ -105,9 +106,9 @@ public final class JdbcLeaseStore implements LeaseStore {
     @Override
     public boolean isHeldByOther(JobId jobId) {
         Integer count = jdbc.queryForObject(
-            "SELECT count(*) FROM job_execution WHERE row_kind = 'LEASE' AND job_id = ? "
+            "SELECT count(*) FROM job_execution WHERE row_kind = ? AND job_id = ? "
                 + "AND lease_owner IS NOT NULL AND lease_expires_at > clock_timestamp()",
-            Integer.class, jobId.name());
+            Integer.class, JobExecutionRowKind.LEASE.code(), jobId.name());
         return count != null && count > 0;
     }
 
@@ -127,9 +128,9 @@ public final class JdbcLeaseStore implements LeaseStore {
     private Row lock(JobId jobId) {
         List<Row> rows = jdbc.query(
             "SELECT lease_owner, lease_generation, lease_expires_at > clock_timestamp() AS valid "
-                + "FROM job_execution WHERE row_kind = 'LEASE' AND job_id = ? FOR UPDATE",
+                + "FROM job_execution WHERE row_kind = ? AND job_id = ? FOR UPDATE",
             (rs, n) -> new Row(rs.getString("lease_owner"), rs.getLong("lease_generation"), rs.getBoolean("valid")),
-            jobId.name());
+            JobExecutionRowKind.LEASE.code(), jobId.name());
         return rows.isEmpty() ? null : rows.get(0);
     }
 }

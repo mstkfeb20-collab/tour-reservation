@@ -71,9 +71,9 @@ public final class JdbcOutboundRequestStore implements OutboundRequestStore {
     public boolean hasRecentRegistrationNotice(String email, Instant since) {
         return Boolean.TRUE.equals(jdbc.queryForObject("""
             SELECT EXISTS (SELECT 1 FROM outbound_request
-                WHERE request_type = 'MAIL' AND payload ->> 'template' = 'M-00002'
+                WHERE request_type = ? AND payload ->> 'template' = 'M-00002'
                 AND payload ->> 'to' = ? AND created_at > ?)
-            """, Boolean.class, email, ts(since)));
+            """, Boolean.class, OutboundRequestType.MAIL.code(), email, ts(since)));
     }
 
     @Override
@@ -85,19 +85,20 @@ public final class JdbcOutboundRequestStore implements OutboundRequestStore {
     @Override
     public Optional<OutboundRequest> claim(UUID requestId, Instant now, String actor) {
         return jdbc.query(
-            "UPDATE outbound_request SET status = 'SENDING', attempt_count = attempt_count + 1, "
+            "UPDATE outbound_request SET status = ?, attempt_count = attempt_count + 1, "
                 + "updated_at = clock_timestamp(), updated_by = ? "
-                + "WHERE request_id = ? AND status IN ('PENDING', 'RETRY') "
+                + "WHERE request_id = ? AND status IN (?, ?) "
                 + "AND (next_attempt_at IS NULL OR next_attempt_at <= ?) RETURNING " + COLUMNS,
-            MAPPER, actor, requestId, ts(now)).stream().findFirst();
+            MAPPER, OutboundRequestStatus.SENDING.code(), actor, requestId, OutboundRequestStatus.PENDING.code(),
+            OutboundRequestStatus.RETRY.code(), ts(now)).stream().findFirst();
     }
 
     @Override
     public List<UUID> findDue(Instant now, int limit) {
         return jdbc.queryForList(
-            "SELECT request_id FROM outbound_request WHERE status IN ('PENDING', 'RETRY') "
+            "SELECT request_id FROM outbound_request WHERE status IN (?, ?) "
                 + "AND (next_attempt_at IS NULL OR next_attempt_at <= ?) ORDER BY created_at, request_id LIMIT ?",
-            UUID.class, ts(now), limit);
+            UUID.class, OutboundRequestStatus.PENDING.code(), OutboundRequestStatus.RETRY.code(), ts(now), limit);
     }
 
     private static final String UPDATE_TAIL = ", updated_at = clock_timestamp(), updated_by = ? "
@@ -105,45 +106,49 @@ public final class JdbcOutboundRequestStore implements OutboundRequestStore {
 
     @Override
     public boolean markDone(UUID requestId, Instant now, String resultCode, String actor) {
-        return jdbc.update("UPDATE outbound_request SET status = 'DONE', completed_at = ?, result_code = ?"
-            + UPDATE_TAIL, ts(now), resultCode, actor, requestId, "SENDING") == 1;
+        return jdbc.update("UPDATE outbound_request SET status = ?, completed_at = ?, result_code = ?"
+            + UPDATE_TAIL, OutboundRequestStatus.DONE.code(), ts(now), resultCode, actor, requestId,
+            OutboundRequestStatus.SENDING.code()) == 1;
     }
 
     @Override
     public boolean markRetry(UUID requestId, Instant nextAttemptAt, String resultCode, String actor) {
-        return jdbc.update("UPDATE outbound_request SET status = 'RETRY', next_attempt_at = ?, result_code = ?"
-            + UPDATE_TAIL, ts(nextAttemptAt), resultCode, actor, requestId, "SENDING") == 1;
+        return jdbc.update("UPDATE outbound_request SET status = ?, next_attempt_at = ?, result_code = ?"
+            + UPDATE_TAIL, OutboundRequestStatus.RETRY.code(), ts(nextAttemptAt), resultCode, actor, requestId,
+            OutboundRequestStatus.SENDING.code()) == 1;
     }
 
     @Override
     public boolean markStopped(UUID requestId, String resultCode, String actor) {
-        return jdbc.update("UPDATE outbound_request SET status = 'STOPPED', result_code = ?" + UPDATE_TAIL,
-            resultCode, actor, requestId, "SENDING") == 1;
+        return jdbc.update("UPDATE outbound_request SET status = ?, result_code = ?" + UPDATE_TAIL,
+            OutboundRequestStatus.STOPPED.code(), resultCode, actor, requestId,
+            OutboundRequestStatus.SENDING.code()) == 1;
     }
 
     @Override
     public boolean markUnknown(UUID requestId, String resultCode, String actor) {
-        return jdbc.update("UPDATE outbound_request SET status = 'UNKNOWN', result_code = ?" + UPDATE_TAIL,
-            resultCode, actor, requestId, "SENDING") == 1;
+        return jdbc.update("UPDATE outbound_request SET status = ?, result_code = ?" + UPDATE_TAIL,
+            OutboundRequestStatus.UNKNOWN.code(), resultCode, actor, requestId,
+            OutboundRequestStatus.SENDING.code()) == 1;
     }
 
     @Override
     public boolean resolveUnknownAsDone(UUID requestId, Instant now, String actor) {
-        return jdbc.update("UPDATE outbound_request SET status = 'DONE', completed_at = ?" + UPDATE_TAIL,
-            ts(now), actor, requestId, "UNKNOWN") == 1;
+        return jdbc.update("UPDATE outbound_request SET status = ?, completed_at = ?" + UPDATE_TAIL,
+            OutboundRequestStatus.DONE.code(), ts(now), actor, requestId, OutboundRequestStatus.UNKNOWN.code()) == 1;
     }
 
     @Override
     public boolean resolveUnknownAsRetry(UUID requestId, Instant now, String actor) {
-        return jdbc.update("UPDATE outbound_request SET status = 'RETRY', next_attempt_at = ?" + UPDATE_TAIL,
-            ts(now), actor, requestId, "UNKNOWN") == 1;
+        return jdbc.update("UPDATE outbound_request SET status = ?, next_attempt_at = ?" + UPDATE_TAIL,
+            OutboundRequestStatus.RETRY.code(), ts(now), actor, requestId, OutboundRequestStatus.UNKNOWN.code()) == 1;
     }
 
     @Override
     public int markInterruptedAsUnknown(Instant threshold, Instant now, String actor) {
         return jdbc.update(
-            "UPDATE outbound_request SET status = 'UNKNOWN', updated_at = clock_timestamp(), updated_by = ? "
-                + "WHERE status = 'SENDING' AND updated_at < ?",
-            actor, ts(threshold));
+            "UPDATE outbound_request SET status = ?, updated_at = clock_timestamp(), updated_by = ? "
+                + "WHERE status = ? AND updated_at < ?",
+            OutboundRequestStatus.UNKNOWN.code(), actor, OutboundRequestStatus.SENDING.code(), ts(threshold));
     }
 }

@@ -4,6 +4,7 @@ import com.example.application.reservation.ReservationActions;
 import com.example.application.reservation.ReservationEntryResult;
 import com.example.application.reservation.StartReservationHold;
 import com.example.application.session.ReceptionTokens;
+import com.example.domain.code.SessionEndReason;
 import com.example.domain.message.MessageId;
 import com.example.domain.reservation.ReservationParty;
 import com.example.infrastructure.web.MemberRequired;
@@ -55,7 +56,8 @@ public final class ReservationInputController {
             model.addAttribute("errorSummary", List.of("人数：" + MessageId.E_00001.text()));
             model.addAttribute("loggedIn", true);
             model.addAttribute("csrfToken", visitors.csrfToken(visitor));
-            model.addAttribute("logoutReceiptToken", receptionTokens.issue(visitor.sessionId(), "LOGOUT"));
+            model.addAttribute("logoutReceiptToken",
+                receptionTokens.issue(visitor.sessionId(), SessionEndReason.LOGOUT.code()));
             screenCommon.noStore(response);
             return "reservation/unavailable";
         }
@@ -66,7 +68,8 @@ public final class ReservationInputController {
             model.addAttribute("startReceiptToken", receiptToken);
             model.addAttribute("csrfToken", visitors.csrfToken(visitor));
             model.addAttribute("loggedIn", true);
-            model.addAttribute("logoutReceiptToken", receptionTokens.issue(visitor.sessionId(), "LOGOUT"));
+            model.addAttribute("logoutReceiptToken",
+                receptionTokens.issue(visitor.sessionId(), SessionEndReason.LOGOUT.code()));
             screenCommon.noStore(response);
             return "reservation/hold-conflict";
         }
@@ -76,7 +79,8 @@ public final class ReservationInputController {
             model.addAttribute("errorSummary", List.of(screenCommon.rejectionMessage(rejected.reason())));
             model.addAttribute("loggedIn", true);
             model.addAttribute("csrfToken", visitors.csrfToken(visitor));
-            model.addAttribute("logoutReceiptToken", receptionTokens.issue(visitor.sessionId(), "LOGOUT"));
+            model.addAttribute("logoutReceiptToken",
+                receptionTokens.issue(visitor.sessionId(), SessionEndReason.LOGOUT.code()));
             screenCommon.noStore(response);
             return "reservation/unavailable";
         }
@@ -90,7 +94,8 @@ public final class ReservationInputController {
         model.addAttribute("csrfToken", visitors.csrfToken(visitor));
         model.addAttribute("confirmReceiptToken", receptionTokens.issue(visitor.sessionId(), CONFIRM_ACTION));
         model.addAttribute("loggedIn", true);
-        model.addAttribute("logoutReceiptToken", receptionTokens.issue(visitor.sessionId(), "LOGOUT"));
+        model.addAttribute("logoutReceiptToken",
+            receptionTokens.issue(visitor.sessionId(), SessionEndReason.LOGOUT.code()));
         model.addAttribute("bankTransferErrorMessage", screenCommon.bankTransferMessage(started.bankTransferError()));
         screenCommon.noStore(response);
         return "reservation/input";

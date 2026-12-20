@@ -6,6 +6,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import com.example.domain.code.HoldStatus;
 import java.time.Instant;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
@@ -34,7 +35,7 @@ public class ReservationHoldEntity {
     @JdbcTypeCode(SqlTypes.CHAR)
     private String sessionHash;
     @Builder.Default
-    private String status = "ACTIVE";
+    private String status = HoldStatus.ACTIVE.code();
     private boolean inPayment;
     @Builder.Default
     private Instant heldAt = Instant.now();

@@ -6,6 +6,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import com.example.domain.code.RefundStatus;
 import java.time.Instant;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
@@ -29,7 +30,7 @@ public class RefundEntity {
     private Integer amount;
     private String reason;
     @Builder.Default
-    private String status = "PENDING";
+    private String status = RefundStatus.PENDING.code();
     private Instant completedAt;
     @Embedded
     private Audit audit;

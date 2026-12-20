@@ -4,6 +4,7 @@ import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import com.example.domain.code.PaymentOrderStatus;
 import java.time.Instant;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
@@ -29,7 +30,7 @@ public class PaymentOrderEntity {
     private Long reservationId;
     private Integer amount;
     @Builder.Default
-    private String status = "PENDING";
+    private String status = PaymentOrderStatus.PENDING.code();
     private String cardPaymentNo;
     @JdbcTypeCode(SqlTypes.JSON)
     private String reservationInput;

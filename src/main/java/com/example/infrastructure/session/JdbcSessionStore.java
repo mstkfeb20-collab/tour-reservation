@@ -43,15 +43,16 @@ public final class JdbcSessionStore implements SessionStore {
     public boolean recordActivity(String sessionHash, Instant activityTime, String actor) {
         return jdbc.update(
             "UPDATE app_session SET last_activity_at = ?, updated_at = clock_timestamp(), updated_by = ? "
-                + "WHERE session_hash = ? AND status = 'ACTIVE' AND last_activity_at < ?",
-            Timestamp.from(activityTime), actor, sessionHash, Timestamp.from(activityTime)) == 1;
+                + "WHERE session_hash = ? AND status = ? AND last_activity_at < ?",
+            Timestamp.from(activityTime), actor, sessionHash, SessionStatus.ACTIVE.code(),
+            Timestamp.from(activityTime)) == 1;
     }
 
     @Override
     public boolean end(String sessionHash, SessionEndReason reason, String actor) {
         return jdbc.update(
-            "UPDATE app_session SET status = 'ENDED', end_reason = ?, ended_at = clock_timestamp(), "
-                + "updated_at = clock_timestamp(), updated_by = ? WHERE session_hash = ? AND status = 'ACTIVE'",
-            reason.code(), actor, sessionHash) == 1;
+            "UPDATE app_session SET status = ?, end_reason = ?, ended_at = clock_timestamp(), "
+                + "updated_at = clock_timestamp(), updated_by = ? WHERE session_hash = ? AND status = ?",
+            SessionStatus.ENDED.code(), reason.code(), actor, sessionHash, SessionStatus.ACTIVE.code()) == 1;
     }
 }

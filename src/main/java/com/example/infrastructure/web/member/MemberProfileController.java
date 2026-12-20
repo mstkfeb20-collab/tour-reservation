@@ -19,6 +19,7 @@ import com.example.application.member.MemberProfileChange.PendingMemberChangeUna
 import com.example.application.member.MemberProfileChangeResult;
 import com.example.application.session.ReceptionTokens;
 import com.example.domain.code.Gender;
+import com.example.domain.code.SessionEndReason;
 import com.example.domain.input.ErrorSummary;
 import com.example.infrastructure.web.MemberRequired;
 import com.example.infrastructure.web.VisitorSession;
@@ -163,7 +164,8 @@ public class MemberProfileController {
     private void addCommonModel(Model model, VisitorSession.Current current) {
         model.addAttribute("loggedIn", true);
         model.addAttribute("csrfToken", visitors.csrfToken(current));
-        model.addAttribute("logoutReceiptToken", receptionTokens.issue(current.sessionId(), "LOGOUT"));
+        model.addAttribute("logoutReceiptToken",
+            receptionTokens.issue(current.sessionId(), SessionEndReason.LOGOUT.code()));
     }
 
     private static void noStore(HttpServletResponse response) {

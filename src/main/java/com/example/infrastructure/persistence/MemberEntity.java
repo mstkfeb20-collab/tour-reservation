@@ -6,6 +6,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import com.example.domain.code.MemberStatus;
 import java.time.Instant;
 import java.time.LocalDate;
 import lombok.AccessLevel;
@@ -41,7 +42,7 @@ public class MemberEntity {
     private String email;
     private String passwordHash;
     @Builder.Default
-    private String status = "ACTIVE";
+    private String status = MemberStatus.ACTIVE.code();
     @Builder.Default
     private Short failedLoginCount = 0;
     private Instant lockedUntil;
