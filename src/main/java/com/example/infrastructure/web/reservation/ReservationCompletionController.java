@@ -1,7 +1,7 @@
 package com.example.infrastructure.web.reservation;
 
 import com.example.application.reservation.GetReservationCompletion;
-import com.example.infrastructure.outbound.SmtpMailOutboundSender;
+import com.example.infrastructure.config.TransferAccountSettings;
 import com.example.infrastructure.web.MemberDataAuthorization;
 import com.example.infrastructure.web.MemberRequired;
 import com.example.infrastructure.web.VisitorSession;
@@ -14,16 +14,16 @@ public final class ReservationCompletionController {
     private final GetReservationCompletion getReservationCompletion;
     private final VisitorSession visitors;
     private final MemberDataAuthorization authorization;
-    private final SmtpMailOutboundSender.Settings mailSettings;
+    private final TransferAccountSettings transferAccountSettings;
     private final ReservationScreenCommon screenCommon;
 
     public ReservationCompletionController(GetReservationCompletion getReservationCompletion, VisitorSession visitors,
-                                            MemberDataAuthorization authorization, SmtpMailOutboundSender.Settings mailSettings,
+                                            MemberDataAuthorization authorization, TransferAccountSettings transferAccountSettings,
                                             ReservationScreenCommon screenCommon) {
         this.getReservationCompletion = getReservationCompletion;
         this.visitors = visitors;
         this.authorization = authorization;
-        this.mailSettings = mailSettings;
+        this.transferAccountSettings = transferAccountSettings;
         this.screenCommon = screenCommon;
     }
 
@@ -35,7 +35,7 @@ public final class ReservationCompletionController {
         var completion = getReservationCompletion.get(reservationNo);
         authorization.requireOwner(visitor, completion == null ? null : completion.memberId());
         model.addAttribute("completion", completion);
-        model.addAttribute("mailSettings", mailSettings);
+        model.addAttribute("transferAccountSettings", transferAccountSettings);
         screenCommon.addHeader(model, visitor);
         screenCommon.noStore(response);
         return "reservation/completed";

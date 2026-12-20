@@ -39,10 +39,11 @@ app:
     service-name: ${MAIL_SERVICE_NAME:ツアー予約}
     contact: ${MAIL_CONTACT:support@example.com}
     site-url: ${MAIL_SITE_URL:https://tour.example.com}
+  transfer-account:
     bank-name: ${BANK_NAME:サンプル銀行}
     bank-branch: ${BANK_BRANCH:サンプル支店}
-    bank-account-type: ${BANK_ACCOUNT_TYPE:普通}
-    bank-account-holder: ${BANK_ACCOUNT_HOLDER:サンプルツアー}
+    account-type: ${BANK_ACCOUNT_TYPE:普通}
+    account-holder: ${BANK_ACCOUNT_HOLDER:サンプルツアー}
   reservation:
     booking-days-before-departure: ${RESERVATION_BOOKING_DAYS_BEFORE_DEPARTURE:10}
     bank-transfer-days-before-departure: ${RESERVATION_BANK_TRANSFER_DAYS_BEFORE_DEPARTURE:21}

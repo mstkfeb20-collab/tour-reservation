@@ -15,11 +15,11 @@
   </dl>
   <section th:if="${completion.paymentMethod().name() == 'BANK_TRANSFER'}" aria-labelledby="transfer-heading">
     <h2 id="transfer-heading">振込先</h2>
-    <p th:text="|${mailSettings.bankName()} ${mailSettings.bankBranch()} ${mailSettings.bankAccountType()}|">
+    <p th:text="|${transferAccountSettings.bankName()} ${transferAccountSettings.bankBranch()} ${transferAccountSettings.accountType()}|">
       振込先銀行・支店・口座種別
     </p>
     <p th:text="|仮想口座番号: ${completion.accountNumber()}|">仮想口座番号</p>
-    <p th:text="|口座名義: ${mailSettings.bankAccountHolder()}|">口座名義</p>
+    <p th:text="|口座名義: ${transferAccountSettings.accountHolder()}|">口座名義</p>
     <p th:text="|振込支払期限: ${#temporals.format(completion.paymentDueDate(), 'yyyy/MM/dd')}|">
       振込支払期限
     </p>

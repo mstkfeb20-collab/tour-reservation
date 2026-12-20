@@ -4,6 +4,7 @@ import com.example.domain.code.OutboundRequestType;
 import com.example.domain.outbound.OutboundRequest;
 import com.example.domain.outbound.OutboundSender;
 import com.example.domain.outbound.SendResult;
+import com.example.infrastructure.config.TransferAccountSettings;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -31,11 +32,14 @@ public final class SmtpMailOutboundSender implements OutboundSender {
     private final JavaMailSender mailSender;
     private final ObjectMapper objectMapper;
     private final Settings settings;
+    private final TransferAccountSettings transferAccountSettings;
 
-    public SmtpMailOutboundSender(JavaMailSender mailSender, ObjectMapper objectMapper, Settings settings) {
+    public SmtpMailOutboundSender(JavaMailSender mailSender, ObjectMapper objectMapper, Settings settings,
+                                  TransferAccountSettings transferAccountSettings) {
         this.mailSender = mailSender;
         this.objectMapper = objectMapper;
         this.settings = settings;
+        this.transferAccountSettings = transferAccountSettings;
     }
 
     @Override
@@ -174,9 +178,9 @@ public final class SmtpMailOutboundSender implements OutboundSender {
             + "お支払い金額: " + yen(payload, "totalPrice") + "円\n"
             + "お支払い方法: " + (bankTransfer ? "銀行振込" : "クレジットカード（決済は完了しています）") + "\n\n";
         if (bankTransfer) {
-            body += "■お振込先\n" + settings.bankName() + settings.bankBranch() + " "
-                + settings.bankAccountType() + " " + text(payload, "accountNumber") + " "
-                + settings.bankAccountHolder() + "\n"
+            body += "■お振込先\n" + transferAccountSettings.bankName() + transferAccountSettings.bankBranch() + " "
+                + transferAccountSettings.accountType() + " " + text(payload, "accountNumber") + " "
+                + transferAccountSettings.accountHolder() + "\n"
                 + "お支払期限: " + date(payload, "paymentDueDate") + "\n"
                 + "このご予約専用の口座です。振込手数料はお客様のご負担となります。\n"
                 + "お支払期限までにご入金が確認できない場合、ご予約は取り消しとなり、違約料をご請求することがあります。\n\n";
@@ -222,8 +226,7 @@ public final class SmtpMailOutboundSender implements OutboundSender {
         return address;
     }
 
-    public record Settings(String from, String serviceName, String contact, String siteUrl, String bankName,
-                           String bankBranch, String bankAccountType, String bankAccountHolder) {
+    public record Settings(String from, String serviceName, String contact, String siteUrl) {
     }
 
     private record RenderedMail(String to, String subject, String body) {

@@ -147,20 +147,25 @@ public class FoundationConfig {
         @Value("${app.mail.from}") String from,
         @Value("${app.mail.service-name}") String serviceName,
         @Value("${app.mail.contact}") String contact,
-        @Value("${app.mail.site-url}") String siteUrl,
-        @Value("${app.mail.bank-name}") String bankName,
-        @Value("${app.mail.bank-branch}") String bankBranch,
-        @Value("${app.mail.bank-account-type}") String bankAccountType,
-        @Value("${app.mail.bank-account-holder}") String bankAccountHolder) {
-        return new SmtpMailOutboundSender.Settings(
-            from, serviceName, contact, siteUrl, bankName, bankBranch, bankAccountType, bankAccountHolder);
+        @Value("${app.mail.site-url}") String siteUrl) {
+        return new SmtpMailOutboundSender.Settings(from, serviceName, contact, siteUrl);
+    }
+
+    @Bean
+    public TransferAccountSettings transferAccountSettings(
+        @Value("${app.transfer-account.bank-name}") String bankName,
+        @Value("${app.transfer-account.bank-branch}") String bankBranch,
+        @Value("${app.transfer-account.account-type}") String accountType,
+        @Value("${app.transfer-account.account-holder}") String accountHolder) {
+        return new TransferAccountSettings(bankName, bankBranch, accountType, accountHolder);
     }
 
     @Bean
     @ConditionalOnBean(JavaMailSender.class)
     public SmtpMailOutboundSender smtpMailOutboundSender(
-        JavaMailSender mailSender, ObjectMapper objectMapper, SmtpMailOutboundSender.Settings mailSettings) {
-        return new SmtpMailOutboundSender(mailSender, objectMapper, mailSettings);
+        JavaMailSender mailSender, ObjectMapper objectMapper, SmtpMailOutboundSender.Settings mailSettings,
+        TransferAccountSettings transferAccountSettings) {
+        return new SmtpMailOutboundSender(mailSender, objectMapper, mailSettings, transferAccountSettings);
     }
 
     @Bean

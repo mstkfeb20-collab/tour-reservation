@@ -10,6 +10,7 @@ import com.example.domain.code.OutboundRequestStatus;
 import com.example.domain.code.OutboundRequestType;
 import com.example.domain.outbound.OutboundRequest;
 import com.example.domain.outbound.SendResult;
+import com.example.infrastructure.config.TransferAccountSettings;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.mail.MessagingException;
 import jakarta.mail.Session;
@@ -35,7 +36,8 @@ class SmtpMailOutboundSenderTest {
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final SmtpMailOutboundSender sender = new SmtpMailOutboundSender(mailSender, objectMapper,
         new SmtpMailOutboundSender.Settings("no-reply@example.com", "ツアー予約", "support@example.com",
-            "https://tour.example.com", "サンプル銀行", "サンプル支店", "普通", "サンプルツアー"));
+            "https://tour.example.com"),
+        new TransferAccountSettings("サンプル銀行", "サンプル支店", "普通", "サンプルツアー"));
 
     @BeforeEach
     void setUp() {
