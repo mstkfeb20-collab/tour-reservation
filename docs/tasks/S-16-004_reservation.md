@@ -2,7 +2,7 @@
 
 > ID 設計から転記した作業。実装の issue から参照する。
 
-<!-- tazuna:design S-16-004 begin src=22de67a7323e（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-16-004 begin src=2919628b5f44（scripts/design/transcribe.py が作る。手で直さない） -->
 ## Lint を足す
 
 - [ ] 共通の監査項目はS-11-001/D-05010に従う。固有項目として取消日時・取消主体を記録する。（S-16-004/D-05010/1・監査項目）
