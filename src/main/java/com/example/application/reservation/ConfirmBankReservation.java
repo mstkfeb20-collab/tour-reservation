@@ -99,7 +99,7 @@ public final class ConfirmBankReservation {
         var hold = store.findActiveHold(memberId).orElse(null);
         if (hold == null || hold.reservationHoldId() != initialHold.reservationHoldId()
             || hold.departureId() != booking.departureId()
-            || !ReservationHold.from(hold.inPayment()).canStartPayment()
+            || !ReservationHold.from(hold.inPayment()).canConfirm()
             || hold.adultSeats() != booking.party().adults() || hold.childSeats() != booking.party().children()
             || hold.sessionHash() == null
             || !MessageDigest.isEqual(sessionHash.getBytes(StandardCharsets.US_ASCII),

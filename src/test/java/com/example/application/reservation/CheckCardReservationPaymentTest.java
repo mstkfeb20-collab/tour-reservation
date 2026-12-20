@@ -35,7 +35,7 @@ import org.mockito.InOrder;
 @Tag("REQ-22006")
 class CheckCardReservationPaymentTest {
     @Test
-    @Tag("S-26-006/D-15001/8")
+    @Tag("S-11-001/D-06007/7")
     void locksMemberDepartureHoldAndPaymentOrderInCommonOrder() {
         var store = mock(ReservationEntryStore.class);
         var orders = mock(CardPaymentOrderStore.class);

@@ -14,4 +14,8 @@ public enum ReservationHold {
     public boolean canStartPayment() {
         return this == HELD;
     }
+
+    public boolean canConfirm() {
+        return this == HELD;
+    }
 }

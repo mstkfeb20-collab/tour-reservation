@@ -120,7 +120,7 @@ class ReservationConfirmationRulesTest {
     }
 
     @Test
-    @Tag("S-26-006/D-15001/9")
+    @Tag("S-11-001/D-06007/6")
     void cancellationLocksInOrderAndConsumesTokenAfterRelease() {
         Fixture f = new Fixture();
         when(f.store.releaseHoldAndRestoreSeats(3, 2, 1, "member:1")).thenReturn(true);
@@ -139,7 +139,7 @@ class ReservationConfirmationRulesTest {
     }
 
     @Test
-    @Tag("S-26-006/D-15001/1")
+    @Tag("S-11-001/D-06007/6")
     void bankConfirmationLocksRowsInCommonOrderAndConsumesTokenLast() {
         Fixture f = new Fixture();
         when(f.store.availableAccountIds()).thenReturn(List.of(1L));
