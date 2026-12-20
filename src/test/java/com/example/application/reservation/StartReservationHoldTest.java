@@ -145,7 +145,7 @@ class StartReservationHoldTest {
         var tokenStore = mock(ReceptionTokenStore.class);
         var tx = new FakeTransactionBoundary();
         var service = new StartReservationHold(store, sessions, tx, locker, new ReceptionTokens(tokenStore, tx),
-            new ReservationParameters(10, 21, 7, 15, 14), new BankCalendar(date -> false),
+            new ReservationParameters(10, 21, 7, 15, 14, 12, 3, 9), new BankCalendar(date -> false),
             Clock.fixed(NOW, ZoneId.of("Asia/Tokyo")));
         var sessionHash = SessionIds.hash(SESSION);
         var member = new ReservationEntryStore.Member(1, "山田", "太郎", "ヤマダ", "タロウ",
