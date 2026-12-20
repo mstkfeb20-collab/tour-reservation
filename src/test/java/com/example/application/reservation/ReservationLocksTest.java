@@ -11,7 +11,11 @@ import static org.mockito.Mockito.when;
 import com.example.domain.lock.LockKey;
 import com.example.domain.lock.LockTarget;
 import com.example.domain.lock.RowLocker;
+import com.example.domain.reservation.ReservationEntryStore;
 import com.example.domain.session.SessionIds;
+import com.example.domain.session.SessionStore;
+import java.time.Instant;
+import java.util.Optional;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
@@ -48,5 +52,26 @@ class ReservationLocksTest {
         order.verify(locker).lock(new LockKey(LockTarget.DEPARTURE, 2));
         order.verify(locker).lock(new LockKey(LockTarget.SESSION, SESSION_HASH));
         order.verify(locker).lock(new LockKey(LockTarget.HOLD, 3));
+    }
+
+    @Test
+    @Tag("S-11-001/D-06007/2")
+    void startLocksAllDeparturesInOrderEvenWhenOneFails() {
+        RowLocker locker = mock(RowLocker.class);
+        var store = mock(ReservationEntryStore.class);
+        var sessions = mock(SessionStore.class);
+        when(store.findActiveHold(1)).thenReturn(Optional.of(
+            new ReservationEntryStore.ActiveHold(4, 2, 1, 0, SESSION_HASH, Instant.EPOCH, false)));
+        when(locker.lock(any())).thenAnswer(call ->
+            !new LockKey(LockTarget.DEPARTURE, 2).equals(call.getArgument(0)));
+
+        assertThat(new ReservationLocks(locker).start(1, 3, SESSION_HASH, store, sessions).failed())
+            .isEqualTo(LockTarget.DEPARTURE);
+        var order = inOrder(locker, store);
+        order.verify(locker).lock(new LockKey(LockTarget.MEMBER, 1));
+        order.verify(store).findActiveHold(1);
+        order.verify(locker).lock(new LockKey(LockTarget.DEPARTURE, 2));
+        order.verify(locker).lock(new LockKey(LockTarget.DEPARTURE, 3));
+        verify(sessions, never()).lockForRequest(any());
     }
 }

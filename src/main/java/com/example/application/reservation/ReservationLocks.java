@@ -5,12 +5,35 @@ import com.example.domain.lock.LockSession;
 import com.example.domain.lock.LockTarget;
 import com.example.domain.lock.RowLocker;
 import com.example.domain.reservation.ReservationEntryStore;
+import com.example.domain.session.SessionStore;
+import java.util.ArrayList;
 
 final class ReservationLocks {
     private final LockSession locks;
 
     ReservationLocks(RowLocker locker) {
         this.locks = new LockSession(locker);
+    }
+
+    Start start(long memberId, long departureId, String sessionHash, ReservationEntryStore store,
+                SessionStore sessions) {
+        if (!locks.lock(new LockKey(LockTarget.MEMBER, memberId))) {
+            return new Start(LockTarget.MEMBER, null, null);
+        }
+        var existingHold = store.findActiveHold(memberId).orElse(null);
+        var departures = new ArrayList<LockKey>();
+        departures.add(new LockKey(LockTarget.DEPARTURE, departureId));
+        if (existingHold != null) {
+            departures.add(new LockKey(LockTarget.DEPARTURE, existingHold.departureId()));
+        }
+        if (!locks.lockAll(departures).isEmpty()) {
+            return new Start(LockTarget.DEPARTURE, existingHold, null);
+        }
+        var session = sessions.lockForRequest(sessionHash).orElse(null);
+        return new Start(session == null ? LockTarget.SESSION : null, existingHold, session);
+    }
+
+    record Start(LockTarget failed, ReservationEntryStore.ActiveHold existingHold, SessionStore.LockedSession session) {
     }
 
     LockTarget request(long memberId, long departureId, String sessionHash) {
