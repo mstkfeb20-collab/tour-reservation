@@ -8,18 +8,22 @@ import java.util.Optional;
 public record ReservationParty(int adults, int children, int infants) {
 
     public ReservationParty {
-        if (adults < 1 || adults > 9 || children < 0 || adults + children > 9
-            || infants < 0 || infants > adults) {
+        if (adults < 1 || children < 0 || infants < 0 || infants > adults) {
             throw new IllegalArgumentException("予約人数が正しくありません");
         }
     }
 
-    public static Optional<ReservationParty> parse(String adults, String children, String infants) {
+    public static Optional<ReservationParty> parse(String adults, String children, String infants, int maxPartySize) {
+        if (maxPartySize < 1) {
+            return Optional.empty();
+        }
         var adultCount = WholeNumberInput.parse(adults);
         var childCount = WholeNumberInput.parse(children);
         var infantCount = WholeNumberInput.parse(infants);
         if (adultCount.isEmpty() || childCount.isEmpty() || infantCount.isEmpty()
-            || adultCount.getAsLong() > 9 || childCount.getAsLong() > 9 || infantCount.getAsLong() > 9) {
+            || adultCount.getAsLong() > maxPartySize || childCount.getAsLong() > maxPartySize
+            || infantCount.getAsLong() > maxPartySize
+            || adultCount.getAsLong() + childCount.getAsLong() > maxPartySize) {
             return Optional.empty();
         }
         try {
@@ -28,6 +32,11 @@ public record ReservationParty(int adults, int children, int infants) {
         } catch (IllegalArgumentException e) {
             return Optional.empty();
         }
+    }
+
+    public boolean isWithin(int maxPartySize) {
+        return maxPartySize >= 1 && adults <= maxPartySize && children <= maxPartySize
+            && infants <= maxPartySize && seats() <= maxPartySize;
     }
 
     public int seats() {

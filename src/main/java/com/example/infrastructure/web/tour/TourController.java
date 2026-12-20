@@ -56,6 +56,7 @@ public class TourController {
         model.addAttribute("destinations", tours.destinations());
         model.addAttribute("tourTypes", TourType.values());
         model.addAttribute("today", tours.today());
+        model.addAttribute("maxPartySize", tours.maxPartySize());
         model.addAttribute("errorHeadline", validation.errors().hasErrors() ? validation.errors().headline() : null);
         model.addAttribute("fieldErrors", fieldErrors(validation.errors()));
         model.addAttribute("errorSummary", validation.errors().errors().stream()
@@ -115,8 +116,10 @@ public class TourController {
             ? receptionTokens.issue(visitor.sessionId(), ReservationActions.START) : null;
         model.addAttribute("departureRows", detail.departures().stream()
             .map(departure -> departureRow(departure, criteria.adultCount(), criteria.childCount(),
-                tours.today(), tours.bookingDaysBeforeDeparture(), csrfToken, startReceiptToken)).toList());
+                tours.today(), tours.bookingDaysBeforeDeparture(), tours.maxPartySize(),
+                csrfToken, startReceiptToken)).toList());
         model.addAttribute("today", tours.today());
+        model.addAttribute("maxPartySize", tours.maxPartySize());
         model.addAttribute("bookingDaysBeforeDeparture", tours.bookingDaysBeforeDeparture());
         model.addAttribute("departurePage", detail.page());
         model.addAttribute("departurePageCount", detail.pageCount());
@@ -125,13 +128,14 @@ public class TourController {
     }
 
     private static DepartureRowView departureRow(DepartureInfo departure, int adultCount, int childCount,
-                                                  java.time.LocalDate today, int bookingDays, String csrfToken,
+                                                  java.time.LocalDate today, int bookingDays, int maxPartySize,
+                                                  String csrfToken,
                                                   String receiptToken) {
         return new DepartureRowView(departure.departureId(), TourSearchResultView.format(departure.departureDate()),
             departure.adultPrice(),
             departure.childPrice(), departure.remainingSeats(),
             departure.displayStatus(today, bookingDays),
-            departure.acceptsReservations(today, bookingDays, adultCount, childCount, 0),
+            departure.acceptsReservations(today, bookingDays, adultCount, childCount, 0, maxPartySize),
             csrfToken, receiptToken);
     }
 

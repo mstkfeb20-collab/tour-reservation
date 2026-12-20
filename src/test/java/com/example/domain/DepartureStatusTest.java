@@ -33,15 +33,16 @@ class DepartureStatusTest {
     @Tag("S-26-005/D-15003/4")
     @DisplayName("予約は募集中・催行確定の10日前までで残席と人数条件を満たすときだけ可能にする")
     void onlyAcceptsEligiblePartiesAndDepartures() {
-        assertThat(info(11, 3, DepartureStatus.RECRUITING).acceptsReservations(today, 10, 2, 1, 1)).isTrue();
-        assertThat(info(10, 3, DepartureStatus.CONFIRMED).acceptsReservations(today, 10, 2, 1, 0)).isTrue();
-        assertThat(info(9, 3, DepartureStatus.RECRUITING).acceptsReservations(today, 10, 2, 1, 0)).isFalse();
-        assertThat(info(11, 3, DepartureStatus.DEPARTURE_CANCELLED).acceptsReservations(today, 10, 2, 1, 0))
+        assertThat(info(11, 3, DepartureStatus.RECRUITING).acceptsReservations(today, 10, 2, 1, 1, 9)).isTrue();
+        assertThat(info(10, 3, DepartureStatus.CONFIRMED).acceptsReservations(today, 10, 2, 1, 0, 9)).isTrue();
+        assertThat(info(9, 3, DepartureStatus.RECRUITING).acceptsReservations(today, 10, 2, 1, 0, 9)).isFalse();
+        assertThat(info(11, 3, DepartureStatus.DEPARTURE_CANCELLED).acceptsReservations(today, 10, 2, 1, 0, 9))
             .isFalse();
-        assertThat(info(11, 2, DepartureStatus.RECRUITING).acceptsReservations(today, 10, 2, 1, 0)).isFalse();
-        assertThat(info(11, 20, DepartureStatus.RECRUITING).acceptsReservations(today, 10, 0, 1, 0)).isFalse();
-        assertThat(info(11, 20, DepartureStatus.RECRUITING).acceptsReservations(today, 10, 2, 8, 0)).isFalse();
-        assertThat(info(11, 20, DepartureStatus.RECRUITING).acceptsReservations(today, 10, 2, 0, 3)).isFalse();
+        assertThat(info(11, 2, DepartureStatus.RECRUITING).acceptsReservations(today, 10, 2, 1, 0, 9)).isFalse();
+        assertThat(info(11, 20, DepartureStatus.RECRUITING).acceptsReservations(today, 10, 0, 1, 0, 9)).isFalse();
+        assertThat(info(11, 20, DepartureStatus.RECRUITING).acceptsReservations(today, 10, 2, 8, 0, 9)).isFalse();
+        assertThat(info(11, 20, DepartureStatus.RECRUITING).acceptsReservations(today, 10, 2, 0, 3, 9)).isFalse();
+        assertThat(info(11, 20, DepartureStatus.RECRUITING).acceptsReservations(today, 10, 2, 2, 0, 3)).isFalse();
     }
 
     private String label(DepartureStatus status, int daysAway) {

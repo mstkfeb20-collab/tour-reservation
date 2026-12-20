@@ -43,6 +43,7 @@ class TourDetailScreenTest extends TourScreenTestSupport {
             .contains("行程").contains("含まれるもの").contains("30000").contains("20000")
             .contains(TourSearchResultView.format(today.plusDays(11)))
             .contains("受付中").contains("催行確定").contains("受付終了")
+            .contains("max=\"9\"")
             .contains("updateBookingButtons").contains("ツアー検索へ戻る")
             .contains("adultCount=2").contains("childCount=1");
         assertThat(row(body, recruitingElevenDays)).doesNotContain("disabled=\"disabled\"");

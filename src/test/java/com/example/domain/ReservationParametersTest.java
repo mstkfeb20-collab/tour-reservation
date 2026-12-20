@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Test;
 @Tag("REQ-22006")
 class ReservationParametersTest {
 
-    private final ReservationParameters parameters = new ReservationParameters(10, 21, 7, 15, 14);
+    private final ReservationParameters parameters = new ReservationParameters(10, 21, 7, 15, 14, 12, 3, 9);
 
     @Test
     @Tag("S-26-006/D-15003/2")
@@ -146,15 +146,21 @@ class ReservationParametersTest {
     @Test
     @DisplayName("期限パラメータに0以下の日数を設定できない")
     void rejectsNonPositiveDayCounts() {
-        assertThatThrownBy(() -> new ReservationParameters(0, 21, 7, 15, 14))
+        assertThatThrownBy(() -> new ReservationParameters(0, 21, 7, 15, 14, 12, 3, 9))
             .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new ReservationParameters(10, 0, 7, 15, 14))
+        assertThatThrownBy(() -> new ReservationParameters(10, 0, 7, 15, 14, 12, 3, 9))
             .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new ReservationParameters(10, 21, 0, 15, 14))
+        assertThatThrownBy(() -> new ReservationParameters(10, 21, 0, 15, 14, 12, 3, 9))
             .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new ReservationParameters(10, 21, 7, 0, 14))
+        assertThatThrownBy(() -> new ReservationParameters(10, 21, 7, 0, 14, 12, 3, 9))
             .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new ReservationParameters(10, 21, 7, 15, -1))
+        assertThatThrownBy(() -> new ReservationParameters(10, 21, 7, 15, -1, 12, 3, 9))
+            .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new ReservationParameters(10, 21, 7, 15, 14, 3, 3, 9))
+            .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new ReservationParameters(10, 21, 7, 15, 14, 12, -1, 9))
+            .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new ReservationParameters(10, 21, 7, 15, 14, 12, 3, 0))
             .isInstanceOf(IllegalArgumentException.class);
     }
 }

@@ -14,6 +14,7 @@ import com.example.domain.reservation.CardPaymentOrderStore;
 import com.example.domain.reservation.CardReservationEligibility;
 import com.example.domain.reservation.ReservationEntryStore;
 import com.example.domain.reservation.ReservationNumbers;
+import com.example.domain.reservation.ReservationParameters;
 import com.example.domain.reservation.ReservationParticipants;
 import java.time.Clock;
 import java.util.List;
@@ -29,11 +30,13 @@ public final class CardPaymentResultProcessor {
     private final TransactionBoundary tx;
     private final RowLocker locker;
     private final Clock clock;
+    private final ReservationParameters parameters;
 
     public CardPaymentResultProcessor(ReservationEntryStore store, CardPaymentOrderStore paymentOrders,
                                   CardPaymentGateway paymentGateway, CardReservationSnapshotCodec snapshotCodec,
                                   OutboundRequests outbound,
-                                  TransactionBoundary tx, RowLocker locker, Clock clock) {
+                                  TransactionBoundary tx, RowLocker locker, Clock clock,
+                                  ReservationParameters parameters) {
         this.store = store;
         this.paymentOrders = paymentOrders;
         this.paymentGateway = paymentGateway;
@@ -42,6 +45,7 @@ public final class CardPaymentResultProcessor {
         this.tx = tx;
         this.locker = locker;
         this.clock = clock;
+        this.parameters = parameters;
     }
 
     public ReservationConfirmationResult inquireAndHandle(String paymentOrderNo) {
@@ -103,7 +107,8 @@ public final class CardPaymentResultProcessor {
             var member = store.findMember(snapshot.memberId()).orElse(null);
             var departure = store.findDeparture(booking.departureId()).orElse(null);
             boolean canComplete = CardReservationEligibility.canComplete(order.status(), hold, member, departure,
-                booking.party(), participants(booking), order.amount());
+                booking.party(), participants(booking), order.amount(),
+                parameters.adultMinAge(), parameters.childMinAge(), parameters.maxPartySize());
             if (!canComplete) {
                 paymentOrders.updateResult(paymentOrderNo, PaymentOrderStatus.SUCCEEDED, cardPaymentNo, null,
                     clock.instant(), ACTOR_PREFIX + snapshot.memberId());

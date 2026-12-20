@@ -33,7 +33,11 @@ public class TourSearch {
     }
 
     public TourSearchCriteria.Validation validate(TourSearchInput input) {
-        return TourSearchCriteria.validate(input, today());
+        return TourSearchCriteria.validate(input, today(), parameters.maxPartySize());
+    }
+
+    public int maxPartySize() {
+        return parameters.maxPartySize();
     }
 
     public List<String> destinations() {

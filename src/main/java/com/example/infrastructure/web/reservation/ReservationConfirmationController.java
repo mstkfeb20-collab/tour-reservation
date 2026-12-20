@@ -12,6 +12,7 @@ import com.example.domain.code.PaymentMethod;
 import com.example.domain.message.MessageId;
 import com.example.domain.reservation.ReservationContact;
 import com.example.domain.reservation.ReservationParty;
+import com.example.domain.reservation.ReservationParameters;
 import com.example.infrastructure.web.MemberRequired;
 import com.example.infrastructure.web.VisitorSession;
 import com.example.infrastructure.web.reservation.ReservationConfirmationScreen.Confirmation;
@@ -36,11 +37,12 @@ public final class ReservationConfirmationController {
     private final ReservationScreenCommon screenCommon;
     private final ReservationInputScreen inputScreen;
     private final ReservationConfirmationScreen confirmationScreen;
+    private final ReservationParameters parameters;
 
     public ReservationConfirmationController(ConfirmBankReservation confirmBankReservation,
         ResumeReservationEntry resumeReservationEntry, VisitorSession visitors, ReceptionTokens receptionTokens,
         ReservationScreenCommon screenCommon, ReservationInputScreen inputScreen,
-        ReservationConfirmationScreen confirmationScreen) {
+        ReservationConfirmationScreen confirmationScreen, ReservationParameters parameters) {
         this.confirmBankReservation = confirmBankReservation;
         this.resumeReservationEntry = resumeReservationEntry;
         this.visitors = visitors;
@@ -48,6 +50,7 @@ public final class ReservationConfirmationController {
         this.screenCommon = screenCommon;
         this.inputScreen = inputScreen;
         this.confirmationScreen = confirmationScreen;
+        this.parameters = parameters;
     }
 
     @MemberRequired
@@ -57,7 +60,7 @@ public final class ReservationConfirmationController {
         VisitorSession.Current visitor = visitors.resolve(request, response);
         visitors.requireCsrf(visitor, values.getFirst(VisitorSession.CSRF_PARAMETER));
         var requestedParty = ReservationParty.parse(values.getFirst("adultCount"), values.getFirst("childCount"),
-            values.getFirst("infantCount"));
+            values.getFirst("infantCount"), parameters.maxPartySize());
         if (requestedParty.isEmpty()) {
             return screenCommon.unavailable(model, response, visitor, MessageId.E_00001.text());
         }

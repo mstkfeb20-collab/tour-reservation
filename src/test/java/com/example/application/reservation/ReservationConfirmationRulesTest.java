@@ -50,7 +50,7 @@ class ReservationConfirmationRulesTest {
     private static final LocalDate TODAY = LocalDate.of(2026, 12, 1);
     private static final LocalDate BIRTH = LocalDate.of(1990, 1, 1);
     private static final LocalDate DEPARTURE = TODAY.plusDays(30);
-    private static final ReservationParameters PARAMETERS = new ReservationParameters(3, 21, 7, 15, 14);
+    private static final ReservationParameters PARAMETERS = new ReservationParameters(3, 21, 7, 15, 14, 12, 3, 9);
     private static final BankCalendar CALENDAR = new BankCalendar(d -> false);
     private static final ReservationParty PARTY = new ReservationParty(1, 0, 0);
     private static final ReservationContact CONTACT =

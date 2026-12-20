@@ -55,7 +55,7 @@ class PrepareCardReservationTest {
         var tokens = new ReceptionTokens(tokenStore, tx);
         var clock = Clock.fixed(NOW, ZoneId.of("Asia/Tokyo"));
         var service = new PrepareCardReservation(store, paymentOrders, snapshotCodec, sessions, locker, tokens,
-            new ReservationParameters(10, 21, 7, 15, 14), clock);
+            new ReservationParameters(10, 21, 7, 15, 14, 12, 3, 9), clock);
         var sessionHash = SessionIds.hash(SESSION);
         var hold = new ReservationEntryStore.ActiveHold(3, 2, 1, 0, sessionHash, NOW.plusSeconds(600), false);
         var member = new ReservationEntryStore.Member(1, "山田", "太郎", "ヤマダ", "タロウ",

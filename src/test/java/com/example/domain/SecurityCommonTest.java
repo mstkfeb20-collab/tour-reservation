@@ -91,7 +91,7 @@ class SecurityCommonTest {
         assertThat(MessageId.E_00009.text()).isEqualTo("取消条件が変わりました。最新の内容を確認してください。");
         assertThat(MessageId.E_00010.text()).isEqualTo("振込先の空きがなくなったため、振込では予約できません。"
             + "仮押さえを保ったままカードに切り替えるか、予約をやめるかを選んでください。");
-        assertThat(MessageId.E_00011.text()).isEqualTo("振込は出発日の21日前までしか選べません。カードをお選びください。");
+        assertThat(MessageId.E_00011.text(21)).isEqualTo("振込は出発日の21日前までしか選べません。カードをお選びください。");
     }
 
     @Test

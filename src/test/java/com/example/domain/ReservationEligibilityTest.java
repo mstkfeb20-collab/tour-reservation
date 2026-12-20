@@ -33,13 +33,14 @@ class ReservationEligibilityTest {
     @Test
     @Tag("S-26-006/D-15001/2")
     void participantMustMatchMemberAndAgeAtDeparture() {
-        assertThat(ReservationParticipants.matches(party, List.of(participant), member, date)).isTrue();
+        assertThat(ReservationParticipants.matches(party, List.of(participant), member, date, 12, 3, 9)).isTrue();
         var wrongName = new ReservationEntryStore.Participant(
             1, ParticipantType.ADULT, "別", "太郎", "ヤマダ", "タロウ", Gender.MALE, birth);
-        assertThat(ReservationParticipants.matches(party, List.of(wrongName), member, date)).isFalse();
+        assertThat(ReservationParticipants.matches(party, List.of(wrongName), member, date, 12, 3, 9)).isFalse();
         var wrongAge = new ReservationEntryStore.Participant(
             1, ParticipantType.CHILD, "山田", "太郎", "ヤマダ", "タロウ", Gender.MALE, birth);
-        assertThat(ReservationParticipants.matches(party, List.of(wrongAge), member, date)).isFalse();
+        assertThat(ReservationParticipants.matches(party, List.of(wrongAge), member, date, 12, 3, 9)).isFalse();
+        assertThat(ReservationParticipants.matches(party, List.of(participant), member, date, 12, 3, 0)).isFalse();
     }
 
     @Test
@@ -50,15 +51,15 @@ class ReservationEligibilityTest {
         var cancelled = new ReservationEntryStore.Departure(
             2, "旅行", date, 30000, 20000, 4, DepartureStatus.DEPARTURE_CANCELLED, TourType.OVERNIGHT);
         assertThat(CardReservationEligibility.canComplete(PaymentOrderStatus.SUCCEEDED, hold, member, departure,
-            party, List.of(participant), 30000)).isTrue();
+            party, List.of(participant), 30000, 12, 3, 9)).isTrue();
         assertThat(CardReservationEligibility.canComplete(PaymentOrderStatus.SUCCEEDED, hold, member, cancelled,
-            party, List.of(participant), 30000)).isFalse();
+            party, List.of(participant), 30000, 12, 3, 9)).isFalse();
         assertThat(CardReservationEligibility.canComplete(PaymentOrderStatus.SUCCEEDED, hold, member, departure,
-            party, List.of(participant), 29999)).isFalse();
+            party, List.of(participant), 29999, 12, 3, 9)).isFalse();
         assertThat(CardReservationEligibility.canComplete(PaymentOrderStatus.CANCELLED, hold, member, departure,
-            party, List.of(participant), 30000)).isFalse();
+            party, List.of(participant), 30000, 12, 3, 9)).isFalse();
         assertThat(CardReservationEligibility.canComplete(PaymentOrderStatus.SUCCEEDED, hold, null, departure,
-            party, List.of(participant), 30000)).isFalse();
+            party, List.of(participant), 30000, 12, 3, 9)).isFalse();
     }
 
     @Test

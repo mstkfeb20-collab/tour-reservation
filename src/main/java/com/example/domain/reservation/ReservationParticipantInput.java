@@ -36,8 +36,8 @@ public record ReservationParticipantInput(String lastName, String firstName, Str
             givenKana.get(), parsedGender.get(), parsedBirthDate.get()));
     }
 
-    public ParticipantType typeAt(LocalDate departureDate) {
-        return ParticipantType.atDeparture(birthDate, departureDate);
+    public ParticipantType typeAt(LocalDate departureDate, int adultMinAge, int childMinAge) {
+        return ParticipantType.atDeparture(birthDate, departureDate, adultMinAge, childMinAge);
     }
 
     private static Optional<String> name(String value) {

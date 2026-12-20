@@ -28,13 +28,13 @@
     <h2 id="departures-heading">出発日</h2>
     <div>
       <label for="bookingAdultCount">大人</label>
-      <input type="number" id="bookingAdultCount" min="0" max="9" step="1"
+      <input type="number" id="bookingAdultCount" min="0" th:attr="max=${maxPartySize}" step="1"
              th:value="${searchForm.adultCount()}">
       <label for="bookingChildCount">子供</label>
-      <input type="number" id="bookingChildCount" min="0" max="9" step="1"
+      <input type="number" id="bookingChildCount" min="0" th:attr="max=${maxPartySize}" step="1"
              th:value="${searchForm.childCount()}">
       <label for="bookingInfantCount">幼児</label>
-      <input type="number" id="bookingInfantCount" min="0" max="9" step="1" value="0">
+      <input type="number" id="bookingInfantCount" min="0" th:attr="max=${maxPartySize}" step="1" value="0">
     </div>
     <p th:if="${tour.totalDepartureCount() == 0}">条件に合う出発日はありません。</p>
     <table th:if="${tour.totalDepartureCount() > 0}">
@@ -90,7 +90,7 @@
     const infantCount = Number(infants.value);
     const valid = Number.isInteger(adultCount) && Number.isInteger(childCount) && Number.isInteger(infantCount)
       && adultCount >= 1 && childCount >= 0 && infantCount >= 0
-      && adultCount + childCount <= 9 && infantCount <= adultCount;
+      && adultCount + childCount <= Number(adults.max) && infantCount <= adultCount;
     forms.forEach(form => {
       form.querySelector('.adult-count').value = adults.value;
       form.querySelector('.child-count').value = children.value;

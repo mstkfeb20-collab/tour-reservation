@@ -28,7 +28,7 @@ public record TourSearchCriteria(
         destinations = List.copyOf(destinations);
     }
 
-    public static Validation validate(TourSearchInput input, LocalDate today) {
+    public static Validation validate(TourSearchInput input, LocalDate today, int maxPartySize) {
         List<FieldError> errors = new ArrayList<>();
         List<String> destinations = new ArrayList<>();
         for (String destination : input.destinations()) {
@@ -46,8 +46,8 @@ public record TourSearchCriteria(
             errors.add(error("departureTo"));
         }
 
-        int adults = parseCount(input.adultCount(), 1, "adultCount", errors);
-        int children = parseCount(input.childCount(), 0, "childCount", errors);
+        int adults = parseCount(input.adultCount(), 1, "adultCount", errors, maxPartySize);
+        int children = parseCount(input.childCount(), 0, "childCount", errors, maxPartySize);
         TourType type = parseTourType(input.tourType(), errors);
         Integer maximumAdultPrice = parseMaximumAdultPrice(input.maximumAdultPrice(), errors);
         SortOrder sortOrder = parseSortOrder(input.sortOrder(), errors);
@@ -85,12 +85,13 @@ public record TourSearchCriteria(
         }
     }
 
-    private static int parseCount(String value, int defaultValue, String field, List<FieldError> errors) {
+    private static int parseCount(String value, int defaultValue, String field, List<FieldError> errors,
+                                  int maxPartySize) {
         if (value == null || value.isBlank()) {
             return defaultValue;
         }
         var parsed = WholeNumberInput.parse(value);
-        if (parsed.isEmpty() || parsed.getAsLong() > 9) {
+        if (parsed.isEmpty() || parsed.getAsLong() > maxPartySize) {
             errors.add(error(field));
             return defaultValue;
         }

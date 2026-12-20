@@ -181,14 +181,15 @@ public final class ConfirmBankReservation {
         }
     }
 
-    private static boolean bookingMatchesMemberAndDeparture(ReservationBooking booking,
-                                                             ReservationEntryStore.Member member,
-                                                             ReservationEntryStore.Departure departure) {
+    private boolean bookingMatchesMemberAndDeparture(ReservationBooking booking,
+                                                       ReservationEntryStore.Member member,
+                                                       ReservationEntryStore.Departure departure) {
         List<ReservationEntryStore.Participant> participants = booking.participants().stream()
             .map(p -> new ReservationEntryStore.Participant(p.order(), p.type(), p.lastName(), p.firstName(),
                 p.lastNameKana(), p.firstNameKana(), p.gender(), p.birthDate()))
             .toList();
-        return ReservationParticipants.matches(booking.party(), participants, member, departure.departureDate());
+        return ReservationParticipants.matches(booking.party(), participants, member, departure.departureDate(),
+            parameters.adultMinAge(), parameters.childMinAge(), parameters.maxPartySize());
     }
 
     private static boolean activeMemberSession(SessionStore.LockedSession session, long memberId) {

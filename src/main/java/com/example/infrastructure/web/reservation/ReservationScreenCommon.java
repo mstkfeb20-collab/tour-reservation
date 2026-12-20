@@ -5,6 +5,7 @@ import com.example.application.reservation.ReservationConfirmationResult;
 import com.example.application.reservation.ReservationEntryResult;
 import com.example.domain.code.SessionEndReason;
 import com.example.domain.message.MessageId;
+import com.example.domain.reservation.ReservationParameters;
 import com.example.infrastructure.web.VisitorSession;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.List;
@@ -15,10 +16,13 @@ import org.springframework.ui.Model;
 final class ReservationScreenCommon {
     private final VisitorSession visitors;
     private final ReceptionTokens receptionTokens;
+    private final ReservationParameters parameters;
 
-    ReservationScreenCommon(VisitorSession visitors, ReceptionTokens receptionTokens) {
+    ReservationScreenCommon(VisitorSession visitors, ReceptionTokens receptionTokens,
+                            ReservationParameters parameters) {
         this.visitors = visitors;
         this.receptionTokens = receptionTokens;
+        this.parameters = parameters;
     }
 
     void addHeader(Model model, VisitorSession.Current visitor) {
@@ -85,7 +89,7 @@ final class ReservationScreenCommon {
             return MessageId.E_00006.text();
         }
         if (MessageId.E_00011.id().equals(messageId)) {
-            return MessageId.E_00011.text();
+            return MessageId.E_00011.text(parameters.bankTransferDaysBeforeDeparture());
         }
         return MessageId.E_00012.id().equals(messageId) ? MessageId.E_00012.text() : null;
     }

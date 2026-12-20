@@ -19,7 +19,7 @@ spring:
       # 日本時間と READ COMMITTED をアプリ側の接続で固定する（S-11-001/D-14011・D-06009）
       connection-init-sql: SET TIME ZONE 'Asia/Tokyo'
       transaction-isolation: TRANSACTION_READ_COMMITTED
-      # Web 1台あたりの接続（S-19-001/D-12002/2。2台×20 + バッチ3本×2台×5 + 運用3 = 73 < DBの最大100）
+      # Web 1台あたりの接続（S-19-001/D-12002/4。2台×20 + バッチ3本×2台×5 + 運用3 = 73 < DBの最大100）
       maximum-pool-size: 20
   jpa:
     open-in-view: false
@@ -50,6 +50,23 @@ app:
     payment-due-days-after-reservation: ${RESERVATION_PAYMENT_DUE_DAYS_AFTER_RESERVATION:7}
     payment-due-days-before-departure: ${RESERVATION_PAYMENT_DUE_DAYS_BEFORE_DEPARTURE:15}
     departure-decision-days-before-departure: ${RESERVATION_DEPARTURE_DECISION_DAYS_BEFORE_DEPARTURE:14}
+    adult-min-age: ${RESERVATION_ADULT_MIN_AGE:12}
+    child-min-age: ${RESERVATION_CHILD_MIN_AGE:3}
+    max-party-size: ${RESERVATION_MAX_PARTY_SIZE:9}
+    cancellation-rates:
+      overnight-no-fee-days: ${RESERVATION_CANCELLATION_OVERNIGHT_NO_FEE_DAYS:21}
+      day-trip-no-fee-days: ${RESERVATION_CANCELLATION_DAY_TRIP_NO_FEE_DAYS:11}
+      twenty-percent-from-days: ${RESERVATION_CANCELLATION_TWENTY_PERCENT_FROM_DAYS:8}
+      thirty-percent-from-days: ${RESERVATION_CANCELLATION_THIRTY_PERCENT_FROM_DAYS:2}
+      forty-percent-from-days: ${RESERVATION_CANCELLATION_FORTY_PERCENT_FROM_DAYS:1}
+      fifty-percent-from-days: ${RESERVATION_CANCELLATION_FIFTY_PERCENT_FROM_DAYS:0}
+      forty-percent-day-label: ${RESERVATION_CANCELLATION_FORTY_PERCENT_DAY_LABEL:前日}
+      zero: ${RESERVATION_CANCELLATION_ZERO_RATE:0}
+      twenty-percent: ${RESERVATION_CANCELLATION_TWENTY_PERCENT_RATE:0.20}
+      thirty-percent: ${RESERVATION_CANCELLATION_THIRTY_PERCENT_RATE:0.30}
+      forty-percent: ${RESERVATION_CANCELLATION_FORTY_PERCENT_RATE:0.40}
+      fifty-percent: ${RESERVATION_CANCELLATION_FIFTY_PERCENT_RATE:0.50}
+      full: ${RESERVATION_CANCELLATION_FULL_RATE:1}
   payment:
     widget-url: ${CARD_PAYMENT_WIDGET_URL:https://payment.invalid/widget}
     api-url: ${CARD_PAYMENT_API_URL:https://api.payment.invalid/v1/}

@@ -9,15 +9,16 @@ public final class ReservationParticipants {
     }
 
     public static boolean matches(ReservationParty party, List<ReservationEntryStore.Participant> participants,
-                                  ReservationEntryStore.Member member, LocalDate departureDate) {
-        if (party.seats() < 1
+                                  ReservationEntryStore.Member member, LocalDate departureDate,
+                                  int adultMinAge, int childMinAge, int maxPartySize) {
+        if (!party.isWithin(maxPartySize) || party.seats() < 1
             || party.seats() != participants.stream().filter(p -> p.type() != ParticipantType.INFANT).count()
             || party.infants() != participants.stream().filter(p -> p.type() == ParticipantType.INFANT).count()) {
             return false;
         }
         ParticipantType memberType;
         try {
-            memberType = ParticipantType.atDeparture(member.birthDate(), departureDate);
+            memberType = ParticipantType.atDeparture(member.birthDate(), departureDate, adultMinAge, childMinAge);
         } catch (IllegalArgumentException e) {
             return false;
         }
@@ -37,7 +38,8 @@ public final class ReservationParticipants {
                 return false;
             }
             try {
-                if (ParticipantType.atDeparture(participant.birthDate(), departureDate) != participant.type()) {
+                if (ParticipantType.atDeparture(participant.birthDate(), departureDate,
+                    adultMinAge, childMinAge) != participant.type()) {
                     return false;
                 }
             } catch (IllegalArgumentException e) {
