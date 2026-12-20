@@ -120,7 +120,7 @@ class ReservationConfirmationRulesTest {
     }
 
     @Test
-    @Tag("S-26-006/D-15001/9")
+    @Tag("S-11-001/D-06007/6")
     void cancellationLocksInOrderAndConsumesTokenAfterRelease() {
         Fixture f = new Fixture();
         when(f.store.releaseHoldAndRestoreSeats(3, 2, 1, "member:1")).thenReturn(true);
@@ -139,7 +139,21 @@ class ReservationConfirmationRulesTest {
     }
 
     @Test
-    @Tag("S-26-006/D-15001/1")
+    @Tag("S-11-001/D-06007/6")
+    void cancellationStopsWhenAnInitialLockFails() {
+        for (LockTarget target : List.of(LockTarget.MEMBER, LockTarget.DEPARTURE, LockTarget.SESSION)) {
+            Fixture f = new Fixture();
+            when(f.locker.lock(any())).thenAnswer(call -> ((LockKey) call.getArgument(0)).target() != target);
+            assertThat(f.cancel.cancelHold(SESSION, 1, 3, TOKEN))
+                .isEqualTo(rejected(ReservationConfirmationResult.Reason.SESSION_EXPIRED));
+            verify(f.sessions, never()).lockForRequest(anyString());
+            verify(f.locker, never()).lock(new LockKey(LockTarget.HOLD, 3));
+            verify(f.store, never()).releaseHoldAndRestoreSeats(anyLong(), anyLong(), anyInt(), anyString());
+        }
+    }
+
+    @Test
+    @Tag("S-11-001/D-06007/6")
     void bankConfirmationLocksRowsInCommonOrderAndConsumesTokenLast() {
         Fixture f = new Fixture();
         when(f.store.availableAccountIds()).thenReturn(List.of(1L));

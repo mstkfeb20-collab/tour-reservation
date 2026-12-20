@@ -43,7 +43,7 @@ class PrepareCardReservationTest {
     private static final LocalDate TODAY = LocalDate.of(2026, 12, 1);
 
     @Test
-    @Tag("S-26-006/D-15001/8")
+    @Tag("S-11-001/D-06007/7")
     void locksInCommonOrderAndConsumesReceiptAfterSavingPaymentOrder() {
         var store = mock(ReservationEntryStore.class);
         var paymentOrders = mock(CardPaymentOrderStore.class);

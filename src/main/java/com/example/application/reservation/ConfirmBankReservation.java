@@ -6,8 +6,6 @@ import com.example.application.session.ReceptionTokens;
 import com.example.domain.code.DepartureStatus;
 import com.example.domain.code.PaymentMethod;
 import com.example.domain.code.SessionStatus;
-import com.example.domain.lock.LockKey;
-import com.example.domain.lock.LockSession;
 import com.example.domain.lock.LockTarget;
 import com.example.domain.lock.RowLocker;
 import com.example.domain.message.MessageId;
@@ -74,15 +72,14 @@ public final class ConfirmBankReservation {
             return rejected(ReservationConfirmationResult.Reason.HOLD_UNAVAILABLE);
         }
         String sessionHash = SessionIds.hash(sessionId);
-        LockSession locks = new LockSession(locker);
-        if (!locks.lock(new LockKey(LockTarget.MEMBER, memberId))) {
-            return rejected(ReservationConfirmationResult.Reason.MEMBER_UNAVAILABLE);
-        }
-        if (!locks.lock(new LockKey(LockTarget.DEPARTURE, initialHold.departureId()))) {
-            return rejected(ReservationConfirmationResult.Reason.DEPARTURE_UNAVAILABLE);
-        }
-        if (!locks.lock(new LockKey(LockTarget.SESSION, sessionHash))) {
-            return rejected(ReservationConfirmationResult.Reason.SESSION_EXPIRED);
+        ReservationLocks locks = new ReservationLocks(locker);
+        LockTarget failed = locks.request(memberId, initialHold.departureId(), sessionHash);
+        if (failed != null) {
+            return rejected(switch (failed) {
+                case MEMBER -> ReservationConfirmationResult.Reason.MEMBER_UNAVAILABLE;
+                case DEPARTURE -> ReservationConfirmationResult.Reason.DEPARTURE_UNAVAILABLE;
+                default -> ReservationConfirmationResult.Reason.SESSION_EXPIRED;
+            });
         }
         SessionStore.LockedSession session = sessions.lockForRequest(sessionHash).orElse(null);
         if (!activeMemberSession(session, memberId)) {
@@ -93,13 +90,13 @@ public final class ConfirmBankReservation {
             sessions.end(sessionHash, expiredReason, "visitor");
             return rejected(ReservationConfirmationResult.Reason.SESSION_EXPIRED);
         }
-        if (!locks.lock(new LockKey(LockTarget.HOLD, initialHold.reservationHoldId()))) {
+        if (!locks.hold(initialHold.reservationHoldId())) {
             return rejected(ReservationConfirmationResult.Reason.HOLD_UNAVAILABLE);
         }
         var hold = store.findActiveHold(memberId).orElse(null);
         if (hold == null || hold.reservationHoldId() != initialHold.reservationHoldId()
             || hold.departureId() != booking.departureId()
-            || !ReservationHold.from(hold.inPayment()).canStartPayment()
+            || !ReservationHold.from(hold.inPayment()).canConfirm()
             || hold.adultSeats() != booking.party().adults() || hold.childSeats() != booking.party().children()
             || hold.sessionHash() == null
             || !MessageDigest.isEqual(sessionHash.getBytes(StandardCharsets.US_ASCII),
@@ -136,7 +133,7 @@ public final class ConfirmBankReservation {
         if (!paymentDueDate.equals(booking.confirmedPaymentDeadline())) {
             return new ReservationConfirmationResult.TermsChanged();
         }
-        Long virtualAccountId = lockAvailableAccount(locks);
+        Long virtualAccountId = locks.availableAccount(store);
         if (virtualAccountId == null) {
             return transferUnavailable(MessageId.E_00010.id());
         }
@@ -175,15 +172,6 @@ public final class ConfirmBankReservation {
                 "accountNumber", completion.accountNumber(), "paymentDueDate",
                 completion.paymentDueDate().toString())), actor);
         return new ReservationConfirmationResult.Completed(reservation.reservationNo());
-    }
-
-    private Long lockAvailableAccount(LockSession locks) {
-        for (long accountId : store.availableAccountIds()) {
-            if (locks.lock(new LockKey(LockTarget.VIRTUAL_ACCOUNT, accountId)) && store.accountAvailable(accountId)) {
-                return accountId;
-            }
-        }
-        return null;
     }
 
     private void releaseHold(ReservationEntryStore.ActiveHold hold, String actor) {

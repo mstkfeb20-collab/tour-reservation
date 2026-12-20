@@ -4,9 +4,6 @@ import com.example.application.session.ReceptionTokens;
 import com.example.domain.code.DepartureStatus;
 import com.example.domain.code.PaymentOrderStatus;
 import com.example.domain.code.SessionStatus;
-import com.example.domain.lock.LockKey;
-import com.example.domain.lock.LockSession;
-import com.example.domain.lock.LockTarget;
 import com.example.domain.lock.RowLocker;
 import com.example.domain.payment.CardPaymentOrderRules;
 import com.example.domain.reservation.CardPaymentOrderStore;
@@ -71,10 +68,8 @@ public final class PrepareCardReservation {
             return Prepared.rejected(ReservationConfirmationResult.Reason.HOLD_UNAVAILABLE);
         }
         String sessionHash = SessionIds.hash(sessionId);
-        LockSession locks = new LockSession(locker);
-        if (!locks.lock(new LockKey(LockTarget.MEMBER, memberId))
-            || !locks.lock(new LockKey(LockTarget.DEPARTURE, initialHold.departureId()))
-            || !locks.lock(new LockKey(LockTarget.SESSION, sessionHash))) {
+        ReservationLocks locks = new ReservationLocks(locker);
+        if (locks.request(memberId, initialHold.departureId(), sessionHash) != null) {
             return Prepared.rejected(ReservationConfirmationResult.Reason.SESSION_EXPIRED);
         }
         SessionStore.LockedSession session = sessions.lockForRequest(sessionHash).orElse(null);
@@ -86,7 +81,7 @@ public final class PrepareCardReservation {
             sessions.end(sessionHash, expiredReason, "visitor");
             return Prepared.rejected(ReservationConfirmationResult.Reason.SESSION_EXPIRED);
         }
-        if (!locks.lock(new LockKey(LockTarget.HOLD, initialHold.reservationHoldId()))) {
+        if (!locks.hold(initialHold.reservationHoldId())) {
             return Prepared.rejected(ReservationConfirmationResult.Reason.HOLD_UNAVAILABLE);
         }
         var hold = store.findActiveHold(memberId).orElse(null);
@@ -116,7 +111,7 @@ public final class PrepareCardReservation {
             if (CardPaymentOrderRules.awaitsResult(previous.status())) {
                 return Prepared.result(new ReservationConfirmationResult.CardPending(previous.paymentOrderNo()));
             }
-            if (!locks.lock(new LockKey(LockTarget.PAYMENT_ORDER, previous.paymentOrderNo()))) {
+            if (!locks.paymentOrder(previous.paymentOrderNo())) {
                 return Prepared.rejected(ReservationConfirmationResult.Reason.HOLD_UNAVAILABLE);
             }
             previous = paymentOrders.find(previous.paymentOrderNo()).orElse(null);

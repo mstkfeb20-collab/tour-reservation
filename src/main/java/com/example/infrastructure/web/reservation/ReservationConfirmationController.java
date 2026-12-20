@@ -70,7 +70,7 @@ public final class ReservationConfirmationController {
                 entryResult instanceof ReservationEntryResult.Rejected rejected
                     ? rejected.reason() : ReservationEntryResult.Reason.INVALID_REQUEST));
         }
-        Map<String, String> formValues = screenCommon.firstValues(values);
+        Map<String, String> formValues = firstValues(values);
         Map<String, String> fieldErrors = new LinkedHashMap<>();
         List<ParticipantView> participants = confirmationScreen.validateParticipants(started, values, fieldErrors);
         ReservationContact contact = ReservationContact.parse(
@@ -79,6 +79,7 @@ public final class ReservationConfirmationController {
             fieldErrors.put("contactPhone", MessageId.E_00001.text());
             fieldErrors.put("contactEmail", MessageId.E_00001.text());
         }
+
         PaymentMethod paymentMethod = ReservationConfirmationScreen.paymentMethod(values.getFirst("paymentMethod"));
         if (paymentMethod == null) {
             fieldErrors.put("paymentMethod", MessageId.E_00001.text());
@@ -146,5 +147,15 @@ public final class ReservationConfirmationController {
         }
         ReservationConfirmationResult.Rejected rejected = (ReservationConfirmationResult.Rejected) result;
         return screenCommon.unavailable(model, response, visitor, screenCommon.confirmationRejectionMessage(rejected.reason()));
+    }
+
+    private static Map<String, String> firstValues(MultiValueMap<String, String> values) {
+        Map<String, String> result = new LinkedHashMap<>();
+        values.forEach((key, items) -> {
+            if (items != null && !items.isEmpty()) {
+                result.put(key, items.get(0));
+            }
+        });
+        return Map.copyOf(result);
     }
 }

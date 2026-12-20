@@ -41,7 +41,7 @@ final class ReservationConfirmationScreen {
         this.inputScreen = inputScreen;
     }
 
-    protected String showConfirmation(Model model, HttpServletResponse response, VisitorSession.Current visitor,
+    String showConfirmation(Model model, HttpServletResponse response, VisitorSession.Current visitor,
                                     Confirmation confirmation, String receiptToken, String transferError,
                                     String consentError, String cardReceiptToken, String cancelReceiptToken) {
         model.addAttribute("confirmation", confirmation);
@@ -69,7 +69,7 @@ final class ReservationConfirmationScreen {
             ReservationScreenFormat.signatureContent(confirmation), signature);
     }
 
-    protected Confirmation submittedConfirmation(VisitorSession.Current visitor, MultiValueMap<String, String> values,
+    Confirmation submittedConfirmation(VisitorSession.Current visitor, MultiValueMap<String, String> values,
                                                Map<String, String> errors) {
         var requestedParty = ReservationParty.parse(values.getFirst("adultCount"), values.getFirst("childCount"),
             values.getFirst("infantCount")).orElse(null);
@@ -108,7 +108,7 @@ final class ReservationConfirmationScreen {
         return new Confirmation(started, participants, contact, method, confirmedDeadline);
     }
 
-    protected static ReservationBooking booking(Confirmation confirmation) {
+    static ReservationBooking booking(Confirmation confirmation) {
         return new ReservationBooking(confirmation.reservation().reservationHoldId(),
             confirmation.reservation().departureId(), confirmation.reservation().party(), confirmation.contact(),
             confirmation.confirmedPaymentDeadline(), confirmation.participants().stream()
@@ -117,7 +117,7 @@ final class ReservationConfirmationScreen {
                 .toList());
     }
 
-    protected List<ParticipantView> validateParticipants(ReservationEntryResult.Started started,
+    List<ParticipantView> validateParticipants(ReservationEntryResult.Started started,
                                                         MultiValueMap<String, String> values,
                                                         Map<String, String> errors) {
         List<ParticipantSlot> slots = inputScreen.participantSlots(started.party(), started.member().participantType());
@@ -149,7 +149,7 @@ final class ReservationConfirmationScreen {
         return List.copyOf(participants);
     }
 
-    protected static PaymentMethod paymentMethod(String value) {
+    static PaymentMethod paymentMethod(String value) {
         if (value == null) {
             return null;
         }

@@ -5,9 +5,6 @@ import com.example.application.outbound.OutboundRequests;
 import com.example.application.tx.TransactionBoundary;
 import com.example.domain.code.PaymentMethod;
 import com.example.domain.code.PaymentOrderStatus;
-import com.example.domain.lock.LockKey;
-import com.example.domain.lock.LockSession;
-import com.example.domain.lock.LockTarget;
 import com.example.domain.lock.RowLocker;
 import com.example.domain.outbound.NewOutboundRequest;
 import com.example.domain.payment.CardPaymentOrderRules;
@@ -219,15 +216,9 @@ public final class CardPaymentResultProcessor {
             return null;
         }
         CardReservationSnapshot snapshot = snapshotCodec.decode(initial.reservationInput());
-        LockSession locks = new LockSession(locker);
-        if (store.findMember(snapshot.memberId()).isPresent()) {
-            locks.lock(new LockKey(LockTarget.MEMBER, snapshot.memberId()));
-        }
-        locks.lock(new LockKey(LockTarget.DEPARTURE, snapshot.booking().departureId()));
-        if (initial.reservationHoldId() != null) {
-            locks.lock(new LockKey(LockTarget.HOLD, initial.reservationHoldId()));
-        }
-        if (!locks.lock(new LockKey(LockTarget.PAYMENT_ORDER, paymentOrderNo))) {
+        ReservationLocks locks = new ReservationLocks(locker);
+        if (!locks.paymentResult(store, snapshot.memberId(), snapshot.booking().departureId(),
+            initial.reservationHoldId(), paymentOrderNo)) {
             return null;
         }
         return paymentOrders.find(paymentOrderNo).orElse(null);

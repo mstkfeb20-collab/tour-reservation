@@ -5,9 +5,6 @@ import com.example.application.tx.TransactionBoundary;
 import com.example.domain.code.DepartureStatus;
 import com.example.domain.code.ParticipantType;
 import com.example.domain.code.SessionStatus;
-import com.example.domain.lock.LockKey;
-import com.example.domain.lock.LockSession;
-import com.example.domain.lock.LockTarget;
 import com.example.domain.lock.RowLocker;
 import com.example.domain.reservation.ReservationEntryStore;
 import com.example.domain.reservation.ReservationHold;
@@ -23,7 +20,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.ArrayList;
 
 public final class StartReservationHold {
     private static final String ACTOR_PREFIX = "member:";
@@ -74,24 +70,17 @@ public final class StartReservationHold {
                                                         ReservationParty party, String receiptToken,
                                                         boolean replaceExisting) {
         String sessionHash = SessionIds.hash(sessionId);
-        LockSession locks = new LockSession(locker);
-        if (!locks.lock(new LockKey(LockTarget.MEMBER, memberId))) {
-            return new ReservationEntryResult.Rejected(ReservationEntryResult.Reason.MEMBER_UNAVAILABLE, departureId);
+        ReservationLocks locks = new ReservationLocks(locker);
+        var acquired = locks.start(memberId, departureId, sessionHash, store, sessions);
+        if (acquired.failed() != null) {
+            return new ReservationEntryResult.Rejected(switch (acquired.failed()) {
+                case MEMBER -> ReservationEntryResult.Reason.MEMBER_UNAVAILABLE;
+                case DEPARTURE -> ReservationEntryResult.Reason.DEPARTURE_UNAVAILABLE;
+                default -> ReservationEntryResult.Reason.SESSION_EXPIRED;
+            }, departureId);
         }
-        var existingHold = store.findActiveHold(memberId).orElse(null);
-        var departureLocks = new ArrayList<LockKey>();
-        departureLocks.add(new LockKey(LockTarget.DEPARTURE, departureId));
-        if (existingHold != null) {
-            departureLocks.add(new LockKey(LockTarget.DEPARTURE, existingHold.departureId()));
-        }
-        if (!locks.lockAll(departureLocks).isEmpty()) {
-            return new ReservationEntryResult.Rejected(ReservationEntryResult.Reason.DEPARTURE_UNAVAILABLE,
-                departureId);
-        }
-        SessionStore.LockedSession session = sessions.lockForRequest(sessionHash).orElse(null);
-        if (session == null) {
-            return new ReservationEntryResult.Rejected(ReservationEntryResult.Reason.SESSION_EXPIRED, departureId);
-        }
+        var existingHold = acquired.existingHold();
+        SessionStore.LockedSession session = acquired.session();
         if (session.status() != SessionStatus.ACTIVE || !Long.valueOf(memberId).equals(session.memberId())) {
             return new ReservationEntryResult.Rejected(ReservationEntryResult.Reason.SESSION_EXPIRED, departureId);
         }
@@ -145,8 +134,8 @@ public final class StartReservationHold {
                 ReservationEntryResult.Reason.MEMBER_HOLD_EXISTS, departureId);
         }
         if (existingHold != null) {
-            if (!ReservationHold.from(existingHold.inPayment()).canRelease() || !locks.lock(new LockKey(
-                LockTarget.HOLD, existingHold.reservationHoldId()))) {
+            if (!ReservationHold.from(existingHold.inPayment()).canRelease()
+                || !locks.hold(existingHold.reservationHoldId())) {
                 return new ReservationEntryResult.Rejected(
                     ReservationEntryResult.Reason.MEMBER_HOLD_EXISTS, departureId);
             }

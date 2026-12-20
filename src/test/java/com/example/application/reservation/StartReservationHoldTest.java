@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.example.application.FakeTransactionBoundary;
@@ -40,7 +42,7 @@ class StartReservationHoldTest {
     private static final LocalDate TODAY = LocalDate.of(2026, 12, 1);
 
     @Test
-    @Tag("S-26-006/D-15001/1")
+    @Tag("S-11-001/D-06007/6")
     void locksMemberDepartureAndSessionBeforeCreatingHoldAndConsumesTokenLast() {
         var store = mock(ReservationEntryStore.class);
         var sessions = mock(SessionStore.class);
@@ -132,5 +134,42 @@ class StartReservationHoldTest {
             org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq(sessionHash),
             org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq("member:1"));
         order.verify(tokenStore).consume(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    @Tag("S-26-006/D-15001/17")
+    void paymentInProgressPreventsChangingDepartureOrParty() {
+        var store = mock(ReservationEntryStore.class);
+        var sessions = mock(SessionStore.class);
+        var locker = mock(RowLocker.class);
+        var tokenStore = mock(ReceptionTokenStore.class);
+        var tx = new FakeTransactionBoundary();
+        var service = new StartReservationHold(store, sessions, tx, locker, new ReceptionTokens(tokenStore, tx),
+            new ReservationParameters(10, 21, 7, 15, 14), new BankCalendar(date -> false),
+            Clock.fixed(NOW, ZoneId.of("Asia/Tokyo")));
+        var sessionHash = SessionIds.hash(SESSION);
+        var member = new ReservationEntryStore.Member(1, "山田", "太郎", "ヤマダ", "タロウ",
+            LocalDate.of(1990, 1, 1), Gender.MALE, "09012345678", "a@example.com", true);
+        when(locker.lock(org.mockito.ArgumentMatchers.any())).thenReturn(true);
+        when(sessions.lockForRequest(sessionHash)).thenReturn(Optional.of(new SessionStore.LockedSession(
+            sessionHash, 1L, SessionStatus.ACTIVE, NOW, NOW, NOW)));
+        when(store.findActiveHold(1)).thenReturn(Optional.of(
+            new ActiveHold(4, 2, 1, 0, sessionHash, NOW.plusSeconds(600), true)));
+        when(store.findMember(1)).thenReturn(Optional.of(member));
+        when(store.findDeparture(2)).thenReturn(Optional.of(new ReservationEntryStore.Departure(
+            2, "旅行", TODAY.plusDays(30), 30000, 20000, 4, DepartureStatus.RECRUITING, TourType.OVERNIGHT)));
+        when(store.findDeparture(3)).thenReturn(Optional.of(new ReservationEntryStore.Departure(
+            3, "旅行", TODAY.plusDays(30), 30000, 20000, 4, DepartureStatus.RECRUITING, TourType.OVERNIGHT)));
+
+        assertThat(service.start(SESSION, 1, 3, new ReservationParty(1, 0, 0), TOKEN, false))
+            .isEqualTo(new ReservationEntryResult.Rejected(ReservationEntryResult.Reason.MEMBER_HOLD_EXISTS, 3));
+        assertThat(service.start(SESSION, 1, 3, new ReservationParty(1, 0, 0), TOKEN, true))
+            .isEqualTo(new ReservationEntryResult.Rejected(ReservationEntryResult.Reason.MEMBER_HOLD_EXISTS, 3));
+        assertThat(service.start(SESSION, 1, 2, new ReservationParty(2, 0, 0), TOKEN, true))
+            .isEqualTo(new ReservationEntryResult.Rejected(ReservationEntryResult.Reason.MEMBER_HOLD_EXISTS, 2));
+        verify(store, never()).releaseHold(4, "member:1");
+        verify(store, never()).takeSeats(org.mockito.ArgumentMatchers.anyLong(),
+            org.mockito.ArgumentMatchers.anyInt(), anyString());
+        verify(tokenStore, never()).consume(anyString(), anyString(), anyString());
     }
 }

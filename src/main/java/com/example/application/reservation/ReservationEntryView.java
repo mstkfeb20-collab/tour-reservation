@@ -34,6 +34,7 @@ final class ReservationEntryView {
         LocalDate deadline = parameters.paymentDeadline(today, departure.departureDate(), bankCalendar);
         boolean withinPeriod = !today.isAfter(parameters.bankTransferCutoff(departure.departureDate()));
         var terms = ReservationConfirmationTerms.evaluate(today, deadline, withinPeriod, false);
+        // 期限の判定に通った場合だけ口座数を問い合わせる。
         if (terms == ReservationConfirmationTerms.NO_ACCOUNT && store.availableAccountCount() > 0) {
             terms = ReservationConfirmationTerms.AVAILABLE;
         }
