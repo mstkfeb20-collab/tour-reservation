@@ -1,0 +1,12 @@
+【${serviceName}】ご予約を取り消しました（予約番号 ${reservationNo}）
+${representativeName}様
+
+次のご予約を取り消しました。
+
+予約番号: ${reservationNo}
+ツアー: ${tourName}
+出発日: ${departureDate}
+取消料: ${cancellationFee}円
+${refundClaimNotice}
+
+またのご利用をお待ちしております。

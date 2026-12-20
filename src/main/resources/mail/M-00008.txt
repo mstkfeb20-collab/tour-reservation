@@ -1,0 +1,9 @@
+【${serviceName}】ツアーの催行が決まりました（予約番号 ${reservationNo}）
+${representativeName}様
+
+ご予約のツアーは、予定どおり催行することが決まりました。
+
+予約番号: ${reservationNo}
+ツアー: ${tourName}
+出発日: ${departureDate}
+当日のご案内は、あらためてお知らせします。ご予約の確認: ${siteUrl}
