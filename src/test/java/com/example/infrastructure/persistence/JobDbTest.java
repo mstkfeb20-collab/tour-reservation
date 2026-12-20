@@ -27,7 +27,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.transaction.annotation.Propagation;
@@ -41,7 +40,6 @@ class JobDbTest extends PostgresTestBase {
     static final Duration TERM = Duration.ofMinutes(5);
 
     @Autowired TransactionBoundary tx;
-    @Value("${app.retention.job-execution-years}") int jobExecutionRetentionYears;
     JdbcLeaseStore leases;
     JdbcRunStore runs;
 
@@ -183,7 +181,7 @@ class JobDbTest extends PostgresTestBase {
     @Test
     @Tag("S-22-014/D-05009/14")
     void 完了から一年を過ぎた正常終了の記録とそれ以前の回だけを消す() {
-        JobExecutionPurgeTarget target = new JobExecutionPurgeTarget(jdbc, jobExecutionRetentionYears);
+        JobExecutionPurgeTarget target = new JobExecutionPurgeTarget(jdbc, 1);
         LocalDate d = LocalDate.of(2025, 1, 1);
         RunRecord failed = runs.start(JobId.J110, d, 1, null, 0, "x");
         runs.finish(failed.id(), JobExecutionStatus.RETRYABLE, "x");
@@ -212,7 +210,7 @@ class JobDbTest extends PostgresTestBase {
     @Test
     @Tag("S-22-014/D-05009/14")
     void 完了の日時がちょうど一年前の時点では消さない() {
-        JobExecutionPurgeTarget target = new JobExecutionPurgeTarget(jdbc, jobExecutionRetentionYears);
+        JobExecutionPurgeTarget target = new JobExecutionPurgeTarget(jdbc, 1);
         RunRecord ok = runs.start(JobId.J110, LocalDate.of(2025, 12, 6), 1, null, 0, "x");
         runs.finish(ok.id(), JobExecutionStatus.SUCCEEDED, "x");
         Instant finished = Instant.parse("2025-12-06T00:00:00Z");
