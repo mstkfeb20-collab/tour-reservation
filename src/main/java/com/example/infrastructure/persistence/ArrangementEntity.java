@@ -6,6 +6,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import com.example.domain.code.ArrangementStatus;
 import java.time.Instant;
 import java.util.UUID;
 import lombok.AccessLevel;
@@ -32,7 +33,7 @@ public class ArrangementEntity {
     private String operation;
     private Long precedingArrangementId;
     @Builder.Default
-    private String status = "UNSENT";
+    private String status = ArrangementStatus.UNSENT.code();
     @Builder.Default
     private Short attemptCount = 0;
     private Instant nextAttemptAt;

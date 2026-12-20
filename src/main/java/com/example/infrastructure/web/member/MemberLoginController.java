@@ -29,7 +29,7 @@ public class MemberLoginController {
 
     static final String VIEW_INPUT = "member/login/input";
     private static final String LOGIN_ACTION = "LOGIN";
-    private static final String LOGOUT_ACTION = "LOGOUT";
+    private static final String LOGOUT_ACTION = SessionEndReason.LOGOUT.code();
     private static final String DEFAULT_DESTINATION = "/tours";
 
     private final Authenticator authenticator;

@@ -3,6 +3,7 @@ package com.example.infrastructure.web.reservation;
 import com.example.application.session.ReceptionTokens;
 import com.example.application.reservation.ReservationConfirmationResult;
 import com.example.application.reservation.ReservationEntryResult;
+import com.example.domain.code.SessionEndReason;
 import com.example.domain.message.MessageId;
 import com.example.infrastructure.web.VisitorSession;
 import jakarta.servlet.http.HttpServletResponse;
@@ -27,7 +28,8 @@ final class ReservationScreenCommon {
         model.addAttribute("loggedIn", visitor.isLoggedIn());
         model.addAttribute("csrfToken", visitors.csrfToken(visitor));
         model.addAttribute("logoutReceiptToken",
-            visitor.isLoggedIn() ? receptionTokens.issue(visitor.sessionId(), "LOGOUT") : null);
+            visitor.isLoggedIn()
+                ? receptionTokens.issue(visitor.sessionId(), SessionEndReason.LOGOUT.code()) : null);
     }
 
     void noStore(HttpServletResponse response) {

@@ -3,6 +3,7 @@ package com.example.infrastructure.web.member;
 import com.example.application.member.MemberWithdrawal;
 import com.example.application.member.MemberWithdrawalResult;
 import com.example.application.session.ReceptionTokens;
+import com.example.domain.code.SessionEndReason;
 import com.example.domain.member.MemberWithdrawalStore.Reservation;
 import com.example.infrastructure.web.MemberRequired;
 import com.example.infrastructure.web.VisitorSession;
@@ -96,7 +97,8 @@ public class MemberWithdrawalController {
         model.addAttribute("hasBlockingReservations", !reservations.isEmpty());
         model.addAttribute("errorMessage", error);
         model.addAttribute("csrfToken", visitors.csrfToken(current));
-        model.addAttribute("logoutReceiptToken", receptionTokens.issue(current.sessionId(), "LOGOUT"));
+        model.addAttribute("logoutReceiptToken",
+            receptionTokens.issue(current.sessionId(), SessionEndReason.LOGOUT.code()));
         model.addAttribute("receiptToken", receptionTokens.issue(current.sessionId(), WITHDRAWAL_ACTION));
         return VIEW_INPUT;
     }

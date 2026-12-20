@@ -43,7 +43,7 @@ public class JdbcTourSearchStore implements TourSearchStore {
             FROM tour t
             JOIN departure d ON d.tour_id = t.tour_id
             WHERE d.departure_date >= :earliestBookableDeparture
-              AND d.status IN ('RECRUITING', 'CONFIRMED')
+              AND d.status IN (:departureStatuses)
               AND d.remaining_seats >= :requiredSeats
               AND (:hasDestinations = FALSE OR t.destination IN (:destinations))
               AND (:hasDepartureFrom = FALSE OR d.departure_date >= :departureFrom)
@@ -63,7 +63,7 @@ public class JdbcTourSearchStore implements TourSearchStore {
                 FROM tour t
                 JOIN departure d ON d.tour_id = t.tour_id
                 WHERE d.departure_date >= :earliestBookableDeparture
-                  AND d.status IN ('RECRUITING', 'CONFIRMED')
+                  AND d.status IN (:departureStatuses)
                   AND d.remaining_seats >= :requiredSeats
                   AND (:hasDestinations = FALSE OR t.destination IN (:destinations))
                   AND (:hasDepartureFrom = FALSE OR d.departure_date >= :departureFrom)
@@ -156,6 +156,8 @@ public class JdbcTourSearchStore implements TourSearchStore {
     private static MapSqlParameterSource parameters(TourSearchCriteria criteria, LocalDate earliest) {
         MapSqlParameterSource parameters = new MapSqlParameterSource()
             .addValue("earliestBookableDeparture", earliest)
+            .addValue("departureStatuses", List.of(
+                DepartureStatus.RECRUITING.code(), DepartureStatus.CONFIRMED.code()))
             .addValue("requiredSeats", criteria.requiredSeats())
             .addValue("hasDestinations", !criteria.destinations().isEmpty())
             .addValue("destinations", criteria.destinations().isEmpty() ? List.of("") : criteria.destinations())

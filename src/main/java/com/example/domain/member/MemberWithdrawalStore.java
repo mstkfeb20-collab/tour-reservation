@@ -1,5 +1,6 @@
 package com.example.domain.member;
 
+import com.example.domain.code.ReservationStatus;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -27,7 +28,7 @@ public interface MemberWithdrawalStore {
         }
     }
 
-    record Reservation(long reservationId, long departureId, String reservationNo, String status,
+    record Reservation(long reservationId, long departureId, String reservationNo, ReservationStatus status,
                        LocalDate departureDate, String tourName) {
     }
 

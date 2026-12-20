@@ -19,6 +19,7 @@ import com.example.application.member.MemberRegistration;
 import com.example.application.member.RegistrationResult;
 import com.example.application.session.ReceptionTokens;
 import com.example.domain.code.Gender;
+import com.example.domain.code.SessionEndReason;
 import com.example.domain.input.ErrorSummary;
 import com.example.infrastructure.web.VisitorSession;
 import jakarta.servlet.http.HttpServletRequest;
@@ -140,7 +141,8 @@ public class MemberRegistrationController {
         model.addAttribute("loggedIn", current.isLoggedIn());
         if (current.isLoggedIn()) {
             model.addAttribute("csrfToken", visitors.csrfToken(current));
-            model.addAttribute("logoutReceiptToken", receptionTokens.issue(current.sessionId(), "LOGOUT"));
+            model.addAttribute("logoutReceiptToken",
+                receptionTokens.issue(current.sessionId(), SessionEndReason.LOGOUT.code()));
         }
         return VIEW_COMPLETE;
     }

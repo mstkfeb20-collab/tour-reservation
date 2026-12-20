@@ -6,6 +6,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import com.example.domain.code.ReservationStatus;
 import java.time.Instant;
 import java.time.LocalDate;
 import lombok.AccessLevel;
@@ -37,7 +38,7 @@ public class ReservationEntity {
     private Short infantCount;
     private Integer totalPrice;
     @Builder.Default
-    private String status = "RESERVED";
+    private String status = ReservationStatus.RESERVED.code();
     private String cancelReason;
     private Integer cancelFee;
     private Instant cancelledAt;

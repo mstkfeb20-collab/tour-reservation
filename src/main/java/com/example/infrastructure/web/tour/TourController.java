@@ -3,6 +3,7 @@ package com.example.infrastructure.web.tour;
 import com.example.application.session.ReceptionTokens;
 import com.example.application.reservation.ReservationActions;
 import com.example.application.tour.TourSearch;
+import com.example.domain.code.SessionEndReason;
 import com.example.domain.code.TourType;
 import com.example.domain.input.ErrorSummary;
 import com.example.domain.input.WholeNumberInput;
@@ -23,7 +24,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 @Controller
 public class TourController {
 
-    private static final String LOGOUT_ACTION = "LOGOUT";
+    private static final String LOGOUT_ACTION = SessionEndReason.LOGOUT.code();
 
     private final TourSearch tours;
     private final VisitorSession visitors;

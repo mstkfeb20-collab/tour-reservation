@@ -6,6 +6,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import com.example.domain.code.VirtualAccountStatus;
 import java.time.LocalDate;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
@@ -27,7 +28,7 @@ public class VirtualAccountEntity {
     private Long virtualAccountId;
     private String accountNumber;
     @Builder.Default
-    private String status = "AVAILABLE";
+    private String status = VirtualAccountStatus.AVAILABLE.code();
     private Long reservationId;
     private LocalDate releasedOn;
     @Embedded

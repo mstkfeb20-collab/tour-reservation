@@ -6,6 +6,7 @@ import com.example.application.outbound.OutboundRequests;
 import com.example.application.tx.TransactionBoundary;
 import com.example.domain.input.ErrorSummary;
 import com.example.domain.auth.PasswordHasher;
+import com.example.domain.code.MemberStatus;
 import com.example.domain.member.MemberRegistrationRules;
 import com.example.domain.member.MemberStore;
 import com.example.domain.member.NewMember;
@@ -79,13 +80,13 @@ public final class MemberRegistration {
     private void logOperation(RegistrationResult result) {
         if (result instanceof RegistrationResult.Registered registered) {
             operationLog.recordBestEffort("visitor", "MEMBER_REGISTER", "member",
-                Long.toString(registered.memberId()), "ABSENT", "ACTIVE", "SUCCESS");
+                Long.toString(registered.memberId()), "ABSENT", MemberStatus.ACTIVE.code(), "SUCCESS");
         } else if (result instanceof RegistrationResult.AlreadyRegistered) {
             operationLog.recordBestEffort("visitor", "MEMBER_REGISTER", "member", "-",
-                "UNKNOWN", "UNCHANGED", "SUCCESS");
+                MemberStatus.UNKNOWN.code(), "UNCHANGED", "SUCCESS");
         } else {
             operationLog.recordBestEffort("visitor", "MEMBER_REGISTER", "member", "-",
-                "UNKNOWN", "UNCHANGED", "REJECTED");
+                MemberStatus.UNKNOWN.code(), "UNCHANGED", "REJECTED");
         }
     }
 

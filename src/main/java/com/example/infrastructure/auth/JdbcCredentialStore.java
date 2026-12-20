@@ -1,6 +1,7 @@
 package com.example.infrastructure.auth;
 
 import com.example.domain.auth.CredentialStore;
+import com.example.domain.code.MemberStatus;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.Optional;
@@ -34,14 +35,14 @@ public final class JdbcCredentialStore implements CredentialStore {
             "UPDATE member SET failed_login_count = ?, locked_until = ?, status = ?, "
                 + "updated_at = clock_timestamp(), updated_by = ? WHERE member_id = ?",
             failedCount, lockedUntil == null ? null : Timestamp.from(lockedUntil),
-            lockedUntil == null ? "ACTIVE" : "LOCKED", actor, memberId);
+            lockedUntil == null ? MemberStatus.ACTIVE.code() : MemberStatus.LOCKED.code(), actor, memberId);
     }
 
     @Override
     public void clearFailures(long memberId, String actor) {
         jdbc.update(
-            "UPDATE member SET failed_login_count = 0, locked_until = NULL, status = 'ACTIVE', "
+            "UPDATE member SET failed_login_count = 0, locked_until = NULL, status = ?, "
                 + "updated_at = clock_timestamp(), updated_by = ? WHERE member_id = ?",
-            actor, memberId);
+            MemberStatus.ACTIVE.code(), actor, memberId);
     }
 }

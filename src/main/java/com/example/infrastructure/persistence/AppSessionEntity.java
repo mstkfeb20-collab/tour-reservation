@@ -4,6 +4,7 @@ import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import com.example.domain.code.SessionStatus;
 import java.time.Instant;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
@@ -27,7 +28,7 @@ public class AppSessionEntity {
     private String sessionHash;
     private Long memberId;
     @Builder.Default
-    private String status = "ACTIVE";
+    private String status = SessionStatus.ACTIVE.code();
     private String endReason;
     @Builder.Default
     private Instant lastActivityAt = Instant.now();

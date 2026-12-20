@@ -1,6 +1,7 @@
 package com.example.infrastructure.job;
 
 import com.example.domain.code.Codes;
+import com.example.domain.code.JobExecutionRowKind;
 import com.example.domain.code.JobExecutionStatus;
 import com.example.domain.job.JobId;
 import com.example.domain.job.RunRecord;
@@ -38,27 +39,29 @@ public final class JdbcRunStore implements RunStore {
     @Override
     public Optional<RunRecord> latest(JobId jobId, LocalDate businessDate) {
         return first(jdbc.query(
-            "SELECT " + COLUMNS + " FROM job_execution WHERE row_kind = 'RUN' AND job_id = ? AND business_date = ? "
+            "SELECT " + COLUMNS + " FROM job_execution WHERE row_kind = ? AND job_id = ? AND business_date = ? "
                 + "ORDER BY run_no DESC LIMIT 1",
-            MAPPER, jobId.name(), Date.valueOf(businessDate)));
+            MAPPER, JobExecutionRowKind.RUN.code(), jobId.name(), Date.valueOf(businessDate)));
     }
 
     @Override
     public Optional<RunRecord> latestResumable(JobId jobId) {
         return first(jdbc.query(
-            "SELECT " + COLUMNS + " FROM job_execution r WHERE r.row_kind = 'RUN' AND r.job_id = ? "
-                + "AND r.status IN ('RUNNING', 'RETRYABLE') AND r.run_no = ("
-                + "SELECT max(m.run_no) FROM job_execution m WHERE m.row_kind = 'RUN' AND m.job_id = r.job_id "
+            "SELECT " + COLUMNS + " FROM job_execution r WHERE r.row_kind = ? AND r.job_id = ? "
+                + "AND r.status IN (?, ?) AND r.run_no = ("
+                + "SELECT max(m.run_no) FROM job_execution m WHERE m.row_kind = ? AND m.job_id = r.job_id "
                 + "AND m.business_date = r.business_date) ORDER BY r.business_date DESC LIMIT 1",
-            MAPPER, jobId.name()));
+            MAPPER, JobExecutionRowKind.RUN.code(), jobId.name(), JobExecutionStatus.RUNNING.code(),
+            JobExecutionStatus.RETRYABLE.code(), JobExecutionRowKind.RUN.code()));
     }
 
     @Override
     public boolean hasSucceeded(JobId jobId, LocalDate businessDate) {
         Integer count = jdbc.queryForObject(
-            "SELECT count(*) FROM job_execution WHERE row_kind = 'RUN' AND job_id = ? AND business_date = ? "
-                + "AND status = 'SUCCEEDED'",
-            Integer.class, jobId.name(), Date.valueOf(businessDate));
+            "SELECT count(*) FROM job_execution WHERE row_kind = ? AND job_id = ? AND business_date = ? "
+                + "AND status = ?",
+            Integer.class, JobExecutionRowKind.RUN.code(), jobId.name(), Date.valueOf(businessDate),
+            JobExecutionStatus.SUCCEEDED.code());
         return count != null && count > 0;
     }
 
@@ -68,33 +71,35 @@ public final class JdbcRunStore implements RunStore {
         long id = jdbc.queryForObject(
             "INSERT INTO job_execution (row_kind, job_id, business_date, run_no, status, resume_point, "
                 + "deleted_count, started_at, created_by, updated_by) "
-                + "VALUES ('RUN', ?, ?, ?, 'RUNNING', ?::jsonb, ?, clock_timestamp(), ?, ?) RETURNING job_execution_id",
-            Long.class, jobId.name(), Date.valueOf(businessDate), runNo, resumePoint, deletedCount, actor, actor);
+                + "VALUES (?, ?, ?, ?, ?, ?::jsonb, ?, clock_timestamp(), ?, ?) RETURNING job_execution_id",
+            Long.class, JobExecutionRowKind.RUN.code(), jobId.name(), Date.valueOf(businessDate), runNo,
+            JobExecutionStatus.RUNNING.code(), resumePoint, deletedCount, actor, actor);
         return new RunRecord(id, jobId, businessDate, runNo, JobExecutionStatus.RUNNING, resumePoint, deletedCount);
     }
 
     @Override
     public void markTakenOver(long id, String actor) {
         jdbc.update(
-            "UPDATE job_execution SET status = 'RETRYABLE', updated_at = clock_timestamp(), updated_by = ? "
-                + "WHERE row_kind = 'RUN' AND job_execution_id = ? AND status = 'RUNNING'",
-            actor, id);
+            "UPDATE job_execution SET status = ?, updated_at = clock_timestamp(), updated_by = ? "
+                + "WHERE row_kind = ? AND job_execution_id = ? AND status = ?",
+            JobExecutionStatus.RETRYABLE.code(), actor, JobExecutionRowKind.RUN.code(), id,
+            JobExecutionStatus.RUNNING.code());
     }
 
     @Override
     public void saveProgress(long id, String resumePoint, int deletedCount, String actor) {
         jdbc.update(
             "UPDATE job_execution SET resume_point = ?::jsonb, deleted_count = ?, updated_at = clock_timestamp(), "
-                + "updated_by = ? WHERE row_kind = 'RUN' AND job_execution_id = ?",
-            resumePoint, deletedCount, actor, id);
+                + "updated_by = ? WHERE row_kind = ? AND job_execution_id = ?",
+            resumePoint, deletedCount, actor, JobExecutionRowKind.RUN.code(), id);
     }
 
     @Override
     public void finish(long id, JobExecutionStatus status, String actor) {
         jdbc.update(
             "UPDATE job_execution SET status = ?, finished_at = clock_timestamp(), updated_at = clock_timestamp(), "
-                + "updated_by = ? WHERE row_kind = 'RUN' AND job_execution_id = ?",
-            status.code(), actor, id);
+            + "updated_by = ? WHERE row_kind = ? AND job_execution_id = ?",
+            status.code(), actor, JobExecutionRowKind.RUN.code(), id);
     }
 
     private static Optional<RunRecord> first(List<RunRecord> rows) {

@@ -6,6 +6,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import com.example.domain.code.DepartureStatus;
 import java.time.LocalDate;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
@@ -33,7 +34,7 @@ public class DepartureEntity {
     private Integer childPrice;
     private Short minParticipants;
     @Builder.Default
-    private String status = "RECRUITING";
+    private String status = DepartureStatus.RECRUITING.code();
     @Embedded
     private Audit audit;
 }

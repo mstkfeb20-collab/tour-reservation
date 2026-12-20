@@ -1,6 +1,7 @@
 package com.example.infrastructure.session;
 
 import com.example.domain.security.ReceptionTokenStore;
+import com.example.domain.code.SessionStatus;
 import com.example.domain.session.SessionPolicy;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -21,8 +22,9 @@ public class JdbcReceptionTokenStore implements ReceptionTokenStore {
             INSERT INTO reception_token (
                 token_hash, session_hash, action, expires_at, created_by, updated_by)
             SELECT ?, ?, ?, clock_timestamp() + (? * INTERVAL '1 second'), 'visitor', 'visitor'
-            FROM app_session WHERE session_hash = ? AND status = 'ACTIVE'
-            """, tokenHash, sessionHash, action, SessionPolicy.ABSOLUTE_TIMEOUT.toSeconds(), sessionHash);
+            FROM app_session WHERE session_hash = ? AND status = ?
+            """, tokenHash, sessionHash, action, SessionPolicy.ABSOLUTE_TIMEOUT.toSeconds(), sessionHash,
+            SessionStatus.ACTIVE.code());
         if (created != 1) {
             throw new IllegalStateException("有効なセッションに受付トークンを発行できません");
         }

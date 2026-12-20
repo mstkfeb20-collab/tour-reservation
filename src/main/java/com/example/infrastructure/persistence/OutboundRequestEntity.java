@@ -4,6 +4,7 @@ import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import com.example.domain.code.OutboundRequestStatus;
 import java.time.Instant;
 import java.util.UUID;
 import lombok.AccessLevel;
@@ -32,7 +33,7 @@ public class OutboundRequestEntity {
     @JdbcTypeCode(SqlTypes.JSON)
     private String payload;
     @Builder.Default
-    private String status = "PENDING";
+    private String status = OutboundRequestStatus.PENDING.code();
     @Builder.Default
     private Short attemptCount = 0;
     private Instant nextAttemptAt;
