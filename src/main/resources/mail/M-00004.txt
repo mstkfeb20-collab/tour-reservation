@@ -1,0 +1,14 @@
+【${serviceName}】ご予約を承りました（予約番号 ${reservationNo}）
+${representativeName}様
+
+ご予約ありがとうございます。次の内容でご予約を承りました。
+
+予約番号: ${reservationNo}
+ツアー: ${tourName}
+出発日: ${departureDate}
+参加人数: ${participantCount}名
+お支払い金額: ${totalPrice}円
+お支払い方法: クレジットカード（決済は完了しています）
+
+ご予約の内容の変更はお受けしていません。変更をご希望の場合は、一度お取り消しのうえ、あらためてご予約ください（取消料がかかります）。
+ご予約の確認・お取り消し: ${siteUrl}

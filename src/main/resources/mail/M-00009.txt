@@ -1,0 +1,11 @@
+【${serviceName}】ツアー催行中止のお知らせ（予約番号 ${reservationNo}）
+${representativeName}様
+
+誠に申し訳ございません。ご予約のツアーは、参加人数が最少催行人数に達しなかったため、催行を中止することになりました。
+
+予約番号: ${reservationNo}
+ツアー: ${tourName}
+出発日: ${departureDate}
+${refundNotice}（お支払いいただいた代金は全額お返しします。取消料はかかりません）
+
+またのご利用を心よりお待ちしております。

@@ -1,0 +1,11 @@
+【${serviceName}】ご入金を確認しました（予約番号 ${reservationNo}）
+${representativeName}様
+
+次のご予約について、ご入金を確認しました。ありがとうございます。
+
+予約番号: ${reservationNo}
+ツアー: ${tourName}
+出発日: ${departureDate}
+ご入金額: ${amount}円
+
+ご予約の確認: ${siteUrl}

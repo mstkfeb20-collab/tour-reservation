@@ -1,0 +1,12 @@
+【${serviceName}】お支払期限を過ぎたため、ご予約を取り消しました（予約番号 ${reservationNo}）
+${representativeName}様
+
+次のご予約は、お支払期限（${paymentDueDate}）までにご入金を確認できなかったため、取り消しました。
+
+予約番号: ${reservationNo}
+ツアー: ${tourName}
+出発日: ${departureDate}
+違約料: ${penaltyFee}円
+${refundClaimNotice}
+
+ご入金の行き違いなど、お心当たりがある場合は${contact}までご連絡ください。

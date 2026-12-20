@@ -116,6 +116,94 @@ class SmtpMailOutboundSenderTest {
     }
 
     @Test
+    @DisplayName("すべてのメールの件名と本文を改行まで維持する")
+    void preservesCompleteMailContents() throws Exception {
+        String summary = "予約番号: ABC234567890\nツアー: 京都の旅\n出発日: 2030年1月19日（土）\n";
+        String reservationSubject = "【ツアー予約】ご予約を承りました（予約番号 ABC234567890）";
+        String reservationStart = "山田太郎様\n\nご予約ありがとうございます。次の内容でご予約を承りました。\n\n"
+            + summary + "参加人数: 2名\nお支払い金額: 123,456円\n";
+        String reservationEnd = "ご予約の内容の変更はお受けしていません。変更をご希望の場合は、一度お取り消しのうえ、"
+            + "あらためてご予約ください（取消料がかかります）。\nご予約の確認・お取り消し: https://tour.example.com";
+        String[] subjects = {
+            "【ツアー予約】会員登録が完了しました",
+            "【ツアー予約】会員登録のお申し込みについて",
+            reservationSubject, reservationSubject,
+            "【ツアー予約】ご入金を確認しました（予約番号 ABC234567890）",
+            "【ツアー予約】ご予約を取り消しました（予約番号 ABC234567890）",
+            "【ツアー予約】お支払期限を過ぎたため、ご予約を取り消しました（予約番号 ABC234567890）",
+            "【ツアー予約】ツアーの催行が決まりました（予約番号 ABC234567890）",
+            "【ツアー予約】ツアー催行中止のお知らせ（予約番号 ABC234567890）"
+        };
+        String[] bodies = {
+            "山田太郎様\n\nツアー予約をご利用いただき、ありがとうございます。\n"
+                + "会員登録が完了しました。次のメールアドレスでログインできます。\n\n"
+                + "ログインID（メールアドレス）: member@example.com\nログイン: https://tour.example.com\n\n"
+                + "このメールにお心当たりがない場合は、お手数ですがsupport@example.comまでご連絡ください。",
+            "ツアー予約をご利用いただき、ありがとうございます。\n\n"
+                + "このメールアドレスで会員登録のお申し込みがありましたが、このメールアドレスは"
+                + "すでに会員として登録されています。新しい会員は登録していません。\n"
+                + "登録済みのメールアドレスでログインしてください。\nログイン: https://tour.example.com\n\n"
+                + "お申し込みにお心当たりがない場合は、このメールを破棄してください。会員情報は変わっていません。\n"
+                + "ご不明な点はsupport@example.comまでご連絡ください。",
+            reservationStart + "お支払い方法: 銀行振込\n\n■お振込先\n"
+                + "サンプル銀行サンプル支店 普通 1234567890 サンプルツアー\nお支払期限: 2029年12月1日（土）\n"
+                + "このご予約専用の口座です。振込手数料はお客様のご負担となります。\n"
+                + "お支払期限までにご入金が確認できない場合、ご予約は取り消しとなり、違約料をご請求することがあります。\n\n"
+                + reservationEnd,
+            reservationStart + "お支払い方法: クレジットカード（決済は完了しています）\n\n" + reservationEnd,
+            "山田太郎様\n\n次のご予約について、ご入金を確認しました。ありがとうございます。\n\n"
+                + summary + "ご入金額: 123,456円\n\nご予約の確認: https://tour.example.com",
+            "山田太郎様\n\n次のご予約を取り消しました。\n\n"
+                + summary + "取消料: 0円\n返金についての案内\n\nまたのご利用をお待ちしております。",
+            "山田太郎様\n\n次のご予約は、お支払期限（2029年12月1日（土））までに"
+                + "ご入金を確認できなかったため、取り消しました。\n\n"
+                + summary + "違約料: 0円\n返金についての案内\n\n"
+                + "ご入金の行き違いなど、お心当たりがある場合はsupport@example.comまでご連絡ください。",
+            "山田太郎様\n\nご予約のツアーは、予定どおり催行することが決まりました。\n\n"
+                + summary + "当日のご案内は、あらためてお知らせします。ご予約の確認: https://tour.example.com",
+            "山田太郎様\n\n誠に申し訳ございません。ご予約のツアーは、参加人数が最少催行人数に達しなかったため、"
+                + "催行を中止することになりました。\n\n" + summary
+                + "返金についての案内（お支払いいただいた代金は全額お返しします。取消料はかかりません）\n\n"
+                + "またのご利用を心よりお待ちしております。"
+        };
+        String[] templates = {"M-00001", "M-00002", "M-00003", "M-00004", "M-00005", "M-00006",
+            "M-00007", "M-00008", "M-00009", "MEMBER_REGISTERED", "MEMBER_ALREADY_REGISTERED",
+            "REGISTERED_NOTICE", "RESERVATION_CONFIRMED"};
+        int[] expected = {0, 1, 2, 3, 4, 5, 6, 7, 8, 0, 1, 1, 2};
+        for (String template : templates) {
+            String payload = objectMapper.writeValueAsString(Map.ofEntries(
+                Map.entry("template", template), Map.entry("to", "member@example.com"),
+                Map.entry("email", "member@example.com"), Map.entry("lastName", "山田"),
+                Map.entry("firstName", "太郎"), Map.entry("representativeName", "山田太郎"),
+                Map.entry("reservationNo", "ABC234567890"), Map.entry("tourName", "京都の旅"),
+                Map.entry("departureDate", "2030-01-19"), Map.entry("participantCount", 2),
+                Map.entry("totalPrice", 123456), Map.entry("amount", 123456),
+                Map.entry("cancellationFee", 0), Map.entry("penaltyFee", 0),
+                Map.entry("accountNumber", "1234567890"), Map.entry("paymentDueDate", "2029-12-01"),
+                Map.entry("refundClaimNotice", "返金についての案内"),
+                Map.entry("refundNotice", "返金についての案内")));
+            assertThat(sender.send(request(payload))).isEqualTo(new SendResult.Succeeded("MAIL_ACCEPTED"));
+        }
+        var captor = org.mockito.ArgumentCaptor.forClass(MimeMessage.class);
+        org.mockito.Mockito.verify(mailSender, org.mockito.Mockito.times(templates.length)).send(captor.capture());
+        for (int i = 0; i < templates.length; i++) {
+            assertThat(captor.getAllValues().get(i).getSubject()).as(templates[i]).isEqualTo(subjects[expected[i]]);
+            assertThat(captor.getAllValues().get(i).getContent()).as(templates[i]).isEqualTo(bodies[expected[i]]);
+        }
+    }
+
+    @Test
+    @DisplayName("差し込み値の中の雛形記号はそのまま出力する")
+    void doesNotInterpretTemplateSyntaxInValues() throws Exception {
+        String payload = objectMapper.writeValueAsString(Map.of(
+            "template", "M-00001", "to", "member@example.com", "email", "member@example.com",
+            "lastName", "${serviceName}\\", "firstName", "$1"));
+
+        assertThat(sender.send(request(payload))).isEqualTo(new SendResult.Succeeded("MAIL_ACCEPTED"));
+        assertThat(capturedMessage().getContent()).asString().startsWith("${serviceName}\\$1様\n");
+    }
+
+    @Test
     @DisplayName("要求形式の誤りはSMTPへ送らず確定した未配信として返す")
     void malformedRequestIsNotSent() throws Exception {
         assertNotDelivered("not JSON");
