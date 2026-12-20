@@ -34,6 +34,7 @@ import com.example.domain.member.MemberStore;
 import com.example.domain.member.MemberWithdrawalStore;
 import com.example.domain.outbound.OutboundRequestStore;
 import com.example.domain.reservation.ReservationParameters;
+import com.example.domain.reservation.CancellationRates;
 import com.example.domain.reservation.CardPaymentGateway;
 import com.example.domain.reservation.CardPaymentOrderStore;
 import com.example.infrastructure.auth.BCryptPasswordHasher;
@@ -62,6 +63,7 @@ import com.example.infrastructure.tx.RetryableErrors;
 import com.example.infrastructure.tx.SpringTransactionBoundary;
 import com.example.infrastructure.tx.ThreadSleeper;
 import java.nio.file.Path;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.Optional;
@@ -101,9 +103,33 @@ public class FoundationConfig {
         @Value("${app.reservation.bank-transfer-days-before-departure}") int bankTransferDaysBeforeDeparture,
         @Value("${app.reservation.payment-due-days-after-reservation}") int paymentDueDaysAfterReservation,
         @Value("${app.reservation.payment-due-days-before-departure}") int paymentDueDaysBeforeDeparture,
-        @Value("${app.reservation.departure-decision-days-before-departure}") int departureDecisionDaysBeforeDeparture) {
+        @Value("${app.reservation.departure-decision-days-before-departure}") int departureDecisionDaysBeforeDeparture,
+        @Value("${app.reservation.adult-min-age}") int adultMinAge,
+        @Value("${app.reservation.child-min-age}") int childMinAge,
+        @Value("${app.reservation.max-party-size}") int maxPartySize) {
         return new ReservationParameters(bookingDaysBeforeDeparture, bankTransferDaysBeforeDeparture,
-            paymentDueDaysAfterReservation, paymentDueDaysBeforeDeparture, departureDecisionDaysBeforeDeparture);
+            paymentDueDaysAfterReservation, paymentDueDaysBeforeDeparture, departureDecisionDaysBeforeDeparture,
+            adultMinAge, childMinAge, maxPartySize);
+    }
+
+    @Bean
+    public CancellationRates cancellationRates(
+        @Value("${app.reservation.cancellation-rates.overnight-no-fee-days}") int overnightNoFeeDays,
+        @Value("${app.reservation.cancellation-rates.day-trip-no-fee-days}") int dayTripNoFeeDays,
+        @Value("${app.reservation.cancellation-rates.twenty-percent-from-days}") int twentyPercentFromDays,
+        @Value("${app.reservation.cancellation-rates.thirty-percent-from-days}") int thirtyPercentFromDays,
+        @Value("${app.reservation.cancellation-rates.forty-percent-from-days}") int fortyPercentFromDays,
+        @Value("${app.reservation.cancellation-rates.fifty-percent-from-days}") int fiftyPercentFromDays,
+        @Value("${app.reservation.cancellation-rates.forty-percent-day-label}") String fortyPercentDayLabel,
+        @Value("${app.reservation.cancellation-rates.zero}") BigDecimal zero,
+        @Value("${app.reservation.cancellation-rates.twenty-percent}") BigDecimal twentyPercent,
+        @Value("${app.reservation.cancellation-rates.thirty-percent}") BigDecimal thirtyPercent,
+        @Value("${app.reservation.cancellation-rates.forty-percent}") BigDecimal fortyPercent,
+        @Value("${app.reservation.cancellation-rates.fifty-percent}") BigDecimal fiftyPercent,
+        @Value("${app.reservation.cancellation-rates.full}") BigDecimal full) {
+        return new CancellationRates(overnightNoFeeDays, dayTripNoFeeDays, twentyPercentFromDays,
+            thirtyPercentFromDays, fortyPercentFromDays, fiftyPercentFromDays, fortyPercentDayLabel, zero, twentyPercent,
+            thirtyPercent, fortyPercent, fiftyPercent, full);
     }
 
     @Bean
@@ -264,9 +290,10 @@ public class FoundationConfig {
                                                          CardPaymentGateway paymentGateway,
                                                          CardReservationSnapshotCodec snapshotCodec,
                                                          OutboundRequests outbound, TransactionBoundary tx,
-                                                         RowLocker locker, Clock clock) {
+                                                         RowLocker locker, Clock clock,
+                                                         ReservationParameters parameters) {
         return new CardPaymentResultProcessor(store, paymentOrders, paymentGateway, snapshotCodec,
-            outbound, tx, locker, clock);
+            outbound, tx, locker, clock, parameters);
     }
 
     @Bean

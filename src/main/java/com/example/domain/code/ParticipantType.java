@@ -18,15 +18,19 @@ public enum ParticipantType implements Coded {
         return label;
     }
 
-    public static ParticipantType atDeparture(LocalDate birthDate, LocalDate departureDate) {
+    public static ParticipantType atDeparture(LocalDate birthDate, LocalDate departureDate,
+                                              int adultMinAge, int childMinAge) {
         if (birthDate == null || departureDate == null || birthDate.isAfter(departureDate)) {
             throw new IllegalArgumentException("生年月日または出発日が正しくありません");
         }
+        if (adultMinAge <= childMinAge || childMinAge < 0) {
+            throw new IllegalArgumentException("参加者区分の年齢設定が正しくありません");
+        }
         int age = Period.between(birthDate, departureDate).getYears();
-        if (age >= 12) {
+        if (age >= adultMinAge) {
             return ADULT;
         }
-        if (age >= 3) {
+        if (age >= childMinAge) {
             return CHILD;
         }
         return INFANT;

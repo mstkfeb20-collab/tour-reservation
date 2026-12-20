@@ -16,8 +16,8 @@ public record DepartureInfo(
     }
 
     public boolean acceptsReservations(LocalDate today, int bookingDaysBeforeDeparture, int adultCount,
-                                       int childCount, int infantCount) {
-        return adultCount >= 1 && adultCount + childCount >= 1 && adultCount + childCount <= 9
+                                       int childCount, int infantCount, int maxPartySize) {
+        return adultCount >= 1 && adultCount + childCount >= 1 && adultCount + childCount <= maxPartySize
             && infantCount >= 0 && infantCount <= adultCount
             && remainingSeats >= adultCount + childCount
             && status.acceptsReservations(departureDate, today, bookingDaysBeforeDeparture);

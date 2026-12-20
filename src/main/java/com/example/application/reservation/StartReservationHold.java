@@ -56,7 +56,8 @@ public final class StartReservationHold {
 
     public ReservationEntryResult start(String sessionId, long memberId, long departureId,
                                          ReservationParty party, String receiptToken, boolean replaceExisting) {
-        if (sessionId == null || memberId < 1 || departureId < 1 || party == null) {
+        if (sessionId == null || memberId < 1 || departureId < 1 || party == null
+            || !party.isWithin(parameters.maxPartySize())) {
             return new ReservationEntryResult.Rejected(ReservationEntryResult.Reason.INVALID_REQUEST, departureId);
         }
         try {
@@ -118,7 +119,8 @@ public final class StartReservationHold {
         }
         ParticipantType memberType;
         try {
-            memberType = ParticipantType.atDeparture(member.birthDate(), departure.departureDate());
+            memberType = ParticipantType.atDeparture(member.birthDate(), departure.departureDate(),
+                parameters.adultMinAge(), parameters.childMinAge());
         } catch (IllegalArgumentException e) {
             return new ReservationEntryResult.Rejected(ReservationEntryResult.Reason.INVALID_REQUEST, departureId);
         }

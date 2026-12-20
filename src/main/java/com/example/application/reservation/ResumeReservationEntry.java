@@ -17,6 +17,7 @@ public final class ResumeReservationEntry {
     private final ReservationEntryStore store;
     private final TransactionBoundary tx;
     private final Clock clock;
+    private final ReservationParameters parameters;
     private final ReservationEntryView view;
 
     public ResumeReservationEntry(ReservationEntryStore store, TransactionBoundary tx, Clock clock,
@@ -24,11 +25,12 @@ public final class ResumeReservationEntry {
         this.store = store;
         this.tx = tx;
         this.clock = clock;
+        this.parameters = parameters;
         this.view = new ReservationEntryView(store, parameters, calendar, clock);
     }
 
     public ReservationEntryResult resume(String sessionId, long memberId, int infants) {
-        if (sessionId == null || memberId < 1 || infants < 0 || infants > 9) {
+        if (sessionId == null || memberId < 1 || infants < 0 || infants > parameters.maxPartySize()) {
             return new ReservationEntryResult.Rejected(ReservationEntryResult.Reason.INVALID_REQUEST, 0);
         }
         return tx.required(() -> {
@@ -54,11 +56,15 @@ public final class ResumeReservationEntry {
             ReservationParty party;
             try {
                 party = new ReservationParty(hold.adultSeats(), hold.childSeats(), infants);
+                if (!party.isWithin(parameters.maxPartySize())) {
+                    throw new IllegalArgumentException("予約人数が正しくありません");
+                }
             } catch (IllegalArgumentException e) {
                 return new ReservationEntryResult.Rejected(
                     ReservationEntryResult.Reason.INVALID_REQUEST, hold.departureId());
             }
-            ParticipantType memberType = ParticipantType.atDeparture(member.birthDate(), departure.departureDate());
+            ParticipantType memberType = ParticipantType.atDeparture(member.birthDate(), departure.departureDate(),
+                parameters.adultMinAge(), parameters.childMinAge());
             if (party.count(memberType) == 0) {
                 return new ReservationEntryResult.Rejected(
                     ReservationEntryResult.Reason.INVALID_REQUEST, hold.departureId());

@@ -19,6 +19,7 @@ import com.example.domain.reservation.CardPaymentGateway;
 import com.example.domain.reservation.CardPaymentOrderStore;
 import com.example.domain.reservation.ReservationContact;
 import com.example.domain.reservation.ReservationEntryStore;
+import com.example.domain.reservation.ReservationParameters;
 import com.example.domain.reservation.ReservationParty;
 import com.example.domain.security.ReceptionTokenStore;
 import com.example.domain.session.SessionStore;
@@ -52,7 +53,8 @@ class CheckCardReservationPaymentTest {
         var snapshot = new CardReservationSnapshot(1, booking);
         var member = new ReservationEntryStore.Member(1, "山田", "太郎", "ヤマダ", "タロウ",
             LocalDate.of(1990, 1, 1), Gender.MALE, "09012345678", "a@example.com", true);
-        var results = new CardPaymentResultProcessor(store, orders, gateway, codec, null, tx, locker, Clock.systemUTC());
+        var results = new CardPaymentResultProcessor(store, orders, gateway, codec, null, tx, locker,
+            Clock.systemUTC(), new ReservationParameters(10, 21, 7, 15, 14, 12, 3, 9));
         var check = new CheckCardReservationPayment(orders, codec, results);
         when(orders.find("order-1")).thenReturn(Optional.of(order));
         when(codec.decode("snapshot")).thenReturn(snapshot);

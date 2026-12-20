@@ -29,16 +29,18 @@ class ReservationCalculationTest {
     @DisplayName("出発日時点の0・2・3・11・12歳を参加者区分に分ける")
     void classifiesByAgeOnDepartureDate() {
         LocalDate departure = LocalDate.of(2027, 4, 1);
-        assertThat(ParticipantType.atDeparture(LocalDate.of(2027, 4, 1), departure))
+        assertThat(ParticipantType.atDeparture(LocalDate.of(2027, 4, 1), departure, 12, 3))
             .isEqualTo(ParticipantType.INFANT);
-        assertThat(ParticipantType.atDeparture(LocalDate.of(2024, 4, 2), departure))
+        assertThat(ParticipantType.atDeparture(LocalDate.of(2024, 4, 2), departure, 12, 3))
             .isEqualTo(ParticipantType.INFANT);
-        assertThat(ParticipantType.atDeparture(LocalDate.of(2024, 4, 1), departure))
+        assertThat(ParticipantType.atDeparture(LocalDate.of(2024, 4, 1), departure, 12, 3))
             .isEqualTo(ParticipantType.CHILD);
-        assertThat(ParticipantType.atDeparture(LocalDate.of(2015, 4, 2), departure))
+        assertThat(ParticipantType.atDeparture(LocalDate.of(2015, 4, 2), departure, 12, 3))
             .isEqualTo(ParticipantType.CHILD);
-        assertThat(ParticipantType.atDeparture(LocalDate.of(2015, 4, 1), departure))
+        assertThat(ParticipantType.atDeparture(LocalDate.of(2015, 4, 1), departure, 12, 3))
             .isEqualTo(ParticipantType.ADULT);
+        assertThat(ParticipantType.atDeparture(LocalDate.of(2015, 4, 1), departure, 13, 4))
+            .isEqualTo(ParticipantType.CHILD);
     }
 
     @Test
@@ -46,12 +48,16 @@ class ReservationCalculationTest {
     @DisplayName("出発日より後の生年月日を拒否する")
     void rejectsBirthDateAfterDeparture() {
         assertThatThrownBy(() -> ParticipantType.atDeparture(
-            LocalDate.of(2027, 4, 2), LocalDate.of(2027, 4, 1)))
+            LocalDate.of(2027, 4, 2), LocalDate.of(2027, 4, 1), 12, 3))
             .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> ParticipantType.atDeparture(null, LocalDate.of(2027, 4, 1)))
+        assertThatThrownBy(() -> ParticipantType.atDeparture(null, LocalDate.of(2027, 4, 1), 12, 3))
             .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> ParticipantType.atDeparture(LocalDate.of(2027, 4, 1), null))
+        assertThatThrownBy(() -> ParticipantType.atDeparture(LocalDate.of(2027, 4, 1), null, 12, 3))
             .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> ParticipantType.atDeparture(LocalDate.of(2020, 1, 1),
+            LocalDate.of(2027, 4, 1), 3, 3)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> ParticipantType.atDeparture(LocalDate.of(2020, 1, 1),
+            LocalDate.of(2027, 4, 1), 12, -1)).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

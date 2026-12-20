@@ -6,6 +6,7 @@ import com.example.application.reservation.StartReservationHold;
 import com.example.application.session.ReceptionTokens;
 import com.example.domain.message.MessageId;
 import com.example.domain.reservation.ReservationParty;
+import com.example.domain.reservation.ReservationParameters;
 import com.example.infrastructure.web.MemberRequired;
 import com.example.infrastructure.web.VisitorSession;
 import jakarta.servlet.http.HttpServletResponse;
@@ -24,15 +25,17 @@ public final class ReservationInputController {
     private final ReceptionTokens receptionTokens;
     private final ReservationInputScreen inputScreen;
     private final ReservationScreenCommon screenCommon;
+    private final ReservationParameters parameters;
 
     public ReservationInputController(StartReservationHold startReservationHold, VisitorSession visitors,
                                       ReceptionTokens receptionTokens, ReservationInputScreen inputScreen,
-                                      ReservationScreenCommon screenCommon) {
+                                      ReservationScreenCommon screenCommon, ReservationParameters parameters) {
         this.startReservationHold = startReservationHold;
         this.visitors = visitors;
         this.receptionTokens = receptionTokens;
         this.inputScreen = inputScreen;
         this.screenCommon = screenCommon;
+        this.parameters = parameters;
     }
 
     @MemberRequired
@@ -48,7 +51,7 @@ public final class ReservationInputController {
         var visitor = visitors.resolve(request, response);
         visitors.requireCsrf(visitor, csrfToken);
         var parsedDepartureId = com.example.domain.input.WholeNumberInput.parse(departureId);
-        var party = ReservationParty.parse(adultCount, childCount, infantCount);
+        var party = ReservationParty.parse(adultCount, childCount, infantCount, parameters.maxPartySize());
         if (parsedDepartureId.isEmpty() || parsedDepartureId.getAsLong() < 1 || party.isEmpty()) {
             model.addAttribute("errorMessage", MessageId.E_00001.text());
             model.addAttribute("errorHeadline", "入力内容にエラーがあります。");

@@ -8,6 +8,7 @@ import com.example.application.reservation.ReservationBooking;
 import com.example.application.reservation.ReservationConfirmationResult;
 import com.example.domain.code.PaymentMethod;
 import com.example.domain.message.MessageId;
+import com.example.domain.reservation.CancellationRates;
 import com.example.infrastructure.web.MemberRequired;
 import com.example.infrastructure.web.VisitorSession;
 import com.example.infrastructure.web.reservation.ReservationConfirmationScreen.Confirmation;
@@ -30,11 +31,13 @@ public final class ReservationCardController {
     private final ReservationScreenCommon screenCommon;
     private final ReservationConfirmationScreen confirmationScreen;
     private final String cardWidgetUrl;
+    private final CancellationRates cancellationRates;
 
     public ReservationCardController(ConfirmCardReservation confirmCardReservation,
         CheckCardReservationPayment checkCardReservationPayment, VisitorSession visitors, ReceptionTokens receptionTokens,
         ReservationScreenCommon screenCommon,
         ReservationConfirmationScreen confirmationScreen,
+        CancellationRates cancellationRates,
         @Value("${app.payment.widget-url:https://payment.invalid/widget}") String cardWidgetUrl) {
         this.confirmCardReservation = confirmCardReservation;
         this.checkCardReservationPayment = checkCardReservationPayment;
@@ -42,6 +45,7 @@ public final class ReservationCardController {
         this.receptionTokens = receptionTokens;
         this.screenCommon = screenCommon;
         this.confirmationScreen = confirmationScreen;
+        this.cancellationRates = cancellationRates;
         this.cardWidgetUrl = allowedCardWidgetUrl(cardWidgetUrl);
     }
 
@@ -69,7 +73,7 @@ public final class ReservationCardController {
         model.addAttribute("cardErrorMessage", error);
         model.addAttribute("cardWidgetUrl", cardWidgetUrl);
         model.addAttribute("cancellationTerms",
-            ReservationScreenFormat.cancellationTerms(confirmation.reservation().tourType()));
+            ReservationScreenFormat.cancellationTerms(confirmation.reservation().tourType(), cancellationRates));
         screenCommon.addHeader(model, visitor);
         screenCommon.noStore(response);
         return "reservation/card";

@@ -28,11 +28,11 @@
     </div>
     <div>
       <label for="adultCount">大人</label>
-      <input type="number" id="adultCount" name="adultCount" min="0" max="9" step="1"
+      <input type="number" id="adultCount" name="adultCount" min="0" th:attr="max=${maxPartySize}" step="1"
              th:value="${form.adultCount()}">
       <span th:replace="~{fragments/common :: field-error('adultCount')}"></span>
       <label for="childCount">子供</label>
-      <input type="number" id="childCount" name="childCount" min="0" max="9" step="1"
+      <input type="number" id="childCount" name="childCount" min="0" th:attr="max=${maxPartySize}" step="1"
              th:value="${form.childCount()}">
       <span th:replace="~{fragments/common :: field-error('childCount')}"></span>
     </div>

@@ -2,39 +2,72 @@ package com.example.domain.reservation;
 
 import com.example.domain.code.TourType;
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Objects;
 
 /** 宿泊あり・日帰りの取消料率（S-17-001/D-04010）。 */
-public final class CancellationRates {
+public record CancellationRates(
+    int overnightNoFeeDays,
+    int dayTripNoFeeDays,
+    int twentyPercentFromDays,
+    int thirtyPercentFromDays,
+    int fortyPercentFromDays,
+    int fiftyPercentFromDays,
+    String fortyPercentDayLabel,
+    BigDecimal zero,
+    BigDecimal twentyPercent,
+    BigDecimal thirtyPercent,
+    BigDecimal fortyPercent,
+    BigDecimal fiftyPercent,
+    BigDecimal full) {
 
-    private static final BigDecimal ZERO = BigDecimal.ZERO;
-    private static final BigDecimal TWENTY_PERCENT = new BigDecimal("0.20");
-    private static final BigDecimal THIRTY_PERCENT = new BigDecimal("0.30");
-    private static final BigDecimal FORTY_PERCENT = new BigDecimal("0.40");
-    private static final BigDecimal FIFTY_PERCENT = new BigDecimal("0.50");
-    private static final BigDecimal FULL = BigDecimal.ONE;
-
-    private CancellationRates() {
+    public CancellationRates {
+        if (overnightNoFeeDays < twentyPercentFromDays
+            || dayTripNoFeeDays < twentyPercentFromDays
+            || twentyPercentFromDays <= thirtyPercentFromDays
+            || thirtyPercentFromDays <= fortyPercentFromDays
+            || fortyPercentFromDays <= fiftyPercentFromDays
+            || fiftyPercentFromDays < 0
+            || fortyPercentDayLabel == null || fortyPercentDayLabel.isBlank()
+            || zero == null || twentyPercent == null || thirtyPercent == null || fortyPercent == null
+            || fiftyPercent == null || full == null) {
+            throw new IllegalArgumentException("取消料の設定が正しくありません");
+        }
     }
 
-    public static BigDecimal forDaysBeforeDeparture(TourType tourType, long daysBeforeDeparture) {
+    public BigDecimal forDaysBeforeDeparture(TourType tourType, long daysBeforeDeparture) {
         Objects.requireNonNull(tourType);
         if (daysBeforeDeparture < 0) {
-            return FULL;
+            return full;
         }
-        if (daysBeforeDeparture == 0) {
-            return FIFTY_PERCENT;
+        if (daysBeforeDeparture <= fiftyPercentFromDays) {
+            return fiftyPercent;
         }
-        if (daysBeforeDeparture == 1) {
-            return FORTY_PERCENT;
+        if (daysBeforeDeparture <= fortyPercentFromDays) {
+            return fortyPercent;
         }
-        if (daysBeforeDeparture <= 7) {
-            return THIRTY_PERCENT;
+        if (daysBeforeDeparture < twentyPercentFromDays) {
+            return thirtyPercent;
         }
-        long noFeeDays = tourType == TourType.OVERNIGHT ? 21 : 11;
-        if (daysBeforeDeparture < noFeeDays) {
-            return TWENTY_PERCENT;
-        }
-        return ZERO;
+        int noFeeDays = tourType == TourType.OVERNIGHT ? overnightNoFeeDays : dayTripNoFeeDays;
+        return daysBeforeDeparture < noFeeDays ? twentyPercent : zero;
+    }
+
+    public List<String> terms(TourType tourType) {
+        int noFeeDays = tourType == TourType.OVERNIGHT ? overnightNoFeeDays : dayTripNoFeeDays;
+        return List.of(
+            "出発日の" + noFeeDays + "日前まで："
+                + (zero.signum() == 0 ? "無料" : "旅行代金の" + percentage(zero) + "%"),
+            "出発日の" + (noFeeDays - 1) + "〜" + twentyPercentFromDays + "日前：旅行代金の"
+                + percentage(twentyPercent) + "%",
+            "出発日の" + (twentyPercentFromDays - 1) + "〜" + thirtyPercentFromDays
+                + "日前：旅行代金の" + percentage(thirtyPercent) + "%",
+            "出発日の" + fortyPercentDayLabel + "：旅行代金の" + percentage(fortyPercent) + "%",
+            "出発日当日：旅行代金の" + percentage(fiftyPercent) + "%",
+            "出発後：旅行代金の" + percentage(full) + "%");
+    }
+
+    private static String percentage(BigDecimal rate) {
+        return rate.movePointRight(2).stripTrailingZeros().toPlainString();
     }
 }

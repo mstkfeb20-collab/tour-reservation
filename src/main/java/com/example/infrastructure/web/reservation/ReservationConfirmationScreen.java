@@ -11,6 +11,8 @@ import com.example.domain.security.CsrfTokens;
 import com.example.domain.reservation.ReservationContact;
 import com.example.domain.reservation.ReservationParticipantInput;
 import com.example.domain.reservation.ReservationParty;
+import com.example.domain.reservation.CancellationRates;
+import com.example.domain.reservation.ReservationParameters;
 import com.example.infrastructure.web.VisitorSession;
 import com.example.infrastructure.web.reservation.ReservationInputScreen.ParticipantSlot;
 import jakarta.servlet.http.HttpServletResponse;
@@ -32,13 +34,18 @@ final class ReservationConfirmationScreen {
     private final CsrfTokens confirmationSignatures;
     private final ReservationScreenCommon screenCommon;
     private final ReservationInputScreen inputScreen;
+    private final CancellationRates cancellationRates;
+    private final ReservationParameters parameters;
 
     ReservationConfirmationScreen(ResumeReservationEntry resumeReservationEntry, CsrfTokens confirmationSignatures,
-                                  ReservationScreenCommon screenCommon, ReservationInputScreen inputScreen) {
+                                  ReservationScreenCommon screenCommon, ReservationInputScreen inputScreen,
+                                  CancellationRates cancellationRates, ReservationParameters parameters) {
         this.resumeReservationEntry = resumeReservationEntry;
         this.confirmationSignatures = confirmationSignatures;
         this.screenCommon = screenCommon;
         this.inputScreen = inputScreen;
+        this.cancellationRates = cancellationRates;
+        this.parameters = parameters;
     }
 
     protected String showConfirmation(Model model, HttpServletResponse response, VisitorSession.Current visitor,
@@ -53,7 +60,7 @@ final class ReservationConfirmationScreen {
         model.addAttribute("cardReceiptToken", cardReceiptToken);
         model.addAttribute("cancelReceiptToken", cancelReceiptToken);
         model.addAttribute("cancellationTerms",
-            ReservationScreenFormat.cancellationTerms(confirmation.reservation().tourType()));
+            ReservationScreenFormat.cancellationTerms(confirmation.reservation().tourType(), cancellationRates));
         screenCommon.addHeader(model, visitor);
         screenCommon.noStore(response);
         return "reservation/confirm";
@@ -72,7 +79,7 @@ final class ReservationConfirmationScreen {
     protected Confirmation submittedConfirmation(VisitorSession.Current visitor, MultiValueMap<String, String> values,
                                                Map<String, String> errors) {
         var requestedParty = ReservationParty.parse(values.getFirst("adultCount"), values.getFirst("childCount"),
-            values.getFirst("infantCount")).orElse(null);
+            values.getFirst("infantCount"), parameters.maxPartySize()).orElse(null);
         if (requestedParty == null) {
             return null;
         }
@@ -139,7 +146,8 @@ final class ReservationConfirmationScreen {
                 }
                 continue;
             }
-            if (input.typeAt(started.departureDate()) != slots.get(slot).type()) {
+            if (input.typeAt(started.departureDate(), parameters.adultMinAge(), parameters.childMinAge())
+                != slots.get(slot).type()) {
                 errors.put(prefix + "birthDate", "出発日時点の年齢区分を確認してください。");
                 continue;
             }

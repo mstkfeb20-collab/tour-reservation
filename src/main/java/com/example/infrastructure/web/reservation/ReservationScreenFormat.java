@@ -1,8 +1,8 @@
 package com.example.infrastructure.web.reservation;
 
 import com.example.domain.code.TourType;
+import com.example.domain.reservation.CancellationRates;
 import java.util.List;
-
 final class ReservationScreenFormat {
     private ReservationScreenFormat() {
     }
@@ -38,15 +38,8 @@ final class ReservationScreenFormat {
         return content.toString();
     }
 
-    static List<String> cancellationTerms(TourType tourType) {
-        int noFeeDays = tourType == TourType.OVERNIGHT ? 21 : 11;
-        return List.of(
-            "出発日の" + noFeeDays + "日前まで：無料",
-            "出発日の" + (noFeeDays - 1) + "〜8日前：旅行代金の20%",
-            "出発日の7〜2日前：旅行代金の30%",
-            "出発日の前日：旅行代金の40%",
-            "出発日当日：旅行代金の50%",
-            "出発後：旅行代金の100%");
+    static List<String> cancellationTerms(TourType tourType, CancellationRates rates) {
+        return rates.terms(tourType);
     }
 
     private static void appendSigned(StringBuilder target, Object value) {

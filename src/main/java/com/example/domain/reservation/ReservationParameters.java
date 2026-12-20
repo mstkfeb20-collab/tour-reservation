@@ -12,12 +12,16 @@ public record ReservationParameters(
     int bankTransferDaysBeforeDeparture,
     int paymentDueDaysAfterReservation,
     int paymentDueDaysBeforeDeparture,
-    int departureDecisionDaysBeforeDeparture) {
+    int departureDecisionDaysBeforeDeparture,
+    int adultMinAge,
+    int childMinAge,
+    int maxPartySize) {
 
     public ReservationParameters {
         if (bookingDaysBeforeDeparture < 1 || bankTransferDaysBeforeDeparture < 1
             || paymentDueDaysAfterReservation < 1 || paymentDueDaysBeforeDeparture < 1
-            || departureDecisionDaysBeforeDeparture < 1) {
+            || departureDecisionDaysBeforeDeparture < 1 || adultMinAge <= childMinAge || childMinAge < 0
+            || maxPartySize < 1) {
             throw new IllegalArgumentException("予約・支払期限の日数は1以上で指定してください");
         }
     }

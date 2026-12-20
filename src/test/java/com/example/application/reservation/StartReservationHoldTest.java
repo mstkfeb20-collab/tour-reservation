@@ -48,7 +48,7 @@ class StartReservationHoldTest {
         var tokenStore = mock(ReceptionTokenStore.class);
         var tx = new FakeTransactionBoundary();
         var tokens = new ReceptionTokens(tokenStore, tx);
-        var parameters = new ReservationParameters(10, 21, 7, 15, 14);
+        var parameters = new ReservationParameters(10, 21, 7, 15, 14, 12, 3, 9);
         var clock = Clock.fixed(NOW, ZoneId.of("Asia/Tokyo"));
         var service = new StartReservationHold(store, sessions, tx, locker, tokens, parameters,
             new BankCalendar(date -> false), clock);
@@ -92,7 +92,7 @@ class StartReservationHoldTest {
         var tokenStore = mock(ReceptionTokenStore.class);
         var tx = new FakeTransactionBoundary();
         var tokens = new ReceptionTokens(tokenStore, tx);
-        var parameters = new ReservationParameters(10, 21, 7, 15, 14);
+        var parameters = new ReservationParameters(10, 21, 7, 15, 14, 12, 3, 9);
         var clock = Clock.fixed(NOW, ZoneId.of("Asia/Tokyo"));
         var service = new StartReservationHold(store, sessions, tx, locker, tokens, parameters,
             new BankCalendar(date -> false), clock);
