@@ -20,6 +20,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import com.example.application.log.AppLogger;
 
 public final class StartReservationHold {
     private static final String ACTOR_PREFIX = "member:";
@@ -39,6 +40,12 @@ public final class StartReservationHold {
     public StartReservationHold(ReservationEntryStore store, SessionStore sessions, TransactionBoundary tx,
                                 RowLocker locker, ReceptionTokens receptionTokens, ReservationParameters parameters,
                                 BankCalendar bankCalendar, Clock clock) {
+        this(store, sessions, tx, locker, receptionTokens, parameters, bankCalendar, clock, null);
+    }
+
+    public StartReservationHold(ReservationEntryStore store, SessionStore sessions, TransactionBoundary tx,
+                                RowLocker locker, ReceptionTokens receptionTokens, ReservationParameters parameters,
+                                BankCalendar bankCalendar, Clock clock, AppLogger appLogger) {
         this.store = store;
         this.sessions = sessions;
         this.tx = tx;
@@ -47,7 +54,7 @@ public final class StartReservationHold {
         this.parameters = parameters;
         this.bankCalendar = bankCalendar;
         this.clock = clock;
-        this.view = new ReservationEntryView(store, parameters, bankCalendar, clock);
+        this.view = new ReservationEntryView(store, parameters, bankCalendar, clock, appLogger);
     }
 
     public ReservationEntryResult start(String sessionId, long memberId, long departureId,
@@ -125,7 +132,7 @@ public final class StartReservationHold {
         if (existingHold != null && !replaceExisting) {
             if (!ReservationHold.from(existingHold.inPayment()).canRelease()) {
                 return new ReservationEntryResult.Rejected(
-                    ReservationEntryResult.Reason.MEMBER_HOLD_EXISTS, departureId);
+                    ReservationEntryResult.Reason.PAYMENT_IN_PROGRESS, departureId);
             }
             var oldDeparture = store.findDeparture(existingHold.departureId()).orElse(null);
             if (oldDeparture != null) {
@@ -139,7 +146,10 @@ public final class StartReservationHold {
             if (!ReservationHold.from(existingHold.inPayment()).canRelease()
                 || !locks.hold(existingHold.reservationHoldId())) {
                 return new ReservationEntryResult.Rejected(
-                    ReservationEntryResult.Reason.MEMBER_HOLD_EXISTS, departureId);
+                    existingHold.inPayment()
+                        ? ReservationEntryResult.Reason.PAYMENT_IN_PROGRESS
+                        : ReservationEntryResult.Reason.MEMBER_HOLD_EXISTS,
+                    departureId);
             }
             var currentHold = store.findActiveHold(memberId).orElse(null);
             if (currentHold == null || currentHold.reservationHoldId() != existingHold.reservationHoldId()

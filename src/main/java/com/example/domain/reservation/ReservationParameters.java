@@ -61,6 +61,14 @@ public record ReservationParameters(
         return new BankTransferTerms(deadline, withinSelectionPeriod && !deadline.isBefore(reservationDate));
     }
 
+    public boolean calendarMissing(LocalDate reservationDate, LocalDate departureDate, BankCalendar calendar) {
+        Objects.requireNonNull(reservationDate);
+        Objects.requireNonNull(departureDate);
+        Objects.requireNonNull(calendar);
+        LocalDate deadline = paymentDeadline(reservationDate, departureDate, calendar);
+        return !calendar.isCalendarAvailable(deadline);
+    }
+
     private static LocalDate daysBefore(LocalDate date, int days) {
         return BankCalendar.daysBefore(Objects.requireNonNull(date), days);
     }

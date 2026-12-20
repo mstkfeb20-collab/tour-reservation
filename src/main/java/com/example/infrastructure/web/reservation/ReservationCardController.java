@@ -1,6 +1,7 @@
 package com.example.infrastructure.web.reservation;
 
 import com.example.application.reservation.ReservationActions;
+import com.example.application.reservation.CancelReservationHold;
 import com.example.application.reservation.ConfirmCardReservation;
 import com.example.application.reservation.CheckCardReservationPayment;
 import com.example.application.session.ReceptionTokens;
@@ -101,6 +102,11 @@ public final class ReservationCardController {
             try {
                 model.addAttribute("statusReceiptToken",
                     receptionTokens.issue(visitor.sessionId(), "CARD_STATUS"));
+                    if (confirmation != null) {
+                        model.addAttribute("reservationHoldId", confirmation.reservation().reservationHoldId());
+                        model.addAttribute("cancelReceiptToken",
+                            receptionTokens.issue(visitor.sessionId(), CancelReservationHold.ACTION));
+                    }
                 model.addAttribute("loggedIn", true);
                 screenCommon.addHeader(model, visitor);
             } catch (RuntimeException e) {

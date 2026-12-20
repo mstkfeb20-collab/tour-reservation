@@ -58,11 +58,13 @@ public final class CancelReservationHold {
         }
         var currentHold = store.findActiveHold(memberId).orElse(null);
         if (currentHold == null || currentHold.reservationHoldId() != holdId
-            || !ReservationHold.from(currentHold.inPayment()).canRelease()
             || currentHold.sessionHash() == null
             || !MessageDigest.isEqual(sessionHash.getBytes(StandardCharsets.US_ASCII),
                 currentHold.sessionHash().getBytes(StandardCharsets.US_ASCII))) {
             return rejected(ReservationConfirmationResult.Reason.HOLD_UNAVAILABLE);
+        }
+        if (ReservationHold.from(currentHold.inPayment()) == ReservationHold.IN_PAYMENT) {
+            return rejected(ReservationConfirmationResult.Reason.PAYMENT_IN_PROGRESS);
         }
         int seats = currentHold.adultSeats() + currentHold.childSeats();
         if (!store.releaseHoldAndRestoreSeats(holdId, currentHold.departureId(), seats, "member:" + memberId)) {

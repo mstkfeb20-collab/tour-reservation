@@ -108,7 +108,7 @@ public final class CardPaymentResultProcessor {
             var departure = store.findDeparture(booking.departureId()).orElse(null);
             boolean canComplete = CardReservationEligibility.canComplete(order.status(), hold, member, departure,
                 booking.party(), participants(booking), order.amount(),
-                parameters.adultMinAge(), parameters.childMinAge(), parameters.maxPartySize());
+                parameters.adultMinAge(), parameters.childMinAge(), parameters.maxPartySize(), snapshot.sentAt());
             if (!canComplete) {
                 paymentOrders.updateResult(paymentOrderNo, PaymentOrderStatus.SUCCEEDED, cardPaymentNo, null,
                     clock.instant(), ACTOR_PREFIX + snapshot.memberId());

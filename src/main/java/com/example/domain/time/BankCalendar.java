@@ -19,6 +19,11 @@ public final class BankCalendar {
         return day != DayOfWeek.SATURDAY && day != DayOfWeek.SUNDAY && !holiday.test(date);
     }
 
+    public boolean isCalendarAvailable(LocalDate date) {
+        Objects.requireNonNull(date);
+        return holiday.test(LocalDate.of(date.getYear(), 1, 1));
+    }
+
     public LocalDate previousOrSame(LocalDate date) {
         LocalDate result = date;
         while (!isBusinessDay(result)) {

@@ -29,6 +29,18 @@ class ReservationDecisionTest {
     }
 
     @Test
+    @Tag("S-26-006/D-15001/23")
+    void calendarMissingPrecedesDeadlineAndAccountReasons() {
+        LocalDate today = LocalDate.of(2026, 6, 1);
+        assertThat(ReservationConfirmationTerms.evaluate(today, today.minusDays(1), false, true, false))
+            .isEqualTo(ReservationConfirmationTerms.SELECTION_CLOSED);
+        assertThat(ReservationConfirmationTerms.evaluate(today, today.minusDays(1), true, true, false))
+            .isEqualTo(ReservationConfirmationTerms.CALENDAR_MISSING);
+        assertThat(ReservationConfirmationTerms.evaluate(today, today.minusDays(1), true, false, false))
+            .isEqualTo(ReservationConfirmationTerms.DEADLINE_PASSED);
+    }
+
+    @Test
     @Tag("S-26-006/D-15001/8")
     void unknownAndIncompleteSuccessfulResponsesRemainUnknown() {
         assertThat(CardPaymentOutcome.from(null)).isEqualTo(CardPaymentOutcome.UNKNOWN);

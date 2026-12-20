@@ -51,10 +51,25 @@ class ReservationConfirmationRulesTest {
     private static final LocalDate BIRTH = LocalDate.of(1990, 1, 1);
     private static final LocalDate DEPARTURE = TODAY.plusDays(30);
     private static final ReservationParameters PARAMETERS = new ReservationParameters(3, 21, 7, 15, 14, 12, 3, 9);
-    private static final BankCalendar CALENDAR = new BankCalendar(d -> false);
+    private static final BankCalendar CALENDAR = new BankCalendar(
+        d -> d.equals(LocalDate.of(d.getYear(), 1, 1)));
     private static final ReservationParty PARTY = new ReservationParty(1, 0, 0);
     private static final ReservationContact CONTACT =
         ReservationContact.parse("09012345678", "booking@example.com").orElseThrow();
+
+    @Test
+    @Tag("S-26-006/D-15001/20")
+    @DisplayName("受付期限を過ぎた振込は仮押さえを解きE-00015相当を返す")
+    void bankTransferExpiredBookingReleasesHold() {
+        Fixture f = new Fixture();
+        f.departure(TODAY.plusDays(PARAMETERS.bookingDaysBeforeDeparture() - 1),
+            DepartureStatus.RECRUITING);
+        when(f.store.releaseHoldAndRestoreSeats(3, 2, 1, "member:1")).thenReturn(true);
+
+        assertThat(f.confirm()).isEqualTo(rejected(ReservationConfirmationResult.Reason.BOOKING_CLOSED));
+        verify(f.store).releaseHoldAndRestoreSeats(3, 2, 1, "member:1");
+        verify(f.store, never()).availableAccountIds();
+    }
 
     @Test
     @Tag("S-22-006/D-04003/8")
@@ -231,6 +246,7 @@ class ReservationConfirmationRulesTest {
 
     @Test
     @Tag("S-22-006/D-04003/5")
+    @Tag("S-26-006/D-15001/22")
     @DisplayName("中止時に仮押さえが消失または決済中なら席を戻さない")
     void cancelRequiresAvailableHold() {
         Fixture missing = new Fixture();
@@ -241,7 +257,7 @@ class ReservationConfirmationRulesTest {
         when(payment.store.findActiveHold(1)).thenReturn(
             Optional.of(payment.hold(SessionIds.hash(SESSION), true)));
         assertThat(payment.cancel.cancelHold(SESSION, 1, 3, TOKEN))
-            .isEqualTo(rejected(ReservationConfirmationResult.Reason.HOLD_UNAVAILABLE));
+            .isEqualTo(rejected(ReservationConfirmationResult.Reason.PAYMENT_IN_PROGRESS));
         verify(payment.store, never()).releaseHoldAndRestoreSeats(anyLong(), anyLong(), anyInt(), anyString());
     }
 
@@ -322,7 +338,8 @@ class ReservationConfirmationRulesTest {
         Fixture f = new Fixture();
         LocalDate date = TODAY.plusDays(21);
         f.departure(date, DepartureStatus.RECRUITING);
-        BankCalendar holidays = new BankCalendar(d -> !d.isBefore(TODAY.minusDays(10)));
+        BankCalendar holidays = new BankCalendar(d ->
+            d.equals(LocalDate.of(d.getYear(), 1, 1)) || !d.isBefore(TODAY.minusDays(10)));
         ConfirmBankReservation bank = new ConfirmBankReservation(f.store, f.sessions, null, f.locker,
             new ReceptionTokens(f.tokens, f.tx), PARAMETERS, holidays, Clock.fixed(NOW, ZoneId.of("Asia/Tokyo")));
         assertThat(bank.confirmBankTransfer(SESSION, 1, f.booking(TODAY), TOKEN))

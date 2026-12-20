@@ -36,4 +36,16 @@ class BankCalendarTest {
         assertThat(BankCalendar.daysBefore(LocalDate.of(2026, 3, 1), 0))
             .isEqualTo(LocalDate.of(2026, 3, 1));
     }
+
+    @Test
+    @Tag("S-26-006/D-15001/24")
+    @Tag("S-26-006/D-15001/25")
+    @DisplayName("年の1月1日の休業日行で暦の投入有無を判定する")
+    void detectsCalendarYearAvailabilityByJanuaryFirst() {
+        BankCalendar missing = new BankCalendar(date -> false);
+        BankCalendar available = new BankCalendar(date -> date.equals(LocalDate.of(2027, 1, 1)));
+
+        assertThat(missing.isCalendarAvailable(LocalDate.of(2027, 6, 1))).isFalse();
+        assertThat(available.isCalendarAvailable(LocalDate.of(2027, 6, 1))).isTrue();
+    }
 }

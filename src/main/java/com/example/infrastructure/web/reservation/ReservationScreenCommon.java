@@ -54,6 +54,10 @@ final class ReservationScreenCommon {
                 "セッションが切れました。ログインし直してください。";
             case REQUEST_ALREADY_USED, HOLD_UNAVAILABLE ->
                 MessageId.E_00004.text();
+            case PAYMENT_IN_PROGRESS ->
+                MessageId.E_00013.text();
+            case BOOKING_CLOSED ->
+                MessageId.E_00015.text();
             case INVALID_REQUEST ->
                 MessageId.E_00001.text();
             case RESERVATION_NUMBER_UNAVAILABLE ->
@@ -67,6 +71,8 @@ final class ReservationScreenCommon {
                 MessageId.E_00003.text();
             case MEMBER_HOLD_EXISTS ->
                 "別の予約を仮押さえ中です。予約入力を続ける前に前の仮押さえを確認してください。";
+            case PAYMENT_IN_PROGRESS ->
+                MessageId.E_00013.text();
             case SESSION_EXPIRED ->
                 "セッションが切れました。ログインし直してください。";
             case REQUEST_ALREADY_USED ->
@@ -90,6 +96,9 @@ final class ReservationScreenCommon {
         }
         if (MessageId.E_00011.id().equals(messageId)) {
             return MessageId.E_00011.text(parameters.bankTransferDaysBeforeDeparture());
+        }
+        if (MessageId.E_00014.id().equals(messageId)) {
+            return MessageId.E_00014.text();
         }
         return MessageId.E_00012.id().equals(messageId) ? MessageId.E_00012.text() : null;
     }

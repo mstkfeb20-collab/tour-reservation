@@ -162,11 +162,11 @@ class StartReservationHoldTest {
             3, "旅行", TODAY.plusDays(30), 30000, 20000, 4, DepartureStatus.RECRUITING, TourType.OVERNIGHT)));
 
         assertThat(service.start(SESSION, 1, 3, new ReservationParty(1, 0, 0), TOKEN, false))
-            .isEqualTo(new ReservationEntryResult.Rejected(ReservationEntryResult.Reason.MEMBER_HOLD_EXISTS, 3));
+            .isEqualTo(new ReservationEntryResult.Rejected(ReservationEntryResult.Reason.PAYMENT_IN_PROGRESS, 3));
         assertThat(service.start(SESSION, 1, 3, new ReservationParty(1, 0, 0), TOKEN, true))
-            .isEqualTo(new ReservationEntryResult.Rejected(ReservationEntryResult.Reason.MEMBER_HOLD_EXISTS, 3));
+            .isEqualTo(new ReservationEntryResult.Rejected(ReservationEntryResult.Reason.PAYMENT_IN_PROGRESS, 3));
         assertThat(service.start(SESSION, 1, 2, new ReservationParty(2, 0, 0), TOKEN, true))
-            .isEqualTo(new ReservationEntryResult.Rejected(ReservationEntryResult.Reason.MEMBER_HOLD_EXISTS, 2));
+            .isEqualTo(new ReservationEntryResult.Rejected(ReservationEntryResult.Reason.PAYMENT_IN_PROGRESS, 2));
         verify(store, never()).releaseHold(4, "member:1");
         verify(store, never()).takeSeats(org.mockito.ArgumentMatchers.anyLong(),
             org.mockito.ArgumentMatchers.anyInt(), anyString());

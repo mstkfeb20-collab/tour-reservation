@@ -19,6 +19,7 @@ import com.example.domain.time.BusinessTime;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -96,9 +97,16 @@ public final class PrepareCardReservation {
             return Prepared.rejected(ReservationConfirmationResult.Reason.MEMBER_UNAVAILABLE);
         }
         var departure = store.findDeparture(hold.departureId()).orElse(null);
-        if (departure == null || departure.status() == DepartureStatus.DEPARTURE_CANCELLED
-            || BusinessTime.today(clock).isAfter(parameters.bookingCutoff(departure.departureDate()))) {
+        LocalDate today = BusinessTime.today(clock);
+        if (departure == null || departure.status() == DepartureStatus.DEPARTURE_CANCELLED) {
             return Prepared.rejected(ReservationConfirmationResult.Reason.DEPARTURE_UNAVAILABLE);
+        }
+        if (today.isAfter(parameters.bookingCutoff(departure.departureDate()))) {
+            int seats = hold.adultSeats() + hold.childSeats();
+            if (!store.releaseHoldAndRestoreSeats(hold.reservationHoldId(), hold.departureId(), seats, actor)) {
+                throw new IllegalStateException("仮押さえの解放と残席の復元を一括実行できませんでした");
+            }
+            return Prepared.rejected(ReservationConfirmationResult.Reason.BOOKING_CLOSED);
         }
         if (!bookingMatchesMemberAndDeparture(booking, member, departure)) {
             return Prepared.rejected(ReservationConfirmationResult.Reason.INVALID_REQUEST);
@@ -126,7 +134,7 @@ public final class PrepareCardReservation {
         String orderNo = UUID.randomUUID().toString();
         var order = new CardPaymentOrderStore.Order(orderNo, operationKey, hold.reservationHoldId(), null,
             price.yen(), PaymentOrderStatus.PENDING, null,
-            snapshotCodec.encode(new CardReservationSnapshot(memberId, booking)), null);
+            snapshotCodec.encode(new CardReservationSnapshot(memberId, booking, clock.instant())), null);
         if (!paymentOrders.create(order, actor)) {
             throw new IllegalStateException("決済注文を保存できませんでした");
         }
