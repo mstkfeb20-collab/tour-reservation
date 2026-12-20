@@ -19,6 +19,7 @@ import com.example.infrastructure.tx.RetryableErrors;
 import java.time.Clock;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
@@ -44,8 +45,9 @@ public class BatchConfig {
     }
 
     @Bean
-    public PurgeTarget jobExecutionPurgeTarget(JdbcTemplate jdbc) {
-        return new JobExecutionPurgeTarget(jdbc);
+    public PurgeTarget jobExecutionPurgeTarget(JdbcTemplate jdbc,
+                                              @Value("${app.retention.job-execution-years}") int retentionYears) {
+        return new JobExecutionPurgeTarget(jdbc, retentionYears);
     }
 
     @Bean

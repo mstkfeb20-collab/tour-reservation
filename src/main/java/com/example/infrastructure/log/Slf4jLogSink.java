@@ -5,7 +5,7 @@ import com.example.domain.log.LogLevel;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** 共通ロガー（SLF4J）への出力。保存90日などの出力先の設定は運用側（S-13-001/D-10007/1）。 */
+/** 共通ロガー（SLF4J）への出力。保存期間などの出力先の設定は運用側（S-13-001/D-10007/1）。 */
 public final class Slf4jLogSink implements LogSink {
 
     private static final Logger LOG = LoggerFactory.getLogger("app");

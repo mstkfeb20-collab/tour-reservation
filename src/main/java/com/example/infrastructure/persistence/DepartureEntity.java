@@ -14,7 +14,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-/** 出発日（S-16-003）。出発日から7年で予約等とともに削除する。 */
+/** 出発日（S-16-003）。保持期間の経過後、予約等とともに削除する。 */
 @Entity
 @Table(name = "departure")
 @Getter

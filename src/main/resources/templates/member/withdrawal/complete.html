@@ -5,7 +5,7 @@
 <header th:replace="~{fragments/common :: public-header}"></header>
 <main>
   <h1>退会が完了しました</h1>
-  <p>ログアウトしました。会員情報を削除し、予約・参加者等は出発日から7年間保管します。</p>
+  <p th:text="|ログアウトしました。会員情報を削除し、予約・参加者等は出発日から${departureRetentionYears}年間保管します。|">ログアウトしました。会員情報を削除しました。</p>
   <p><a href="/tours" th:href="@{/tours}">ツアー検索へ</a></p>
 </main>
 </body>
