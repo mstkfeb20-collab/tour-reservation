@@ -51,6 +51,14 @@ abstract class ReservationInputTestSupport {
 
     long departure(LocalDate date, int adultPrice, int childPrice, int remainingSeats, String status) {
         long sequence = SEQUENCE.incrementAndGet();
+        for (int year : new int[] {today().getYear(), date.getYear(), date.minusYears(1).getYear()}) {
+            LocalDate januaryFirst = LocalDate.of(year, 1, 1);
+            jdbc.update("""
+                INSERT INTO bank_holiday (holiday_date, holiday_name, created_by, updated_by)
+                VALUES (?, 'テスト暦投入', 'reservation-test', 'reservation-test')
+                ON CONFLICT (holiday_date) DO NOTHING
+                """, januaryFirst);
+        }
         long tourId = jdbc.queryForObject("""
             INSERT INTO tour (tour_name, destination, days, tour_type, itinerary, inclusions, created_by, updated_by)
             VALUES (?, ?, 2, 'OVERNIGHT', '行程', '含まれるもの', 'reservation-test', 'reservation-test')
