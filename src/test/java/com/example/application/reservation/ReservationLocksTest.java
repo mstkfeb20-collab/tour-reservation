@@ -11,10 +11,12 @@ import static org.mockito.Mockito.when;
 import com.example.domain.lock.LockKey;
 import com.example.domain.lock.LockTarget;
 import com.example.domain.lock.RowLocker;
+import com.example.domain.code.Gender;
 import com.example.domain.reservation.ReservationEntryStore;
 import com.example.domain.session.SessionIds;
 import com.example.domain.session.SessionStore;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Optional;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -73,5 +75,29 @@ class ReservationLocksTest {
         order.verify(locker).lock(new LockKey(LockTarget.DEPARTURE, 2));
         order.verify(locker).lock(new LockKey(LockTarget.DEPARTURE, 3));
         verify(sessions, never()).lockForRequest(any());
+    }
+
+    @Test
+    @Tag("S-11-001/D-06007/7")
+    void paymentResultAttemptsEveryApplicableLockAndUsesOrderLockResult() {
+        var store = mock(ReservationEntryStore.class);
+        when(store.findMember(1)).thenReturn(Optional.of(new ReservationEntryStore.Member(
+            1, "山田", "太郎", "ヤマダ", "タロウ", LocalDate.of(1990, 1, 1), Gender.MALE,
+            "09012345678", "a@example.com", true)));
+        RowLocker locker = mock(RowLocker.class);
+        when(locker.lock(any())).thenAnswer(call ->
+            ((LockKey) call.getArgument(0)).target() == LockTarget.PAYMENT_ORDER);
+
+        assertThat(new ReservationLocks(locker).paymentResult(store, 1, 2, 3L, "order-1")).isTrue();
+        var order = inOrder(locker);
+        order.verify(locker).lock(new LockKey(LockTarget.MEMBER, 1));
+        order.verify(locker).lock(new LockKey(LockTarget.DEPARTURE, 2));
+        order.verify(locker).lock(new LockKey(LockTarget.HOLD, 3));
+        order.verify(locker).lock(new LockKey(LockTarget.PAYMENT_ORDER, "order-1"));
+
+        RowLocker failedOrder = mock(RowLocker.class);
+        assertThat(new ReservationLocks(failedOrder).paymentResult(store, 1, 2, null, "order-1")).isFalse();
+        verify(failedOrder, never()).lock(new LockKey(LockTarget.HOLD, 3));
+        verify(failedOrder).lock(new LockKey(LockTarget.PAYMENT_ORDER, "order-1"));
     }
 }

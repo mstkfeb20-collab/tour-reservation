@@ -57,6 +57,18 @@ final class ReservationLocks {
         return locks.lock(new LockKey(LockTarget.PAYMENT_ORDER, paymentOrderNo));
     }
 
+    boolean paymentResult(ReservationEntryStore store, long memberId, long departureId, Long holdId,
+                          String paymentOrderNo) {
+        if (store.findMember(memberId).isPresent()) {
+            locks.lock(new LockKey(LockTarget.MEMBER, memberId));
+        }
+        locks.lock(new LockKey(LockTarget.DEPARTURE, departureId));
+        if (holdId != null) {
+            locks.lock(new LockKey(LockTarget.HOLD, holdId));
+        }
+        return locks.lock(new LockKey(LockTarget.PAYMENT_ORDER, paymentOrderNo));
+    }
+
     Long availableAccount(ReservationEntryStore store) {
         for (long accountId : store.availableAccountIds()) {
             if (locks.lock(new LockKey(LockTarget.VIRTUAL_ACCOUNT, accountId)) && store.accountAvailable(accountId)) {
