@@ -4,6 +4,7 @@ import com.example.domain.lock.LockKey;
 import com.example.domain.lock.LockSession;
 import com.example.domain.lock.LockTarget;
 import com.example.domain.lock.RowLocker;
+import com.example.domain.reservation.ReservationEntryStore;
 
 final class ReservationLocks {
     private final LockSession locks;
@@ -31,5 +32,14 @@ final class ReservationLocks {
 
     boolean paymentOrder(String paymentOrderNo) {
         return locks.lock(new LockKey(LockTarget.PAYMENT_ORDER, paymentOrderNo));
+    }
+
+    Long availableAccount(ReservationEntryStore store) {
+        for (long accountId : store.availableAccountIds()) {
+            if (locks.lock(new LockKey(LockTarget.VIRTUAL_ACCOUNT, accountId)) && store.accountAvailable(accountId)) {
+                return accountId;
+            }
+        }
+        return null;
     }
 }
