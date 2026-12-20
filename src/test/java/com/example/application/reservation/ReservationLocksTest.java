@@ -17,6 +17,7 @@ import com.example.domain.session.SessionIds;
 import com.example.domain.session.SessionStore;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -99,5 +100,38 @@ class ReservationLocksTest {
         assertThat(new ReservationLocks(failedOrder).paymentResult(store, 1, 2, null, "order-1")).isFalse();
         verify(failedOrder, never()).lock(new LockKey(LockTarget.HOLD, 3));
         verify(failedOrder).lock(new LockKey(LockTarget.PAYMENT_ORDER, "order-1"));
+    }
+
+    @Test
+    @Tag("S-11-001/D-06007/7")
+    void paymentResultOmitsMissingMemberAndHold() {
+        var store = mock(ReservationEntryStore.class);
+        RowLocker locker = mock(RowLocker.class);
+        when(locker.lock(any())).thenReturn(true);
+
+        assertThat(new ReservationLocks(locker).paymentResult(store, 1, 2, null, "order-1")).isTrue();
+        var order = inOrder(locker);
+        order.verify(locker).lock(new LockKey(LockTarget.DEPARTURE, 2));
+        order.verify(locker).lock(new LockKey(LockTarget.PAYMENT_ORDER, "order-1"));
+        verify(locker, never()).lock(new LockKey(LockTarget.MEMBER, 1));
+        verify(locker, never()).lock(new LockKey(LockTarget.HOLD, 3));
+    }
+
+    @Test
+    @Tag("S-11-001/D-06007/10")
+    void accountSearchChecksAvailabilityOnlyAfterSuccessfulLock() {
+        var store = mock(ReservationEntryStore.class);
+        RowLocker locker = mock(RowLocker.class);
+        when(store.availableAccountIds()).thenReturn(List.of(1L, 2L));
+        when(locker.lock(new LockKey(LockTarget.VIRTUAL_ACCOUNT, 2))).thenReturn(true);
+        when(store.accountAvailable(2)).thenReturn(true);
+
+        assertThat(new ReservationLocks(locker).availableAccount(store)).isEqualTo(2L);
+        var order = inOrder(locker, store);
+        order.verify(store).availableAccountIds();
+        order.verify(locker).lock(new LockKey(LockTarget.VIRTUAL_ACCOUNT, 1));
+        order.verify(locker).lock(new LockKey(LockTarget.VIRTUAL_ACCOUNT, 2));
+        order.verify(store).accountAvailable(2);
+        verify(store, never()).accountAvailable(1);
     }
 }
