@@ -50,6 +50,8 @@ final class ReservationScreenCommon {
         return switch (reason) {
             case DEPARTURE_UNAVAILABLE, SEATS_UNAVAILABLE ->
                 MessageId.E_00003.text();
+            case BOOKING_CLOSED ->
+                MessageId.E_00015.text();
             case SESSION_EXPIRED, MEMBER_UNAVAILABLE ->
                 "セッションが切れました。ログインし直してください。";
             case REQUEST_ALREADY_USED, HOLD_UNAVAILABLE ->

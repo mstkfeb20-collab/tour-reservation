@@ -116,8 +116,11 @@ public final class ConfirmBankReservation {
             return rejected(ReservationConfirmationResult.Reason.SESSION_EXPIRED);
         }
         LocalDate today = BusinessTime.today(clock);
-        if (departure.status() == DepartureStatus.DEPARTURE_CANCELLED
-            || today.isAfter(parameters.bookingCutoff(departure.departureDate()))) {
+        if (today.isAfter(parameters.bookingCutoff(departure.departureDate()))) {
+            releaseHold(hold, actor);
+            return rejected(ReservationConfirmationResult.Reason.BOOKING_CLOSED);
+        }
+        if (departure.status() == DepartureStatus.DEPARTURE_CANCELLED) {
             releaseHold(hold, actor);
             return rejected(ReservationConfirmationResult.Reason.DEPARTURE_UNAVAILABLE);
         }

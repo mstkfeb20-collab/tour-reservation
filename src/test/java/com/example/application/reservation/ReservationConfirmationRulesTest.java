@@ -246,6 +246,17 @@ class ReservationConfirmationRulesTest {
     }
 
     @Test
+    @DisplayName("受付期限を過ぎた振込予約は仮押さえを解放する")
+    void expiredBookingTakesPriorityOverBankTransferEligibility() {
+        Fixture f = new Fixture();
+        f.departure(TODAY.plusDays(PARAMETERS.bookingDaysBeforeDeparture() - 1), DepartureStatus.RECRUITING);
+        when(f.store.releaseHoldAndRestoreSeats(3, 2, 1, "member:1")).thenReturn(true);
+        assertThat(f.confirm()).isEqualTo(rejected(ReservationConfirmationResult.Reason.BOOKING_CLOSED));
+        verify(f.store).releaseHoldAndRestoreSeats(3, 2, 1, "member:1");
+        verify(f.store, never()).availableAccountIds();
+    }
+
+    @Test
     @Tag("S-22-006/D-06003/3")
     @DisplayName("出発日が消失または催行中止なら成立させない")
     void confirmsDepartureStillExistsAndIsNotCancelled() {
