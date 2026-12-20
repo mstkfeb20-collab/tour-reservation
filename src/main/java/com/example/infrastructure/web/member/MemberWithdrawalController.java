@@ -10,6 +10,7 @@ import com.example.infrastructure.web.VisitorSession;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.List;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -28,12 +29,18 @@ public class MemberWithdrawalController {
     private final MemberWithdrawal withdrawal;
     private final ReceptionTokens receptionTokens;
     private final VisitorSession visitors;
+    private final int departureRetentionYears;
 
     public MemberWithdrawalController(MemberWithdrawal withdrawal, ReceptionTokens receptionTokens,
-                                      VisitorSession visitors) {
+                                      VisitorSession visitors,
+                                      @Value("${app.retention.departure-years}") int departureRetentionYears) {
+        if (departureRetentionYears < 1) {
+            throw new IllegalArgumentException("departure retention must be positive");
+        }
         this.withdrawal = withdrawal;
         this.receptionTokens = receptionTokens;
         this.visitors = visitors;
+        this.departureRetentionYears = departureRetentionYears;
     }
 
     @GetMapping(WITHDRAWAL_PATH)
@@ -85,6 +92,7 @@ public class MemberWithdrawalController {
     public String complete(HttpServletResponse response, Model model) {
         noStore(response);
         model.addAttribute("loggedIn", false);
+        model.addAttribute("departureRetentionYears", departureRetentionYears);
         return VIEW_COMPLETE;
     }
 
@@ -92,6 +100,7 @@ public class MemberWithdrawalController {
                              List<Reservation> reservations, String error, HttpServletResponse response) {
         noStore(response);
         model.addAttribute("loggedIn", true);
+        model.addAttribute("departureRetentionYears", departureRetentionYears);
         model.addAttribute("memberName", memberName);
         model.addAttribute("blockingReservations", reservations);
         model.addAttribute("hasBlockingReservations", !reservations.isEmpty());

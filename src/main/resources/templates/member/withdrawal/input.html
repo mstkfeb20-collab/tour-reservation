@@ -5,7 +5,7 @@
 <header th:replace="~{fragments/common :: authenticated-header}"></header>
 <main>
   <h1>退会の確認</h1>
-  <p>退会すると会員情報は削除されます。予約・参加者等は出発日から7年間保管され、退会後の削除要求には対応しません。</p>
+  <p th:text="|退会すると会員情報は削除されます。予約・参加者等は出発日から${departureRetentionYears}年間保管され、退会後の削除要求には対応しません。|">退会すると会員情報は削除されます。</p>
   <p>会員名：<span th:text="${memberName}">山田 太郎</span></p>
   <div th:if="${errorMessage != null}" class="error" role="alert" th:text="${errorMessage}">入力内容を確認してください。</div>
   <section th:if="${hasBlockingReservations}">

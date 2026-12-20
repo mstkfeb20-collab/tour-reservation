@@ -9,7 +9,7 @@ import java.time.Instant;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
- * job_execution の実行記録の保持期間切れの削除（S-20-001/D-05009/14）。完了から1年を過ぎた正常終了の実行記録と、
+ * job_execution の実行記録の保持期間切れの削除（S-20-001/D-05009/14）。保持期間を過ぎた正常終了の実行記録と、
  * それより前の回の記録だけを消す。未解決（実行中・要確認・一時障害・異常）の記録と、実行権の行は消さない。
  */
 public final class JobExecutionPurgeTarget implements PurgeTarget {
@@ -20,14 +20,19 @@ public final class JobExecutionPurgeTarget implements PurgeTarget {
     }
 
     private final JdbcTemplate jdbc;
+    private final int retentionYears;
 
-    public JobExecutionPurgeTarget(JdbcTemplate jdbc) {
+    public JobExecutionPurgeTarget(JdbcTemplate jdbc, int retentionYears) {
+        if (retentionYears < 1) {
+            throw new IllegalArgumentException("job execution retention must be positive");
+        }
         this.jdbc = jdbc;
+        this.retentionYears = retentionYears;
     }
 
     @Override
     public int purge(Instant asOf, int limit) {
-        Instant threshold = asOf.atZone(BusinessTime.JST).minusYears(1).toInstant();
+        Instant threshold = asOf.atZone(BusinessTime.JST).minusYears(retentionYears).toInstant();
         return jdbc.update(
             "DELETE FROM job_execution WHERE job_execution_id IN ("
                 + "SELECT r.job_execution_id FROM job_execution r WHERE r.row_kind = ? AND EXISTS ("
