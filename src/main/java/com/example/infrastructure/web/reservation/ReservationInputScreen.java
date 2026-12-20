@@ -29,7 +29,7 @@ final class ReservationInputScreen {
         model.addAttribute("formValues", values);
         model.addAttribute("fieldErrors", fieldErrors);
         List<String> summary = fieldErrors.entrySet().stream()
-            .map(error -> screenCommon.errorLabel(error.getKey()) + "：" + error.getValue()).toList();
+            .map(error -> errorLabel(error.getKey()) + "：" + error.getValue()).toList();
         model.addAttribute("errorHeadline", "入力内容にエラーが" + summary.size() + "件あります。");
         model.addAttribute("errorSummary", summary);
         model.addAttribute("csrfToken", visitors.csrfToken(visitor));
@@ -59,6 +59,18 @@ final class ReservationInputScreen {
             slots.add(new ParticipantSlot(order++, type, false));
         }
         return order;
+    }
+
+    private static String errorLabel(String field) {
+        if (field.startsWith("participants[")) {
+            return "参加者情報";
+        }
+        return switch (field) {
+            case "contactPhone" -> "電話番号";
+            case "contactEmail" -> "メールアドレス";
+            case "paymentMethod" -> "支払方法";
+            default -> "入力内容";
+        };
     }
 
     public record ParticipantSlot(int order, ParticipantType type, boolean member) {
