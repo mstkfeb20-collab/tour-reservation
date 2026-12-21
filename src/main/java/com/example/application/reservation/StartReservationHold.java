@@ -20,6 +20,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Objects;
 import com.example.application.log.AppLogger;
 
 public final class StartReservationHold {
@@ -39,12 +40,6 @@ public final class StartReservationHold {
 
     public StartReservationHold(ReservationEntryStore store, SessionStore sessions, TransactionBoundary tx,
                                 RowLocker locker, ReceptionTokens receptionTokens, ReservationParameters parameters,
-                                BankCalendar bankCalendar, Clock clock) {
-        this(store, sessions, tx, locker, receptionTokens, parameters, bankCalendar, clock, null);
-    }
-
-    public StartReservationHold(ReservationEntryStore store, SessionStore sessions, TransactionBoundary tx,
-                                RowLocker locker, ReceptionTokens receptionTokens, ReservationParameters parameters,
                                 BankCalendar bankCalendar, Clock clock, AppLogger appLogger) {
         this.store = store;
         this.sessions = sessions;
@@ -54,7 +49,7 @@ public final class StartReservationHold {
         this.parameters = parameters;
         this.bankCalendar = bankCalendar;
         this.clock = clock;
-        this.view = new ReservationEntryView(store, parameters, bankCalendar, clock, appLogger);
+        this.view = new ReservationEntryView(store, parameters, bankCalendar, clock, Objects.requireNonNull(appLogger));
     }
 
     public ReservationEntryResult start(String sessionId, long memberId, long departureId,
@@ -152,11 +147,14 @@ public final class StartReservationHold {
                     departureId);
             }
             var currentHold = store.findActiveHold(memberId).orElse(null);
+            if (currentHold != null && !ReservationHold.from(currentHold.inPayment()).canRelease()) {
+                return new ReservationEntryResult.Rejected(
+                    ReservationEntryResult.Reason.PAYMENT_IN_PROGRESS, departureId);
+            }
             if (currentHold == null || currentHold.reservationHoldId() != existingHold.reservationHoldId()
-                || !ReservationHold.from(currentHold.inPayment()).canRelease()
-                || !store.releaseHold(existingHold.reservationHoldId(), ACTOR_PREFIX + memberId)
-                || !store.restoreSeats(existingHold.departureId(),
-                    existingHold.adultSeats() + existingHold.childSeats(), ACTOR_PREFIX + memberId)) {
+                || !store.releaseHold(currentHold.reservationHoldId(), ACTOR_PREFIX + memberId)
+                || !store.restoreSeats(currentHold.departureId(),
+                    currentHold.adultSeats() + currentHold.childSeats(), ACTOR_PREFIX + memberId)) {
                 throw new ReplacementFailed(ReservationEntryResult.Reason.MEMBER_HOLD_EXISTS);
             }
         }

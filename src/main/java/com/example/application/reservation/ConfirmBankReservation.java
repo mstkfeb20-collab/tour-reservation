@@ -29,6 +29,8 @@ import java.time.LocalDate;
 import java.util.List;
 import com.example.application.log.AppLogger;
 import com.example.domain.log.MonitoredEvent;
+import java.util.Objects;
+import org.slf4j.MDC;
 
 public final class ConfirmBankReservation {
     private static final String ACTOR_PREFIX = "member:";
@@ -45,12 +47,6 @@ public final class ConfirmBankReservation {
 
     public ConfirmBankReservation(ReservationEntryStore store, SessionStore sessions, OutboundRequests outbound,
                                   RowLocker locker, ReceptionTokens receptionTokens,
-                                  ReservationParameters parameters, BankCalendar bankCalendar, Clock clock) {
-        this(store, sessions, outbound, locker, receptionTokens, parameters, bankCalendar, clock, null);
-    }
-
-    public ConfirmBankReservation(ReservationEntryStore store, SessionStore sessions, OutboundRequests outbound,
-                                  RowLocker locker, ReceptionTokens receptionTokens,
                                   ReservationParameters parameters, BankCalendar bankCalendar, Clock clock,
                                   AppLogger appLogger) {
         this.store = store;
@@ -61,7 +57,7 @@ public final class ConfirmBankReservation {
         this.parameters = parameters;
         this.bankCalendar = bankCalendar;
         this.clock = clock;
-        this.appLogger = appLogger;
+        this.appLogger = Objects.requireNonNull(appLogger);
     }
 
     public ReservationConfirmationResult confirmBankTransfer(String sessionId, long memberId,
@@ -131,6 +127,9 @@ public final class ConfirmBankReservation {
             releaseHold(hold, actor);
             return rejected(ReservationConfirmationResult.Reason.BOOKING_CLOSED);
         }
+        if (today.isAfter(parameters.bankTransferCutoff(departure.departureDate()))) {
+            return transferUnavailable(MessageId.E_00011.id());
+        }
         if (departure.status() == DepartureStatus.DEPARTURE_CANCELLED) {
             releaseHold(hold, actor);
             return rejected(ReservationConfirmationResult.Reason.DEPARTURE_UNAVAILABLE);
@@ -140,13 +139,11 @@ public final class ConfirmBankReservation {
         }
         LocalDate paymentDueDate = parameters.paymentDeadline(today, departure.departureDate(), bankCalendar);
         boolean calendarMissing = parameters.calendarMissing(today, departure.departureDate(), bankCalendar);
-        if (calendarMissing && appLogger != null) {
-            appLogger.monitored(MonitoredEvent.BANK_CALENDAR_MISSING, "-", "S-22-006",
+        if (calendarMissing) {
+            appLogger.monitored(MonitoredEvent.BANK_CALENDAR_MISSING, MDC.get("correlationId"), "S-22-006",
                 "result=E-00014", null);
         }
-        var terms = ReservationConfirmationTerms.evaluate(today, paymentDueDate,
-            !today.isAfter(parameters.bankTransferCutoff(departure.departureDate())),
-            calendarMissing, true);
+        var terms = ReservationConfirmationTerms.evaluate(today, paymentDueDate, true, calendarMissing, true);
         if (terms != ReservationConfirmationTerms.AVAILABLE) {
             return transferUnavailable(transferError(terms));
         }

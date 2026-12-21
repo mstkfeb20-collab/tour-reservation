@@ -98,7 +98,7 @@ public final class PrepareCardReservation {
         }
         var departure = store.findDeparture(hold.departureId()).orElse(null);
         LocalDate today = BusinessTime.today(clock);
-        if (departure == null || departure.status() == DepartureStatus.DEPARTURE_CANCELLED) {
+        if (departure == null) {
             return Prepared.rejected(ReservationConfirmationResult.Reason.DEPARTURE_UNAVAILABLE);
         }
         if (today.isAfter(parameters.bookingCutoff(departure.departureDate()))) {
@@ -107,6 +107,9 @@ public final class PrepareCardReservation {
                 throw new IllegalStateException("仮押さえの解放と残席の復元を一括実行できませんでした");
             }
             return Prepared.rejected(ReservationConfirmationResult.Reason.BOOKING_CLOSED);
+        }
+        if (departure.status() == DepartureStatus.DEPARTURE_CANCELLED) {
+            return Prepared.rejected(ReservationConfirmationResult.Reason.DEPARTURE_UNAVAILABLE);
         }
         if (!bookingMatchesMemberAndDeparture(booking, member, departure)) {
             return Prepared.rejected(ReservationConfirmationResult.Reason.INVALID_REQUEST);
@@ -134,7 +137,7 @@ public final class PrepareCardReservation {
         String orderNo = UUID.randomUUID().toString();
         var order = new CardPaymentOrderStore.Order(orderNo, operationKey, hold.reservationHoldId(), null,
             price.yen(), PaymentOrderStatus.PENDING, null,
-            snapshotCodec.encode(new CardReservationSnapshot(memberId, booking, clock.instant())), null);
+            snapshotCodec.encode(new CardReservationSnapshot(memberId, booking)), null);
         if (!paymentOrders.create(order, actor)) {
             throw new IllegalStateException("決済注文を保存できませんでした");
         }

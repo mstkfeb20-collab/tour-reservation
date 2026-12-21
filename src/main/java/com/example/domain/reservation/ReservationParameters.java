@@ -65,8 +65,38 @@ public record ReservationParameters(
         Objects.requireNonNull(reservationDate);
         Objects.requireNonNull(departureDate);
         Objects.requireNonNull(calendar);
-        LocalDate deadline = paymentDeadline(reservationDate, departureDate, calendar);
-        return !calendar.isCalendarAvailable(deadline);
+        LocalDate ordinaryDeadline = reservationDate.plusDays(paymentDueDaysAfterReservation);
+        LocalDate departureDeadline = daysBefore(departureDate, paymentDueDaysBeforeDeparture);
+        if (!calendar.isCalendarAvailable(ordinaryDeadline)
+            || !calendar.isCalendarAvailable(departureDeadline)
+            || !calendarAvailableForPreviousOrSame(departureDecisionDate(departureDate), calendar)) {
+            return true;
+        }
+
+        LocalDate lastJ110Date = calendar.previousOrSame(departureDecisionDate(departureDate));
+        LocalDate latestReceiptDate = lastJ110Date.minusDays(1);
+        LocalDate deadline = ordinaryDeadline.isBefore(departureDeadline) ? ordinaryDeadline : departureDeadline;
+        if (latestReceiptDate.isBefore(deadline)) {
+            deadline = latestReceiptDate;
+        }
+        return !calendarAvailableForPreviousOrSame(deadline, calendar);
+    }
+
+    private static boolean calendarAvailableForPreviousOrSame(LocalDate date, BankCalendar calendar) {
+        int checkedYear = Integer.MIN_VALUE;
+        LocalDate candidate = date;
+        while (true) {
+            if (candidate.getYear() != checkedYear) {
+                if (!calendar.isCalendarAvailable(candidate)) {
+                    return false;
+                }
+                checkedYear = candidate.getYear();
+            }
+            if (calendar.isBusinessDay(candidate)) {
+                return true;
+            }
+            candidate = candidate.minusDays(1);
+        }
     }
 
     private static LocalDate daysBefore(LocalDate date, int days) {

@@ -14,6 +14,8 @@ import com.example.domain.log.MonitoredEvent;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Objects;
+import org.slf4j.MDC;
 
 final class ReservationEntryView {
     private final ReservationEntryStore store;
@@ -23,31 +25,32 @@ final class ReservationEntryView {
     private final AppLogger appLogger;
 
     ReservationEntryView(ReservationEntryStore store, ReservationParameters parameters,
-                         BankCalendar bankCalendar, Clock clock) {
-        this(store, parameters, bankCalendar, clock, null);
-    }
-
-    ReservationEntryView(ReservationEntryStore store, ReservationParameters parameters,
                          BankCalendar bankCalendar, Clock clock, AppLogger appLogger) {
         this.store = store;
         this.parameters = parameters;
         this.bankCalendar = bankCalendar;
         this.clock = clock;
-        this.appLogger = appLogger;
+        this.appLogger = Objects.requireNonNull(appLogger);
     }
 
     ReservationEntryResult.Started started(long holdId, Instant expiresAt, ReservationEntryStore.Member member,
                                            ParticipantType memberType, ReservationEntryStore.Departure departure,
                                            ReservationParty party, ReservationPrice price) {
         LocalDate today = BusinessTime.today(clock);
-        LocalDate deadline = parameters.paymentDeadline(today, departure.departureDate(), bankCalendar);
         boolean withinPeriod = !today.isAfter(parameters.bankTransferCutoff(departure.departureDate()));
-        boolean calendarMissing = parameters.calendarMissing(today, departure.departureDate(), bankCalendar);
-        if (calendarMissing && appLogger != null) {
-            appLogger.monitored(MonitoredEvent.BANK_CALENDAR_MISSING, "-", "S-22-006",
-                "result=E-00014", null);
+        LocalDate deadline = null;
+        ReservationConfirmationTerms terms;
+        if (!withinPeriod) {
+            terms = ReservationConfirmationTerms.SELECTION_CLOSED;
+        } else {
+            deadline = parameters.paymentDeadline(today, departure.departureDate(), bankCalendar);
+            boolean calendarMissing = parameters.calendarMissing(today, departure.departureDate(), bankCalendar);
+            if (calendarMissing) {
+                appLogger.monitored(MonitoredEvent.BANK_CALENDAR_MISSING, MDC.get("correlationId"), "S-22-006",
+                    "result=E-00014", null);
+            }
+            terms = ReservationConfirmationTerms.evaluate(today, deadline, true, calendarMissing, false);
         }
-        var terms = ReservationConfirmationTerms.evaluate(today, deadline, withinPeriod, calendarMissing, false);
         // 期限の判定に通った場合だけ口座数を問い合わせる。
         if (terms == ReservationConfirmationTerms.NO_ACCOUNT && store.availableAccountCount() > 0) {
             terms = ReservationConfirmationTerms.AVAILABLE;

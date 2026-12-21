@@ -1,6 +1,8 @@
 package com.example.application.reservation;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -8,10 +10,14 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.example.application.FakeTransactionBoundary;
+import com.example.application.log.AppLogger;
+import com.example.application.log.LogSink;
 import com.example.application.session.ReceptionTokens;
 import com.example.domain.code.DepartureStatus;
 import com.example.domain.code.Gender;
@@ -21,6 +27,8 @@ import com.example.domain.code.TourType;
 import com.example.domain.lock.LockKey;
 import com.example.domain.lock.LockTarget;
 import com.example.domain.lock.RowLocker;
+import com.example.domain.log.LogLevel;
+import com.example.domain.log.MonitoredEvent;
 import com.example.domain.reservation.CardPaymentGateway;
 import com.example.domain.reservation.CardPaymentOrderStore;
 import com.example.domain.reservation.ReservationContact;
@@ -40,6 +48,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.slf4j.MDC;
 
 @Tag("REQ-22006")
 @DisplayName("振込予約確定の再判定")
@@ -341,10 +350,61 @@ class ReservationConfirmationRulesTest {
         BankCalendar holidays = new BankCalendar(d ->
             d.equals(LocalDate.of(d.getYear(), 1, 1)) || !d.isBefore(TODAY.minusDays(10)));
         ConfirmBankReservation bank = new ConfirmBankReservation(f.store, f.sessions, null, f.locker,
-            new ReceptionTokens(f.tokens, f.tx), PARAMETERS, holidays, Clock.fixed(NOW, ZoneId.of("Asia/Tokyo")));
+            new ReceptionTokens(f.tokens, f.tx), PARAMETERS, holidays, Clock.fixed(NOW, ZoneId.of("Asia/Tokyo")),
+            new AppLogger((level, line) -> { }, Clock.fixed(NOW, ZoneId.of("UTC"))));
         assertThat(bank.confirmBankTransfer(SESSION, 1, f.booking(TODAY), TOKEN))
             .isEqualTo(new ReservationConfirmationResult.TransferUnavailable("E-00012"));
         verify(f.store, never()).releaseHoldAndRestoreSeats(anyLong(), anyLong(), anyInt(), anyString());
+    }
+
+    @Test
+    @Tag("S-26-006/D-15001/11")
+    void closedTransferSelectionDoesNotCheckCalendarOrNotify() {
+        Fixture f = new Fixture();
+        BankCalendar calendar = new BankCalendar(date -> {
+            throw new AssertionError("selection-closed dates must not consult the bank calendar");
+        });
+        LogSink sink = mock(LogSink.class);
+        AppLogger logger = new AppLogger(sink, Clock.fixed(NOW, ZoneId.of("UTC")));
+        f.departure(TODAY.plusDays(20), DepartureStatus.RECRUITING);
+        ConfirmBankReservation bank = new ConfirmBankReservation(f.store, f.sessions, null, f.locker,
+            new ReceptionTokens(f.tokens, f.tx), PARAMETERS, calendar, Clock.fixed(NOW, ZoneId.of("Asia/Tokyo")),
+            logger);
+
+        assertThat(bank.confirmBankTransfer(SESSION, 1,
+            f.booking(PARAMETERS.paymentDeadline(TODAY, DEPARTURE, CALENDAR)), TOKEN))
+            .isEqualTo(new ReservationConfirmationResult.TransferUnavailable("E-00011"));
+        verifyNoInteractions(sink);
+    }
+
+    @Test
+    @Tag("S-26-006/D-15001/18")
+    void missingDeadlineCalendarLogsOnceWithRequestCorrelationId() {
+        Fixture f = new Fixture();
+        LocalDate reservationDate = LocalDate.of(2027, 12, 26);
+        LocalDate departureDate = LocalDate.of(2028, 1, 17);
+        BankCalendar calendar = new BankCalendar(date -> date.equals(LocalDate.of(2027, 1, 1)));
+        LogSink sink = mock(LogSink.class);
+        AppLogger logger = new AppLogger(sink, Clock.fixed(NOW, ZoneId.of("UTC")));
+        Clock clock = Clock.fixed(Instant.parse("2027-12-26T03:00:00Z"), ZoneId.of("Asia/Tokyo"));
+        f.departure(departureDate, DepartureStatus.RECRUITING);
+        ConfirmBankReservation bank = new ConfirmBankReservation(f.store, f.sessions, null, f.locker,
+            new ReceptionTokens(f.tokens, f.tx), PARAMETERS, calendar, clock, logger);
+
+        MDC.put("correlationId", "request-456");
+        try {
+            assertThat(bank.confirmBankTransfer(SESSION, 1,
+                f.booking(PARAMETERS.paymentDeadline(reservationDate, departureDate, calendar)), TOKEN))
+                .isEqualTo(new ReservationConfirmationResult.TransferUnavailable("E-00014"));
+        } finally {
+            MDC.remove("correlationId");
+        }
+
+        verify(sink, times(1)).write(eq(LogLevel.WARN), argThat(line ->
+            line.contains("eventId=" + MonitoredEvent.BANK_CALENDAR_MISSING)
+                && line.contains("correlationId=request-456")
+                && line.contains("functionId=S-22-006")
+                && line.contains("result=result=E-00014")));
     }
 
     @Test
@@ -428,7 +488,8 @@ class ReservationConfirmationRulesTest {
         final RowLocker locker = mock(RowLocker.class);
         final FakeTransactionBoundary tx = new FakeTransactionBoundary();
         final ConfirmBankReservation bank = new ConfirmBankReservation(store, sessions, null, locker,
-            new ReceptionTokens(tokens, tx), PARAMETERS, CALENDAR, Clock.fixed(NOW, ZoneId.of("Asia/Tokyo")));
+            new ReceptionTokens(tokens, tx), PARAMETERS, CALENDAR, Clock.fixed(NOW, ZoneId.of("Asia/Tokyo")),
+            new AppLogger((level, line) -> { }, Clock.fixed(NOW, ZoneId.of("UTC"))));
         final CancelReservationHold cancel = new CancelReservationHold(
             store, sessions, locker, new ReceptionTokens(tokens, tx));
 

@@ -22,11 +22,6 @@ public final class ResumeReservationEntry {
     private final ReservationEntryView view;
 
     public ResumeReservationEntry(ReservationEntryStore store, TransactionBoundary tx, Clock clock,
-                                  ReservationParameters parameters, BankCalendar calendar) {
-        this(store, tx, clock, parameters, calendar, null);
-    }
-
-    public ResumeReservationEntry(ReservationEntryStore store, TransactionBoundary tx, Clock clock,
                                   ReservationParameters parameters, BankCalendar calendar, AppLogger appLogger) {
         this.store = store;
         this.tx = tx;
