@@ -135,7 +135,7 @@ public final class ReservationConfirmationController {
         }
         if (result instanceof ReservationConfirmationResult.TransferUnavailable unavailable) {
             Confirmation current = new Confirmation(confirmation.reservation(), confirmation.participants(),
-                confirmation.contact(), confirmation.paymentMethod(), confirmation.reservation().paymentDeadline());
+                confirmation.contact(), confirmation.paymentMethod(), confirmation.confirmedPaymentDeadline());
             return confirmationScreen.showConfirmation(model, response, visitor, current, null,
                 screenCommon.bankTransferMessage(unavailable.messageId()), null,
                 receptionTokens.issue(visitor.sessionId(), ReservationActions.CARD),
