@@ -63,8 +63,8 @@ public record CancellationRates(
             "出発日の" + (twentyPercentFromDays - 1) + "〜" + thirtyPercentFromDays
                 + "日前：旅行代金の" + percentage(thirtyPercent) + "%",
             "出発日の" + fortyPercentDayLabel + "：旅行代金の" + percentage(fortyPercent) + "%",
-            "出発日当日：旅行代金の" + percentage(fiftyPercent) + "%",
-            "出発後：旅行代金の" + percentage(full) + "%");
+            "出発日当日の規定の出発時刻より前：旅行代金の" + percentage(fiftyPercent) + "%",
+            "規定の出発時刻以降・無連絡の不参加：旅行代金の" + percentage(full) + "%");
     }
 
     private static String percentage(BigDecimal rate) {
