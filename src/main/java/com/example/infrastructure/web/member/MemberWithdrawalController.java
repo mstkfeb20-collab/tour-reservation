@@ -1,5 +1,7 @@
 package com.example.infrastructure.web.member;
 
+import static com.example.infrastructure.web.CacheHeaders.noStore;
+
 import com.example.application.member.MemberWithdrawal;
 import com.example.application.member.MemberWithdrawalResult;
 import com.example.application.session.ReceptionTokens;
@@ -110,9 +112,5 @@ public class MemberWithdrawalController {
             receptionTokens.issue(current.sessionId(), SessionEndReason.LOGOUT.code()));
         model.addAttribute("receiptToken", receptionTokens.issue(current.sessionId(), WITHDRAWAL_ACTION));
         return VIEW_INPUT;
-    }
-
-    private static void noStore(HttpServletResponse response) {
-        response.setHeader("Cache-Control", "no-store");
     }
 }

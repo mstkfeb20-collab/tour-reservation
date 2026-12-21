@@ -1,5 +1,7 @@
 package com.example.infrastructure.web.tour;
 
+import static com.example.infrastructure.web.CacheHeaders.noStore;
+
 import com.example.application.session.ReceptionTokens;
 import com.example.application.reservation.ReservationActions;
 import com.example.application.tour.TourSearch;
@@ -198,9 +200,5 @@ public class TourController {
             case "page" -> "ページ";
             default -> field;
         };
-    }
-
-    private static void noStore(HttpServletResponse response) {
-        response.setHeader("Cache-Control", "no-store");
     }
 }
