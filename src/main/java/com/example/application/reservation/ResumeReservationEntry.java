@@ -12,6 +12,7 @@ import com.example.domain.time.BankCalendar;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Clock;
+import com.example.application.log.AppLogger;
 
 public final class ResumeReservationEntry {
     private final ReservationEntryStore store;
@@ -21,12 +22,12 @@ public final class ResumeReservationEntry {
     private final ReservationEntryView view;
 
     public ResumeReservationEntry(ReservationEntryStore store, TransactionBoundary tx, Clock clock,
-                                  ReservationParameters parameters, BankCalendar calendar) {
+                                  ReservationParameters parameters, BankCalendar calendar, AppLogger appLogger) {
         this.store = store;
         this.tx = tx;
         this.clock = clock;
         this.parameters = parameters;
-        this.view = new ReservationEntryView(store, parameters, calendar, clock);
+        this.view = new ReservationEntryView(store, parameters, calendar, clock, appLogger);
     }
 
     public ReservationEntryResult resume(String sessionId, long memberId, int infants) {

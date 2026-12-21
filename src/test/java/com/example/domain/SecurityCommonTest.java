@@ -54,8 +54,8 @@ class SecurityCommonTest {
     @DisplayName("メッセージIDは種別接頭辞と5桁の連番で、重複しない")
     void messageIdFormat() {
         assertThat(MessageId.values()).extracting(MessageId::id).allMatch(id -> MessageId.FORMAT.matcher(id).matches());
-        assertThat(new HashSet<>(Arrays.stream(MessageId.values()).map(MessageId::id).toList())).hasSize(13);
-        assertThat(new HashSet<>(Arrays.stream(MessageId.values()).map(MessageId::text).toList())).hasSize(13);
+        assertThat(new HashSet<>(Arrays.stream(MessageId.values()).map(MessageId::id).toList())).hasSize(16);
+        assertThat(new HashSet<>(Arrays.stream(MessageId.values()).map(MessageId::text).toList())).hasSize(16);
         assertThat(MessageId.S_00001.isSystemError()).isTrue();
         assertThat(MessageId.E_00001.isSystemError()).isFalse();
     }
@@ -289,6 +289,6 @@ class SecurityCommonTest {
 
         assertThat(lines.get(0)).startsWith("WARN|").contains("eventId=AUTH_FAILURE");
         assertThat(lines.get(1)).startsWith("ERROR|").contains("eventId=JOB_ABNORMAL");
-        assertThat(MonitoredEvent.values()).hasSize(5);
+        assertThat(MonitoredEvent.values()).hasSize(6);
     }
 }

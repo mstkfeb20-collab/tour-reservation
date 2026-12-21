@@ -128,6 +128,19 @@ class ReservationParametersTest {
     }
 
     @Test
+    @Tag("S-26-006/D-15001/18")
+    @DisplayName("暦のない催行判定年を期限候補がまたぐ場合は振込不可にする")
+    void detectsMissingCalendarInIntermediateDeadlineYear() {
+        LocalDate reservationDate = LocalDate.of(2027, 12, 26);
+        LocalDate departureDate = LocalDate.of(2028, 1, 17);
+        BankCalendar calendar = new BankCalendar(date -> date.equals(LocalDate.of(2027, 1, 1)));
+
+        assertThat(parameters.paymentDeadline(reservationDate, departureDate, calendar))
+            .isEqualTo(LocalDate.of(2027, 12, 31));
+        assertThat(parameters.calendarMissing(reservationDate, departureDate, calendar)).isTrue();
+    }
+
+    @Test
     @Tag("S-26-006/D-15001/14")
     @DisplayName("振込確定時の日付をオンラインClockのJST日付で判定する")
     void usesJstClockDateForTransferAvailability() {

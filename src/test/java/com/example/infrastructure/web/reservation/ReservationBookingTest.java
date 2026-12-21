@@ -68,6 +68,26 @@ class ReservationBookingTest extends ReservationConfirmationTestSupport {
     }
 
     @Test
+    @Tag("S-26-006/D-15001/19")
+    @DisplayName("予約成立時の代表者情報を記録し、会員情報の変更後も保つ")
+    void preservesRepresentativeAtBooking() throws Exception {
+        ReservationFlow flow = confirmation(PaymentMethod.BANK_TRANSFER, true);
+        MvcResult booking = complete(flow, true);
+        assertThat(booking.getResponse().getStatus()).isEqualTo(302);
+        String location = booking.getResponse().getHeader("Location");
+        String reservationNo = location.substring(location.lastIndexOf('/') + 1);
+        jdbc.update("UPDATE member SET last_name = ?, postal_code = ?, address = ? WHERE member_id = ?",
+            "佐藤", "1000001", "千代田区", flow.memberId());
+        var saved = jdbc.queryForMap("""
+            SELECT representative_name, representative_postal_code, representative_address
+              FROM reservation WHERE reservation_no = ?
+            """, reservationNo);
+        assertThat(saved.get("representative_name")).isEqualTo("山田太郎");
+        assertThat(saved.get("representative_postal_code")).isEqualTo("1500001");
+        assertThat(saved.get("representative_address")).isEqualTo("東京都");
+    }
+
+    @Test
     @Tag("S-26-006/D-15001/1")
     @Tag("S-26-006/D-15001/3")
     @Tag("S-26-006/D-15003/5")

@@ -6,6 +6,7 @@ public enum MonitoredEvent {
     EXTERNAL_IF_CONSECUTIVE_FAILURE("外部IF連続失敗", LogLevel.ERROR),
     JOB_ABNORMAL("ジョブ異常", LogLevel.ERROR),
     DEPOSIT_MISMATCH("取込不一致", LogLevel.WARN),
+    BANK_CALENDAR_MISSING("銀行休業日暦の未投入", LogLevel.WARN),
     RESPONSE_TIME_EXCEEDED("応答時間超過", LogLevel.WARN);
 
     private final String label;

@@ -12,6 +12,13 @@
     <input type="hidden" name="paymentOrderNo" th:value="${paymentOrderNo}">
     <button type="submit">決済結果を確認する</button>
   </form>
+  <form method="post" action="/reservations/cancel" th:if="${reservationHoldId}"
+        th:action="@{/reservations/cancel}">
+    <input type="hidden" name="_csrf" th:value="${csrfToken}">
+    <input type="hidden" name="_receiptToken" th:value="${cancelReceiptToken}">
+    <input type="hidden" name="reservationHoldId" th:value="${reservationHoldId}">
+    <button type="submit">予約をやめる</button>
+  </form>
 </main>
 </body>
 </html>

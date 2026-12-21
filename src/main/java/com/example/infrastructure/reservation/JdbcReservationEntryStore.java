@@ -115,14 +115,17 @@ public final class JdbcReservationEntryStore implements ReservationEntryStore, C
         return jdbc.query("""
             INSERT INTO reservation (reservation_no, member_id, departure_id, adult_count, child_count, infant_count,
                                      total_price, contact_phone, contact_email, payment_method, payment_due_date,
+                                     representative_name, representative_postal_code, representative_address,
                                      created_by, updated_by)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            SELECT ?, member_id, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+                   last_name || first_name, postal_code, address, ?, ?
+              FROM member WHERE member_id = ?
             ON CONFLICT ON CONSTRAINT uq_reservation_no DO NOTHING
             RETURNING reservation_id, reservation_no
             """, (rs, row) -> new Reservation(rs.getLong("reservation_id"), rs.getString("reservation_no").trim()),
-            reservationNo, memberId, departureId, party.adults(), party.children(), party.infants(), totalPrice,
+            reservationNo, departureId, party.adults(), party.children(), party.infants(), totalPrice,
             contact.phone(), contact.email(), paymentMethod.code(),
-            paymentDueDate == null ? null : Date.valueOf(paymentDueDate), actor, actor)
+            paymentDueDate == null ? null : Date.valueOf(paymentDueDate), actor, actor, memberId)
             .stream().findFirst();
     }
 

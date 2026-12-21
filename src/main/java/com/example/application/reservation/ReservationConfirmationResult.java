@@ -31,7 +31,9 @@ public sealed interface ReservationConfirmationResult {
         MEMBER_UNAVAILABLE,
         SESSION_EXPIRED,
         HOLD_UNAVAILABLE,
+        PAYMENT_IN_PROGRESS,
         DEPARTURE_UNAVAILABLE,
+        BOOKING_CLOSED,
         SEATS_UNAVAILABLE,
         REQUEST_ALREADY_USED,
         RESERVATION_NUMBER_UNAVAILABLE

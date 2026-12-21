@@ -30,6 +30,7 @@ public sealed interface ReservationEntryResult {
         SESSION_EXPIRED,
         DEPARTURE_UNAVAILABLE,
         MEMBER_HOLD_EXISTS,
+        PAYMENT_IN_PROGRESS,
         SEATS_UNAVAILABLE,
         REQUEST_ALREADY_USED
     }

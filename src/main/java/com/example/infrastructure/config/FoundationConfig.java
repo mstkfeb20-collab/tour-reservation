@@ -246,15 +246,16 @@ public class FoundationConfig {
                                                      TransactionBoundary tx, RowLocker locker,
                                                      ReceptionTokens receptionTokens,
                                                      ReservationParameters parameters, BankCalendar bankCalendar,
-                                                     Clock clock) {
-        return new StartReservationHold(store, sessions, tx, locker, receptionTokens, parameters, bankCalendar, clock);
+                                                     Clock clock, AppLogger appLogger) {
+        return new StartReservationHold(store, sessions, tx, locker, receptionTokens, parameters, bankCalendar,
+            clock, appLogger);
     }
 
     @Bean
     public ResumeReservationEntry resumeReservationEntry(JdbcReservationEntryStore store, TransactionBoundary tx,
                                                          Clock clock, ReservationParameters parameters,
-                                                         BankCalendar calendar) {
-        return new ResumeReservationEntry(store, tx, clock, parameters, calendar);
+                                                         BankCalendar calendar, AppLogger appLogger) {
+        return new ResumeReservationEntry(store, tx, clock, parameters, calendar, appLogger);
     }
 
     @Bean
@@ -268,9 +269,9 @@ public class FoundationConfig {
                                                          OutboundRequests outbound, RowLocker locker,
                                                          ReceptionTokens receptionTokens,
                                                          ReservationParameters parameters, BankCalendar bankCalendar,
-                                                         Clock clock) {
+                                                         Clock clock, AppLogger appLogger) {
         return new ConfirmBankReservation(store, sessions, outbound, locker, receptionTokens, parameters,
-            bankCalendar, clock);
+            bankCalendar, clock, appLogger);
     }
 
     @Bean
