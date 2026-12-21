@@ -13,6 +13,7 @@ import static com.example.domain.member.MemberProfileRules.PW_CONFIRM_FIELD;
 import static com.example.domain.member.MemberProfileRules.PW_FIELD;
 import static com.example.domain.member.MemberProfileRules.PHONE;
 import static com.example.domain.member.MemberProfileRules.POSTAL_CODE;
+import static com.example.infrastructure.web.CacheHeaders.noStore;
 
 import com.example.application.member.MemberProfileChange;
 import com.example.application.member.MemberProfileChange.PendingMemberChangeUnavailable;
@@ -166,10 +167,6 @@ public class MemberProfileController {
         model.addAttribute("csrfToken", visitors.csrfToken(current));
         model.addAttribute("logoutReceiptToken",
             receptionTokens.issue(current.sessionId(), SessionEndReason.LOGOUT.code()));
-    }
-
-    private static void noStore(HttpServletResponse response) {
-        response.setHeader("Cache-Control", "no-store");
     }
 
     private static String label(String field) {

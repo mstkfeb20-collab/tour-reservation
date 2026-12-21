@@ -6,6 +6,7 @@ import com.example.application.reservation.ReservationEntryResult;
 import com.example.domain.code.SessionEndReason;
 import com.example.domain.message.MessageId;
 import com.example.domain.reservation.ReservationParameters;
+import com.example.infrastructure.web.CacheHeaders;
 import com.example.infrastructure.web.VisitorSession;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.List;
@@ -34,7 +35,7 @@ final class ReservationScreenCommon {
     }
 
     void noStore(HttpServletResponse response) {
-        response.setHeader("Cache-Control", "no-store");
+        CacheHeaders.noStore(response);
     }
 
     String unavailable(Model model, HttpServletResponse response, VisitorSession.Current visitor, String message) {

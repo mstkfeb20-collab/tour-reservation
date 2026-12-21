@@ -29,7 +29,7 @@ public class MemberSessionInterceptor implements HandlerInterceptor {
         if (current.isLoggedIn()) {
             return true;
         }
-        response.setHeader("Cache-Control", "no-store");
+        CacheHeaders.noStore(response);
         String returnTo = returnDestination(request);
         response.sendRedirect(request.getContextPath() + "/login?returnTo="
             + URLEncoder.encode(returnTo, StandardCharsets.UTF_8));

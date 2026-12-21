@@ -17,6 +17,15 @@ import org.springframework.boot.test.context.SpringBootTest;
 class LoginScreenTest extends LoginWebTestSupport {
 
     @Test
+    @DisplayName("会員登録の入力と完了画面にはキャッシュ禁止を追加しない")
+    void registrationScreensKeepTheirExistingCacheHeaders() throws Exception {
+        for (String path : new String[] {"/members/new", "/members/complete"}) {
+            var response = mvc.perform(get(path)).andExpect(status().isOk()).andReturn().getResponse();
+            assertThat(response.getHeader("Cache-Control")).isNull();
+        }
+    }
+
+    @Test
     @Tag("REQ-21002")
     @Tag("S-26-002/D-15003/2")
     @DisplayName("初期表示に空のメール欄とマスクされたパスワード欄を表示する")

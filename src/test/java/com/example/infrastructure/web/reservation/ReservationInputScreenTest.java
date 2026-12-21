@@ -45,6 +45,16 @@ class ReservationInputScreenTest extends ReservationInputTestSupport {
     @Autowired ResumeReservationEntry reservationEntry;
 
     @Test
+    @DisplayName("予約入力画面はキャッシュしない")
+    void reservationInputIsNotCached() throws Exception {
+        long memberId = member();
+        long departureId = departure(today().plusDays(30), 30_000, 20_000, 5, "RECRUITING");
+        CookieAndTokens input = startInput(memberId, departureId, "1", "0", "0");
+
+        assertThat(input.result().getResponse().getHeader("Cache-Control")).isEqualTo("no-store");
+    }
+
+    @Test
     @DisplayName("仮押さえは同じセッションで期限内にのみ再開できる")
     void resumesOnlyForMatchingUnexpiredSession() throws Exception {
         long memberId = member();

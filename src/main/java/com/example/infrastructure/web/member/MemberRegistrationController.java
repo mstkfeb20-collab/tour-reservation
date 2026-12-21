@@ -14,6 +14,7 @@ import static com.example.domain.member.MemberRegistrationRules.PW_FIELD;
 import static com.example.domain.member.MemberRegistrationRules.PW_CONFIRM_FIELD;
 import static com.example.domain.member.MemberRegistrationRules.PHONE;
 import static com.example.domain.member.MemberRegistrationRules.POSTAL_CODE;
+import static com.example.infrastructure.web.CacheHeaders.noStore;
 
 import com.example.application.member.MemberRegistration;
 import com.example.application.member.RegistrationResult;
@@ -175,10 +176,6 @@ public class MemberRegistrationController {
 
     private static MemberRegistrationForm blankForm() {
         return new MemberRegistrationForm("", "", "", "", "", "", "", "", "", "", "", "", false, false);
-    }
-
-    private static void noStore(HttpServletResponse response) {
-        response.setHeader("Cache-Control", "no-store");
     }
 
     private static String label(String field) {

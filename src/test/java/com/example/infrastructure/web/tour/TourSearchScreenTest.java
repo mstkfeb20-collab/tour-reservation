@@ -18,6 +18,13 @@ import org.springframework.boot.test.context.SpringBootTest;
 class TourSearchScreenTest extends TourScreenTestSupport {
 
     @Test
+    @DisplayName("ツアー検索画面はキャッシュしない")
+    void searchScreenIsNotCached() throws Exception {
+        var response = mvc.perform(get("/tours")).andExpect(status().isOk()).andReturn().getResponse();
+        assertThat(response.getHeader("Cache-Control")).isEqualTo("no-store");
+    }
+
+    @Test
     @Tag("S-26-005/D-15001/1")
     @Tag("S-26-005/D-15001/2")
     @Tag("S-26-005/D-15003/1")

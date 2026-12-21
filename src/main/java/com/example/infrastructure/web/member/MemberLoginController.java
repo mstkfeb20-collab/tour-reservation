@@ -1,5 +1,7 @@
 package com.example.infrastructure.web.member;
 
+import static com.example.infrastructure.web.CacheHeaders.noStore;
+
 import com.example.application.auth.Authenticator;
 import com.example.application.auth.LoginResult;
 import com.example.application.session.ReceptionTokens;
@@ -153,9 +155,5 @@ public class MemberLoginController {
             case "password" -> "パスワード";
             default -> field;
         };
-    }
-
-    private static void noStore(HttpServletResponse response) {
-        response.setHeader("Cache-Control", "no-store");
     }
 }
