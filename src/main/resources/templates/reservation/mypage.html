@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/common :: head('マイページ')}"></head>
+<body>
+<header th:replace="~{fragments/common :: public-header}"></header>
+<main>
+  <h1>マイページ</h1>
+  <nav><a th:href="@{/members/profile}">会員情報変更</a> <a th:href="@{/members/withdrawal}">退会</a></nav>
+  <section th:each="group : ${ {'これからの予約', '過去の予約'} }">
+    <h2 th:text="${group}">予約</h2>
+    <table>
+      <thead><tr><th>予約番号</th><th>ツアー</th><th>出発日</th><th>人数</th><th>旅行代金</th>
+        <th>予約状態</th><th>支払状態</th><th>催行状態</th></tr></thead>
+      <tbody>
+      <tr th:each="r : ${group == 'これからの予約' ? reservations.upcoming() : reservations.past()}">
+        <td><a th:href="@{/reservations/{id}(id=${r.id()})}" th:text="${r.reservationNo()}">予約番号</a></td>
+        <td th:text="${r.tourName()}">ツアー</td><td th:text="${r.departureDate()}">出発日</td>
+        <td th:text="${r.adultCount() + r.childCount() + r.infantCount()}">人数</td>
+        <td th:text="|${r.totalPrice()}円|">旅行代金</td><td th:text="${r.status().label()}">予約状態</td>
+        <td th:text="${r.paymentStatus().label()}">支払状態</td>
+        <td th:text="${r.departureStatus().label()}">催行状態</td>
+      </tr>
+      </tbody>
+    </table>
+  </section>
+  <nav aria-label="ページ">
+    <a th:if="${reservations.page() > 0}" th:href="@{/mypage(page=${reservations.page() - 1})}">前へ</a>
+    <a th:if="${reservations.hasNext()}" th:href="@{/mypage(page=${reservations.page() + 1})}">次へ</a>
+  </nav>
+</main>
+</body>
+</html>

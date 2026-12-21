@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/common :: head('予約詳細')}"></head>
+<body>
+<header th:replace="~{fragments/common :: public-header}"></header>
+<main th:with="detail=${view.detail()}, r=${view.detail().reservation()}">
+  <h1>予約詳細</h1>
+  <section><h2>予約内容</h2><dl>
+    <dt>予約番号</dt><dd th:text="${r.reservationNo()}">予約番号</dd>
+    <dt>ツアー</dt><dd th:text="${r.tourName()}">ツアー</dd>
+    <dt>出発日</dt><dd th:text="${r.departureDate()}">出発日</dd>
+    <dt>予約状態</dt><dd th:text="${r.status().label()}">予約状態</dd>
+    <dt>催行状態</dt><dd th:text="${r.departureStatus().label()}">催行状態</dd>
+    <dt>連絡先電話</dt><dd th:text="${detail.contactPhone()}">電話</dd>
+    <dt>連絡先メール</dt><dd th:text="${detail.contactEmail()}">メール</dd>
+  </dl></section>
+  <section><h2>参加者</h2>
+    <ul><li th:each="p : ${detail.participants()}">
+      <span th:text="|${p.lastName()} ${p.firstName()}|">氏名</span>
+      <span th:text="|${p.lastNameKana()} ${p.firstNameKana()}|">カナ</span>
+      <span th:text="${p.type().label()}">区分</span>
+      <span th:text="${p.gender().label()}">性別</span>
+      <span th:text="${p.birthDate()}">生年月日</span>
+    </li></ul>
+  </section>
+  <section><h2>金額・支払</h2><dl>
+    <dt>旅行代金</dt><dd th:text="|${r.totalPrice()}円|">旅行代金</dd>
+    <dt>支払済額</dt><dd th:text="|${r.paidAmount()}円|">支払済額</dd>
+    <dt>支払方法</dt><dd th:text="${r.paymentMethod().label()}">支払方法</dd>
+    <dt>支払状態</dt><dd th:text="${r.paymentStatus().label()}">支払状態</dd>
+  </dl>
+    <div th:if="${view.showTransfer()}">
+      <p th:text="|支払期限: ${detail.paymentDueDate()}|">支払期限</p>
+      <p th:text="|${transferAccount.bankName()} ${transferAccount.bankBranch()} ${transferAccount.accountType()}|">銀行</p>
+      <p th:text="|仮想口座番号: ${detail.accountNumber()}|">口座番号</p>
+      <p th:text="|口座名義: ${transferAccount.accountHolder()}|">口座名義</p>
+    </div>
+  </section>
+  <section th:if="${view.estimate() != null}"><h2>取消情報</h2>
+    <p th:text="|取消料の目安: ${view.estimate().fee()}円|">取消料の目安</p>
+    <p th:text="|返金額の目安: ${view.estimate().refund()}円|">返金額の目安</p>
+    <button type="button" disabled>取消手続き（準備中）</button>
+  </section>
+  <p><a th:href="@{/mypage}">マイページへ戻る</a></p>
+</main>
+</body>
+</html>
