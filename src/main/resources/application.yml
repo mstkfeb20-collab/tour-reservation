@@ -55,6 +55,8 @@ app:
     account-type: ${BANK_ACCOUNT_TYPE:普通}
     account-holder: ${BANK_ACCOUNT_HOLDER:サンプルツアー}
   reservation:
+    # マイページの一覧を扱いやすい件数に分ける。
+    inquiry-page-size: ${RESERVATION_INQUIRY_PAGE_SIZE:20}
     booking-days-before-departure: ${RESERVATION_BOOKING_DAYS_BEFORE_DEPARTURE:10}
     bank-transfer-days-before-departure: ${RESERVATION_BANK_TRANSFER_DAYS_BEFORE_DEPARTURE:21}
     payment-due-days-after-reservation: ${RESERVATION_PAYMENT_DUE_DAYS_AFTER_RESERVATION:7}
