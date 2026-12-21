@@ -17,16 +17,6 @@ import java.util.Optional;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 public final class JdbcReservationInquiryStore implements ReservationInquiryStore {
-    private static final String SUMMARY = """
-        SELECT r.reservation_id, r.reservation_no, t.tour_name, t.tour_type, d.departure_date,
-               r.adult_count, r.child_count, r.infant_count, r.total_price, r.status AS reservation_status,
-               r.payment_method, p.status AS payment_status, p.paid_amount, d.status AS departure_status
-          FROM reservation r
-          JOIN departure d ON d.departure_id = r.departure_id
-          JOIN tour t ON t.tour_id = d.tour_id
-          JOIN payment p ON p.payment_id = (SELECT MAX(p2.payment_id) FROM payment p2
-                                             WHERE p2.reservation_id = r.reservation_id)
-        """;
     private final JdbcTemplate jdbc;
 
     public JdbcReservationInquiryStore(JdbcTemplate jdbc) {
@@ -35,7 +25,15 @@ public final class JdbcReservationInquiryStore implements ReservationInquiryStor
 
     @Override
     public List<Summary> list(long memberId, long offset, int limit) {
-        return jdbc.query(SUMMARY + """
+        return jdbc.query("""
+            SELECT r.reservation_id, r.reservation_no, t.tour_name, t.tour_type, d.departure_date,
+                   r.adult_count, r.child_count, r.infant_count, r.total_price, r.status AS reservation_status,
+                   r.payment_method, p.status AS payment_status, p.paid_amount, d.status AS departure_status
+              FROM reservation r
+              JOIN departure d ON d.departure_id = r.departure_id
+              JOIN tour t ON t.tour_id = d.tour_id
+              JOIN payment p ON p.payment_id = (SELECT MAX(p2.payment_id) FROM payment p2
+                                                 WHERE p2.reservation_id = r.reservation_id)
              WHERE r.member_id = ?
              ORDER BY d.departure_date, r.reservation_id
              LIMIT ? OFFSET ?
@@ -44,7 +42,15 @@ public final class JdbcReservationInquiryStore implements ReservationInquiryStor
 
     @Override
     public Optional<Detail> find(long memberId, long reservationId) {
-        return jdbc.query(SUMMARY + """
+        return jdbc.query("""
+            SELECT r.reservation_id, r.reservation_no, t.tour_name, t.tour_type, d.departure_date,
+                   r.adult_count, r.child_count, r.infant_count, r.total_price, r.status AS reservation_status,
+                   r.payment_method, p.status AS payment_status, p.paid_amount, d.status AS departure_status
+              FROM reservation r
+              JOIN departure d ON d.departure_id = r.departure_id
+              JOIN tour t ON t.tour_id = d.tour_id
+              JOIN payment p ON p.payment_id = (SELECT MAX(p2.payment_id) FROM payment p2
+                                                 WHERE p2.reservation_id = r.reservation_id)
              WHERE r.member_id = ? AND r.reservation_id = ?
             """, (rs, row) -> summary(rs), memberId, reservationId).stream().findFirst().map(reservation -> {
                 var details = jdbc.query("""
