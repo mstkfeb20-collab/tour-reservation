@@ -50,7 +50,7 @@
 
 2026-12-22 に Masato が写した値（請求の画面の Daily usage の CSV。単位は画面のまま）。
 
-- AI credits: 6,917 / 7,000 を使用（2026-12-22 時点）
+- AI credits: 6,917 / 7,000 を使用（2026-12-22 時点）。1/1 に戻る（Masato）
 - 日ごとの Included usage（12/1〜12/21）: 合計 83.75、Overage 0
 
 | 日 | Included usage | Overage |
