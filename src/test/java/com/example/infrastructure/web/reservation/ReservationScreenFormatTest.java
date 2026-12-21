@@ -21,6 +21,6 @@ class ReservationScreenFormatTest {
 
         assertThat(ReservationScreenFormat.cancellationTerms(TourType.OVERNIGHT, rates))
             .contains("出発日の20〜8日前：旅行代金の25%", "出発日の7〜2日前：旅行代金の35%",
-                "出発日の前日：旅行代金の45%", "出発日当日：旅行代金の55%");
+                "出発日の前日：旅行代金の45%", "出発日当日の規定の出発時刻より前：旅行代金の55%");
     }
 }

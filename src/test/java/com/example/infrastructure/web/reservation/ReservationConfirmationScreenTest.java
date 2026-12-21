@@ -21,6 +21,7 @@ class ReservationConfirmationScreenTest extends ReservationConfirmationTestSuppo
     @Tag("S-21-008/D-02002/1")
     @Tag("S-21-008/D-02006/1")
     @Tag("S-21-008/D-02009/1")
+    @Tag("S-26-006/D-15001/26")
     @DisplayName("確認内容・取消条件・振込期限と同意操作を表示する")
     void showsConfirmationDetailsAndRequiredConsent() throws Exception {
         ReservationFlow flow = confirmation(com.example.domain.code.PaymentMethod.BANK_TRANSFER, true);
@@ -29,6 +30,10 @@ class ReservationConfirmationScreenTest extends ReservationConfirmationTestSuppo
             "予約内容の確認", "予約テストツアー", "旅行代金", "振込支払期限",
             "取消料の規定", "旅行条件書に同意する", "振込で予約を確定する");
         assertThat(flow.confirmationBody()).contains("21日前まで：無料", "旅行代金の100%");
+        assertThat(flow.confirmationBody()).contains(
+            "<li>出発日の前日：旅行代金の40%</li>"
+                + "<li>出発日当日の規定の出発時刻より前：旅行代金の50%</li>"
+                + "<li>規定の出発時刻以降・無連絡の不参加：旅行代金の100%</li>");
     }
 
     @Test
