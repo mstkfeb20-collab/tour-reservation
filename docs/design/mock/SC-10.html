@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<!-- 画面モック SC-10 予約完了（根拠: S-21-010/D-02018・D-02001〜D-02011。作ったときの設計書: main f7b6e79。直したときの設計書: design/mock-reservation 40affab に S-21-010/D-02018/4・/5 を足したもの。データは見本の値）
+     見本は振込の予約。カードの予約は進み具合が 入力・確認・支払い・完了 の4段（すべて済み）で、支払方法は「カード」、お振込みのまとまりを出さない（S-21-010/D-02018/5・D-02003/1）。
+     ［ツアーをさがす］［マイページで予約を見る］は画面を移るだけなので a のまま -->
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>予約が完了しました</title>
+  <link rel="stylesheet" href="../../design-system/tokens.css">
+  <link rel="stylesheet" href="../../design-system/components.css">
+</head>
+<body>
+<header class="ds-header">
+  <a class="ds-header-name" href="#">ツアー予約</a>
+  <nav class="ds-nav" aria-label="画面">
+    <a href="#">ツアーをさがす</a>
+    <a href="#">マイページ</a>
+  </nav>
+</header>
+<div class="ds-scene">
+  <div class="ds-scene-view" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <label class="ds-choice ds-scene-stop"><input type="checkbox"> 模様を止める</label>
+</div>
+<main class="ds-main">
+  <ol class="ds-steps" aria-label="予約の進み具合">
+    <li class="ds-step ds-step--done">入力</li>
+    <li class="ds-step ds-step--done">確認</li>
+    <li class="ds-step ds-step--done" aria-current="step">完了</li>
+  </ol>
+  <div class="ds-done" aria-hidden="true">
+    <svg viewBox="0 0 72 72"><circle cx="36" cy="36" r="33"/><path d="M21 37L32 48L52 26"/></svg>
+    <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+  </div>
+  <h1 class="ds-title">予約が完了しました</h1>
+  <section class="ds-section" aria-labelledby="no-heading">
+    <h2 class="ds-heading" id="no-heading">予約番号</h2>
+    <dl class="ds-list">
+      <dt>予約番号</dt><dd><span class="ds-emphasis">R-0000123</span></dd>
+      <dt>ツアー</dt><dd>見本の高原と湖めぐり 2日間</dd>
+      <dt>出発日</dt><dd>2027年5月20日（木）</dd>
+      <dt>旅行代金</dt><dd>145,200円（税込）／税抜 132,000円／消費税 13,200円（税率 10%）</dd>
+      <dt>支払方法</dt><dd>振込</dd>
+      <dt>確認メール</dt><dd>確認メールを taro@example.jp 宛てにお送りします。届かないときは、マイページで予約の内容をご確認いただけます。<!-- 送れたかどうかは判断しない（S-21-010/D-02011/5・D-02018/7） --></dd>
+    </dl>
+  </section>
+  <!-- お振込みのまとまりは、振込の予約だけに出す（S-21-010/D-02003/1・D-02018/1） -->
+  <section class="ds-section" aria-labelledby="transfer-heading">
+    <h2 class="ds-heading" id="transfer-heading">お振込み</h2>
+    <dl class="ds-list">
+      <dt>支払期限</dt><dd><span class="ds-emphasis">2027年4月26日（月）</span></dd>
+      <dt>振込先</dt><dd>見本銀行 見本支店（店番号 000）<br>普通 0000000<br>名義 ミホン ツアー</dd>
+    </dl>
+    <div class="ds-notice ds-notice--warning">
+      <p class="ds-notice-title">振込先は、予約ごとに違います</p>
+      <p>ほかの予約の口座に振り込まないでください。</p>
+      <p>支払期限までに入金がないと、予約は取り消されます。違約料がかかる場合があります。<a href="#">違約料と取消料の決まり（旅行条件書）</a></p>
+      <!-- S-21-010/D-02011/4・D-02018/6。リンク先で、どんなときに何%かかるかの決まりを説明する。この予約の違約料の額は出さない -->
+    </div>
+  </section>
+  <div class="ds-actions">
+    <a class="ds-button" href="#">ツアーをさがす</a>
+    <a class="ds-button ds-button--primary" href="#">マイページで予約を見る</a>
+  </div>
+</main>
+</body>
+</html>

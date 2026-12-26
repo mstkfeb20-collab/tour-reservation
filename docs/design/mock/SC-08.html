@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<!-- 画面モック SC-08 予約確認（根拠: S-21-008/D-02018・D-02001〜D-02011。作ったときの設計書: main f7b6e79。直したときの設計書: design/mock-reservation 40affab に S-21-008/D-02018/4・/5 を足したもの。データは見本の値）
+     見本は振込の予約。カードの予約は進み具合が 入力・確認・支払い・完了 の4段で、支払期限の行を出さない（S-21-008/D-02018/2・/5。下の「カードのとき（表示の例）」）。
+     「（表示の例）」の知らせは状態ごとに1つだけ出る（同時には出ない） -->
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>予約内容の確認</title>
+  <link rel="stylesheet" href="../../design-system/tokens.css">
+  <link rel="stylesheet" href="../../design-system/components.css">
+</head>
+<body>
+<header class="ds-header">
+  <a class="ds-header-name" href="#">ツアー予約</a>
+  <nav class="ds-nav" aria-label="画面">
+    <a href="#">ツアーをさがす</a>
+    <a href="#">マイページ</a>
+  </nav>
+</header>
+<div class="ds-scene">
+  <div class="ds-scene-view" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <label class="ds-choice ds-scene-stop"><input type="checkbox"> 模様を止める</label>
+</div>
+<main class="ds-main">
+  <ol class="ds-steps" aria-label="予約の進み具合">
+    <li class="ds-step ds-step--done">入力</li>
+    <li class="ds-step" aria-current="step">確認</li>
+    <li class="ds-step">完了</li>
+  </ol>
+  <h1 class="ds-title">予約内容の確認</h1>
+  <section class="ds-section" aria-labelledby="money-heading">
+    <h2 class="ds-heading" id="money-heading">旅行代金と支払い</h2>
+    <dl class="ds-list">
+      <dt>旅行代金</dt><dd><span class="ds-emphasis">145,200円（税込）</span>／税抜 132,000円／消費税 13,200円（税率 10%）<br><span class="ds-note">大人 52,800円（税込）　税抜 48,000円　× 2名</span><br><span class="ds-note">子供 39,600円（税込）　税抜 36,000円　× 1名</span></dd>
+      <dt>支払方法</dt><dd>振込</dd>
+      <dt>支払期限</dt><dd><span class="ds-emphasis">2027年4月26日（月）</span></dd>
+    </dl>
+    <div class="ds-notice ds-notice--warning">
+      <p class="ds-notice-title">予約を確定した時点で、旅行契約が成立します</p>
+      <p>振込の前でも契約は成立し、取り消すと下の取消料がかかります。予約の内容は、確定したあとは変えられません。</p>
+    </div>
+  </section>
+  <section class="ds-section" aria-labelledby="cancel-heading">
+    <h2 class="ds-heading" id="cancel-heading">取消料の規定</h2>
+    <div class="ds-table-wrap" role="region" aria-label="取消料の規定" tabindex="0">
+      <table class="ds-table">
+        <thead><tr><th scope="col">取り消す日</th><th scope="col" class="ds-num">取消料（旅行代金に対して）</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">出発日の21日前まで</th><td class="ds-num">0%</td></tr>
+          <tr><th scope="row">20日前から8日前まで</th><td class="ds-num">20%</td></tr>
+          <tr><th scope="row">7日前から2日前まで</th><td class="ds-num">30%</td></tr>
+          <tr><th scope="row">前日</th><td class="ds-num">40%</td></tr>
+          <tr><th scope="row">出発日当日の規定の出発時刻より前</th><td class="ds-num">50%</td></tr>
+          <tr><th scope="row">規定の出発時刻以降・無連絡の不参加</th><td class="ds-num">100%</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <!-- 率と段階は設定の値で出す（S-17-001/D-04010）。日帰りのツアーは段階が違う（見本は宿泊あり） -->
+  </section>
+  <section class="ds-section" aria-labelledby="tour-heading">
+    <h2 class="ds-heading" id="tour-heading">予約の内容</h2>
+    <dl class="ds-list">
+      <dt>ツアー</dt><dd>見本の高原と湖めぐり 2日間</dd>
+      <dt>出発日</dt><dd>2027年5月20日（木）</dd>
+      <dt>代表者の連絡先</dt><dd>0120-000-000 ／ taro@example.jp</dd>
+    </dl>
+    <div class="ds-table-wrap" role="region" aria-label="参加者" tabindex="0">
+      <table class="ds-table">
+        <thead><tr><th scope="col">参加者</th><th scope="col">区分</th><th scope="col">性別</th><th scope="col">生年月日</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">見本 太郎（ミホン タロウ）</th><td>大人</td><td>男性</td><td>1985年4月1日</td></tr>
+          <tr><th scope="row">見本 花子（ミホン ハナコ）</th><td>大人</td><td>女性</td><td>1987年8月15日</td></tr>
+          <tr><th scope="row">見本 一郎（ミホン イチロウ）</th><td>子供</td><td>男性</td><td>2018年6月3日</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+  <form action="SC-10.html" method="post">
+    <label class="ds-choice"><input type="checkbox" name="agree" value="true" required> 旅行条件書を確かめ、同意する</label>
+    <p><a href="#">旅行条件書を開く</a></p>
+    <div class="ds-actions">
+      <a class="ds-button" href="SC-07.html">入力に戻る</a>
+      <button class="ds-button ds-button--primary" type="submit">予約を確定する</button>
+    </div>
+  </form>
+  <!-- 予約を確定したときの状態ごとの表示（S-21-008/D-02018/4）。どれも予約は成立せず、［予約を確定する］の代わりに、その状態の操作だけを出す -->
+  <section class="ds-section" aria-labelledby="seat-heading">
+    <h2 class="ds-heading" id="seat-heading">残席が足りないとき（表示の例）</h2>
+    <!-- 確定せず SC-02 へ戻し、SC-02 の上にこの知らせを出す（S-21-008/D-02003/1） -->
+    <div class="ds-notice ds-notice--danger" role="alert">
+      <p class="ds-notice-title">残席が不足しています。出発日を選び直してください。</p>
+    </div>
+  </section>
+  <section class="ds-section" aria-labelledby="account-heading">
+    <h2 class="ds-heading" id="account-heading">振込先の空きがなくなったとき（表示の例）</h2>
+    <!-- E-00010（S-21-008/D-02003/2）。仮押さえは保つ。［予約をやめる］は仮押さえを解く -->
+    <div class="ds-notice ds-notice--danger" role="alert">
+      <p class="ds-notice-title">振込先の空きがなくなったため、振込では予約できません。仮押さえを保ったままカードに切り替えるか、予約をやめるかを選んでください。</p>
+    </div>
+    <form action="#" method="post">
+      <div class="ds-actions">
+        <button class="ds-button" type="submit" name="choice" value="quit">予約をやめる</button>
+        <button class="ds-button ds-button--primary" type="submit" name="choice" value="card">カードに切り替える</button>
+      </div>
+    </form>
+  </section>
+  <section class="ds-section" aria-labelledby="transfer-limit-heading">
+    <h2 class="ds-heading" id="transfer-limit-heading">確定のときに振込の条件を満たさなくなったとき（表示の例）</h2>
+    <!-- E-00011（S-13-001/D-10001/13。「21」は S-17-001/D-04010/15 を差し込んだ値）か E-00012（S-13-001/D-10001/14）の1つを出す。操作は E-00010 と同じ（S-21-008/D-02003/3） -->
+    <div class="ds-notice ds-notice--danger" role="alert">
+      <p class="ds-notice-title">振込は出発日の21日前までしか選べません。カードをお選びください。</p>
+    </div>
+    <div class="ds-notice ds-notice--danger" role="alert">
+      <p class="ds-notice-title">この出発日は、銀行の休業日の都合で振込の支払期限を設けられないため、振込を選べません。カードをお選びください。</p>
+    </div>
+    <form action="#" method="post">
+      <div class="ds-actions">
+        <button class="ds-button" type="submit" name="choice" value="quit">予約をやめる</button>
+        <button class="ds-button ds-button--primary" type="submit" name="choice" value="card">カードに切り替える</button>
+      </div>
+    </form>
+  </section>
+  <section class="ds-section" aria-labelledby="deadline-heading">
+    <h2 class="ds-heading" id="deadline-heading">受付期限を過ぎていたとき（表示の例）</h2>
+    <!-- E-00015（S-21-008/D-02003/4）。仮押さえは解いた後。カードへの切り替えは出さない -->
+    <div class="ds-notice ds-notice--danger" role="alert">
+      <p class="ds-notice-title">お申し込みの受付期限を過ぎたため、このご予約は承れませんでした。お取りしていた席はお戻ししました。別の出発日をお選びください。</p>
+    </div>
+    <div class="ds-actions">
+      <a class="ds-button ds-button--primary" href="#">ツアーの詳細に戻る</a>
+    </div>
+  </section>
+  <section class="ds-section" aria-labelledby="card-case-heading">
+    <h2 class="ds-heading" id="card-case-heading">カードのとき（表示の例）</h2>
+    <!-- カードの予約は進み具合が4段（S-21-008/D-02018/5）。支払期限の行は出さない（S-21-008/D-02018/2）。確定の後は SC-09 へ進む -->
+    <ol class="ds-steps" aria-label="予約の進み具合（カードのとき）">
+      <li class="ds-step ds-step--done">入力</li>
+      <li class="ds-step" aria-current="step">確認</li>
+      <li class="ds-step">支払い</li>
+      <li class="ds-step">完了</li>
+    </ol>
+    <dl class="ds-list">
+      <dt>支払方法</dt><dd>カード</dd>
+    </dl>
+  </section>
+</main>
+</body>
+</html>
