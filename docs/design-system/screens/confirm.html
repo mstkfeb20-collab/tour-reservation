@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>申請内容の確認</title>
+  <link rel="stylesheet" href="../tokens.css">
+  <link rel="stylesheet" href="../components.css">
+</head>
+<body>
+<header class="ds-header">
+  <a class="ds-header-name" href="search.html">備品貸出システム</a>
+  <nav class="ds-nav" aria-label="画面">
+    <a href="search.html">備品をさがす</a>
+    <a href="detail.html">申請の一覧</a>
+  </nav>
+</header>
+<div class="ds-scene">
+  <div class="ds-scene-view" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <label class="ds-choice ds-scene-stop"><input type="checkbox"> 模様を止める</label>
+</div>
+<main class="ds-main">
+  <ol class="ds-steps" aria-label="申請の進み具合">
+    <li class="ds-step ds-step--done">入力</li>
+    <li class="ds-step" aria-current="step">確認</li>
+    <li class="ds-step">完了</li>
+  </ol>
+  <h1 class="ds-title">申請内容の確認</h1>
+  <section class="ds-section" aria-labelledby="use-heading">
+    <h2 class="ds-heading" id="use-heading">使う予定</h2>
+    <dl class="ds-list">
+      <dt>備品</dt><dd>プロジェクター（小型）</dd>
+      <dt>借りる期間</dt><dd>2026年4月6日 から 2026年4月10日</dd>
+      <dt>使う目的</dt><dd>新人研修の会場で使います</dd>
+      <dt>受け取り方</dt><dd>窓口で受け取る</dd>
+      <dt>利用料</dt><dd><span class="ds-emphasis">1,500円</span><br><span class="ds-note">部門の予算から引き落とします</span></dd>
+    </dl>
+  </section>
+  <form action="complete.html">
+    <label class="ds-choice"><input type="checkbox" name="agree" value="true" required> 貸出の決まりに同意する</label>
+    <div class="ds-actions">
+      <a class="ds-button" href="input.html">入力に戻る</a>
+      <button class="ds-button ds-button--primary" type="submit">申請する</button>
+    </div>
+  </form>
+</main>
+</body>
+</html>
