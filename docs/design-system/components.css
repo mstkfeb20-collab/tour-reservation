@@ -1,0 +1,110 @@
+/* デザインシステムの部品。値は tokens.css の変数だけを使う。使い方は components.md。 */
+
+/* 土台 */
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; font-family: var(--font-family); font-size: var(--font-size-body); line-height: var(--line-height); color: var(--color-text); background: var(--color-page); }
+a { color: var(--color-primary); }
+a:hover { color: var(--color-primary-hover); }
+:focus-visible { outline: var(--focus-width) solid var(--color-focus); outline-offset: var(--focus-offset); }
+
+/* 画面の骨組み */
+.ds-header { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6); align-items: center; padding: var(--space-2) var(--space-4); border-bottom: var(--border-width) solid var(--color-border); background: var(--color-header); color: var(--color-on-header); }
+.ds-header :focus-visible { outline-color: var(--color-on-header); }
+.ds-header-name { font-weight: bold; margin-right: auto; color: var(--color-on-header); text-decoration: none; }
+.ds-nav { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6); align-items: center; }
+.ds-nav a { color: var(--color-on-header); display: inline-flex; align-items: center; min-height: var(--tap-size); }
+.ds-nav a[aria-current="page"] { font-weight: bold; text-decoration: none; }
+.ds-main { max-width: var(--content-width); margin: 0 auto; padding: var(--space-8) var(--space-4) var(--space-12); }
+.ds-main--wide { max-width: var(--content-width-wide); }
+.ds-title { font-family: var(--font-family-heading); font-size: var(--font-size-title); line-height: var(--line-height-tight); margin: 0 0 var(--space-8); }
+.ds-section { margin: 0 0 var(--space-12); }
+.ds-heading { font-family: var(--font-family-heading); font-size: var(--font-size-heading); line-height: var(--line-height-tight); margin: 0 0 var(--space-4); }
+
+/* 進み具合：1本の線が、済んだ所まで太く通る */
+.ds-steps { display: flex; list-style: none; margin: 0 0 var(--space-8); padding: 0; }
+.ds-step { position: relative; flex: 1; padding: var(--space-2) var(--space-2) 0 0; border-top: var(--border-width-strong) solid var(--color-border); color: var(--color-text-subtle); font-size: var(--font-size-small); }
+.ds-step--done::before, .ds-step[aria-current="step"]::before { content: ""; position: absolute; left: 0; right: calc(var(--border-width) * -1); top: calc(var(--border-width-strong) * -1); height: var(--border-width-strong); background: var(--color-accent); transform-origin: left; }
+.ds-step[aria-current="step"] { color: var(--color-text); font-weight: bold; }
+
+/* 入力 */
+.ds-field { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); margin: 0 0 var(--space-6); }
+.ds-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--field-width-short)), 1fr)); gap: 0 var(--space-4); }
+.ds-label { font-weight: bold; }
+.ds-required { color: var(--color-danger); font-size: var(--font-size-small); font-weight: bold; margin-left: var(--space-2); }
+.ds-hint { color: var(--color-text-subtle); font-size: var(--font-size-small); }
+.ds-input, .ds-select, .ds-textarea { font: inherit; color: var(--color-text); background: var(--color-bg); width: 100%; max-width: var(--field-width); min-height: var(--tap-size); padding: var(--space-2) var(--space-3); border: var(--border-width) solid var(--color-border-strong); border-radius: var(--radius); }
+.ds-input--short { max-width: var(--field-width-short); }
+.ds-input[aria-invalid="true"], .ds-select[aria-invalid="true"], .ds-textarea[aria-invalid="true"] { border-color: var(--color-danger); background: var(--color-danger-surface); }
+.ds-error { color: var(--color-danger); font-size: var(--font-size-small); font-weight: bold; }
+.ds-choices { border: 0; margin: 0 0 var(--space-6); padding: 0; min-width: 0; }
+.ds-choices legend { padding: 0; }
+.ds-choice { display: flex; align-items: center; gap: var(--space-2); min-height: var(--tap-size); }
+.ds-choice input { flex: none; width: var(--choice-size); height: var(--choice-size); margin: 0; accent-color: var(--color-primary); }
+
+/* 操作 */
+.ds-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-3); margin: var(--space-8) 0 0; }
+.ds-button { display: inline-flex; align-items: center; justify-content: center; min-height: var(--tap-size); font: inherit; line-height: var(--line-height-tight); padding: var(--space-2) var(--space-6); border-radius: var(--radius-button); border: var(--border-width) solid var(--color-border-strong); background: var(--color-bg); color: var(--color-text); text-decoration: none; cursor: pointer; }
+.ds-button:hover { background: var(--color-surface); color: var(--color-text); }
+.ds-button--primary { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-on-primary); font-weight: bold; }
+.ds-button--primary:hover { background: var(--color-primary-hover); border-color: var(--color-primary-hover); color: var(--color-on-primary); }
+.ds-button--danger { background: var(--color-danger); border-color: var(--color-danger); color: var(--color-on-primary); font-weight: bold; }
+.ds-button--danger:hover { background: var(--color-danger-hover); border-color: var(--color-danger-hover); color: var(--color-on-primary); }
+.ds-button:disabled { background: var(--color-surface); border-color: var(--color-border); color: var(--color-text-subtle); cursor: not-allowed; }
+
+/* 知らせ */
+.ds-notice, .ds-error-summary { border-left: var(--border-width-strong) solid var(--color-accent); background: var(--color-surface); color: var(--color-text); padding: var(--space-3) var(--space-4); margin: 0 0 var(--space-8); }
+.ds-notice p, .ds-error-summary p { margin: 0; }
+.ds-notice--success { border-left-color: var(--color-success); background: var(--color-success-surface); }
+.ds-notice--warning { border-left-color: var(--color-warning); background: var(--color-warning-surface); }
+.ds-notice--danger, .ds-error-summary { border-left-color: var(--color-danger); background: var(--color-danger-surface); }
+.ds-notice-title { font-weight: bold; }
+.ds-error-summary ul { margin: var(--space-2) 0 0; padding-left: var(--space-6); }
+.ds-error-summary a { color: var(--color-danger); }
+
+/* 値を見せる */
+.ds-list { display: grid; grid-template-columns: minmax(max-content, 1fr) 3fr; margin: 0; }
+.ds-list dt { color: var(--color-text-subtle); padding: var(--space-2) var(--space-6) var(--space-2) 0; border-bottom: var(--border-width) solid var(--color-border); }
+.ds-list dd { margin: 0; padding: var(--space-2) 0; border-bottom: var(--border-width) solid var(--color-border); overflow-wrap: anywhere; }
+.ds-emphasis { font-size: var(--font-size-emphasis); font-weight: bold; line-height: var(--line-height-tight); font-variant-numeric: tabular-nums; }
+.ds-note { color: var(--color-text-subtle); font-size: var(--font-size-small); }
+.ds-status { display: inline-block; white-space: nowrap; font-size: var(--font-size-small); font-weight: bold; line-height: var(--line-height-tight); padding: var(--space-1) var(--space-2); border-radius: var(--radius); background: var(--color-surface); color: var(--color-text-subtle); }
+.ds-status--success { background: var(--color-success-surface); color: var(--color-success); }
+.ds-status--warning { background: var(--color-warning-surface); color: var(--color-warning); }
+.ds-status--danger { background: var(--color-danger-surface); color: var(--color-danger); }
+
+/* 一覧 */
+.ds-table-wrap { overflow-x: auto; margin: 0 0 var(--space-6); }
+.ds-table { width: 100%; border-collapse: collapse; }
+.ds-table th, .ds-table td { text-align: left; vertical-align: top; white-space: nowrap; padding: var(--space-3) var(--space-4) var(--space-3) 0; border-bottom: var(--border-width) solid var(--color-border); }
+.ds-table thead th { color: var(--color-text-subtle); font-size: var(--font-size-small); border-bottom-color: var(--color-border-strong); }
+.ds-table .ds-num { text-align: right; font-variant-numeric: tabular-nums; }
+.ds-card { border: var(--border-width) solid var(--color-border); border-radius: var(--radius); padding: var(--space-4); margin: 0 0 var(--space-4); background: var(--color-bg); }
+.ds-card-title { font-size: var(--font-size-heading); line-height: var(--line-height-tight); margin: 0 0 var(--space-2); }
+.ds-search { background: var(--color-surface); padding: var(--space-4); margin: 0 0 var(--space-8); }
+.ds-search .ds-hint { color: var(--color-text); }
+.ds-pages { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+
+/* 模様：雰囲気が模様を持つときだけ現れる（中身は tokens.css の後ろ。theme.py が作る） */
+.ds-scene { display: none; }
+.ds-scene-view { position: relative; overflow: hidden; }
+.ds-scene-stop { display: none; justify-content: flex-end; max-width: var(--content-width); margin: 0 auto; padding: 0 var(--space-4); font-size: var(--font-size-small); }
+.ds-scene--still .ds-scene-stop { display: none; }
+
+/* 完了の印 */
+.ds-done { position: relative; display: grid; place-items: center; margin: 0 0 var(--space-4); }
+.ds-done svg { width: var(--mark-size); height: var(--mark-size); fill: none; stroke: var(--color-accent); stroke-width: var(--mark-line); stroke-linecap: round; stroke-linejoin: round; }
+.ds-done i { display: none; }
+.ds-done + .ds-title { text-align: center; }
+
+/* 見た目には出さず、読み上げにだけ渡す */
+.ds-visually-hidden { position: absolute; width: var(--border-width); height: var(--border-width); overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* 狭い画面（40rem 未満はスマートフォンとみなす） */
+@media (max-width: 40rem) {
+  .ds-title { font-size: var(--font-size-emphasis); }
+  .ds-list { grid-template-columns: 1fr; }
+  .ds-list dt { border-bottom: 0; padding-bottom: 0; }
+  .ds-list dd { padding-top: 0; }
+  .ds-actions { flex-direction: column-reverse; }
+  .ds-actions form, .ds-actions .ds-button { width: 100%; }
+}
