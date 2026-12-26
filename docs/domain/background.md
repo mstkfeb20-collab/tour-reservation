@@ -2,7 +2,7 @@
 
 > ID 設計から転記した、判断の材料になる事実。守らせるルールではない。
 
-<!-- tazuna:design S-12-001 begin src=76791b8b77c8（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-12-001 begin src=44a3401efa52（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-12-001 画面共通設計書：画面共通設計書
 
 - 用語はdocs/upstream/01_要件定義書.md第7節に合わせ、「出発日」「旅行代金」「支払期限」「取消料」「返金額」を統一して使う。（S-12-001/D-02011/1・文言・ラベル）
@@ -217,38 +217,38 @@
 - profile_change_draft（会員情報変更の確認待ち）もトランザクションとする。共有セッションに紐づき、確定か期限切れで削除する（S-16-022/D-05012/1）。（S-20-001/D-05014/5・マスタとトランザクションの区別）
 <!-- tazuna:design S-20-001 end -->
 
-<!-- tazuna:design S-21-001 begin src=30b6c71e6970（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-21-001 begin src=a781e5109bc4（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-21-001 画面設計書：SC-04会員登録
 
 - 文言は「会員登録」「利用規約」「個人情報の取扱い」を使用し、上流01第7節の用語に合わせる。（S-21-001/D-02011/1・文言・ラベル）
 - 完了画面の文言は「会員登録のお申し込みを受け付けました。入力したメールアドレスにご案内をお送りしました。メールをご確認のうえ、ログインしてください。」とする。新規登録と登録済みで同じ文言にする（D-02003/2）。（S-21-001/D-02011/2・文言・ラベル）
 <!-- tazuna:design S-21-001 end -->
 
-<!-- tazuna:design S-21-002 begin src=4cb10558cbbc（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-21-002 begin src=34d9b3c7339c（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-21-002 画面設計書：SC-03ログイン
 
 - 認証失敗時はメールアドレスとパスワードのどちらが違うかを示さない（上流02 SC-03）。（S-21-002/D-02011/1・文言・ラベル）
 <!-- tazuna:design S-21-002 end -->
 
-<!-- tazuna:design S-21-003 begin src=00171b739cd8（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-21-003 begin src=5da08a52ac1c（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-21-003 画面設計書：SC-12会員情報変更
 
 - 既存予約の代表者連絡先が変わらない旨を表示する（上流02 SC-12）。（S-21-003/D-02011/1・文言・ラベル）
 <!-- tazuna:design S-21-003 end -->
 
-<!-- tazuna:design S-21-004 begin src=623da4543477（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-21-004 begin src=9ec52050bdfd（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-21-004 画面設計書：SC-13退会
 
 - 退会後はログインできず、会員情報は削除されること、予約・参加者等は出発日から7年間保持されることを説明する。削除要求に応じた削除を扱わないことは規約に明記する。（S-21-004/D-02011/1・文言・ラベル）
 <!-- tazuna:design S-21-004 end -->
 
-<!-- tazuna:design S-21-005 begin src=04c18427ad45（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-21-005 begin src=64bb3c14d29d（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-21-005 画面設計書：SC-01ツアー検索
 
 - 結果にツアー名・目的地・日数・大人料金最安値・条件合致出発日数を表示する（上流02 SC-01）。（S-21-005/D-02011/1・文言・ラベル）
 <!-- tazuna:design S-21-005 end -->
 
-<!-- tazuna:design S-21-006 begin src=07f5ddb071f1（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-21-006 begin src=e041bd45fd71（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-21-006 画面設計書：SC-02ツアー詳細
 
 - 状態名称は「受付中・催行確定・受付終了」と表示する（上流02 SC-02）。（S-21-006/D-02011/1・文言・ラベル）
@@ -262,45 +262,45 @@
 - 決済中の仮押さえがある会員が別の出発日で予約を始めようとしたときは、選択を出さずに S-13-001/D-10001/25（E-00013）を表示する（S-11-001/D-06003/17）（S-21-006/D-02011/4・文言・ラベル）
 <!-- tazuna:design S-21-006 end -->
 
-<!-- tazuna:design S-21-007 begin src=447708799112（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-21-007 begin src=8db613339a30（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-21-007 画面設計書：SC-07予約入力
 
 - 幼児が料金・席数・最少催行人数に含まれないことを人数入力の近くに表示する（上流01 5.2）。（S-21-007/D-02011/1・文言・ラベル）
 - 決済中の仮押さえの人数を変えようとしたときは、S-13-001/D-10001/25（E-00013）を表示する（S-11-001/D-06003/17）（S-21-007/D-02011/2・文言・ラベル）
 <!-- tazuna:design S-21-007 end -->
 
-<!-- tazuna:design S-21-008 begin src=249849308f6c（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-21-008 begin src=889f768769cc（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-21-008 画面設計書：SC-08予約確認
 
 - 「旅行条件書を確かめ、同意する」の文言と契約条件は上流02 SC-08に合わせる。（S-21-008/D-02011/1・文言・ラベル）
 <!-- tazuna:design S-21-008 end -->
 
-<!-- tazuna:design S-21-009 begin src=e7f27ab293a3（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-21-009 begin src=71f2eb4793c1（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-21-009 画面設計書：SC-09カード情報入力
 
 - 失敗時は理由区分のみを示し、カード番号等の秘密情報を表示しない（上流02 SC-09）。（S-21-009/D-02011/1・文言・ラベル）
 - 決済中に催行中止が決まった場合は、決済成功でも予約が成立せずカード決済を全額取り消すことを知らせる（上流01 5.4、S-13-001/D-10001/9：E-00007）。（S-21-009/D-02011/2・文言・ラベル）
 <!-- tazuna:design S-21-009 end -->
 
-<!-- tazuna:design S-21-010 begin src=f62ddd359ec3（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-21-010 begin src=f539e5588d83（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-21-010 画面設計書：SC-10予約完了
 
 - 振込先は予約ごとに異なり、他の予約の口座に振り込まないよう案内する（上流02 SC-10）。（S-21-010/D-02011/1・文言・ラベル）
 <!-- tazuna:design S-21-010 end -->
 
-<!-- tazuna:design S-21-011 begin src=245a5adc7d30（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-21-011 begin src=4253fde039a6（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-21-011 画面設計書：SC-05マイページ
 
 - 区分名は「これからの予約」「過去の予約」とする（上流02 SC-05）。（S-21-011/D-02011/1・文言・ラベル）
 <!-- tazuna:design S-21-011 end -->
 
-<!-- tazuna:design S-21-012 begin src=c1efa2cec03a（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-21-012 begin src=79731e049a23（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-21-012 画面設計書：SC-06予約詳細
 
 - 予約時点の代表者連絡先・参加者情報が表示される（上流01第5.7節）。（S-21-012/D-02011/1・文言・ラベル）
 <!-- tazuna:design S-21-012 end -->
 
-<!-- tazuna:design S-21-013 begin src=75386e007657（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-21-013 begin src=5f2c93d4cd6c（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-21-013 画面設計書：SC-11予約取消
 
 - 取消料・返金額と返金方法（カード返金・返金対象リスト・請求対象リスト）を明示する（上流02 SC-11）。（S-21-013/D-02011/1・文言・ラベル）
