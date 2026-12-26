@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<!-- 画面モック SC-09 カード情報入力（根拠: S-21-009/D-02018・D-02001〜D-02011。作ったときの設計書: main f7b6e79。データは見本の値） -->
+<!-- 画面モック SC-09 カード情報入力（根拠: S-21-009/D-02018・D-02001〜D-02011。作ったときの設計書: main f7b6e79。直したときの設計書: design/mock-reservation 40affab に S-21-009/D-02018/4〜/7 を足したもの。データは見本の値）
+     カード情報の枠は仮（tazuna-design に issue（番号は人が立てたら書く）。S-21-009/D-02018/6） -->
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
@@ -31,28 +32,85 @@
   <section class="ds-section" aria-labelledby="amount-heading">
     <h2 class="ds-heading" id="amount-heading">支払う金額</h2>
     <dl class="ds-list">
-      <dt>旅行代金の合計</dt><dd><span class="ds-emphasis">145,200円（税込）</span><br><span class="ds-note">税抜 132,000円・消費税 13,200円（10%）</span></dd>
+      <dt>旅行代金</dt><dd><span class="ds-emphasis">145,200円（税込）</span>／税抜 132,000円／消費税 13,200円（税率 10%）</dd>
       <dt>ツアー</dt><dd>見本の高原と湖めぐり 2日間（2027年5月20日 出発）</dd>
     </dl>
   </section>
+  <!-- 外部の入力部品を埋める枠は今の部品にないため、ds-section（見出しと補足）で仮に組む。
+       tazuna-design に issue（番号は人が立てたら書く）（S-21-009/D-02018/6、S-12-001/D-02017/3）。
+       カード情報を本システムの DOM・ログへ出さない（S-21-009/D-02009/1） -->
   <section class="ds-section" aria-labelledby="card-heading">
     <h2 class="ds-heading" id="card-heading">カード情報</h2>
-    <div class="ds-card">
-      <p class="ds-card-title">決済代行会社の入力部品</p>
-      <p class="ds-note">カード番号・有効期限・セキュリティコードは、決済代行会社の部品に入力します。本システムはカード情報を受け取らず、保存もしません（S-21-009/D-02009/1）。</p>
-    </div>
+    <p class="ds-note">カード番号・有効期限・セキュリティコードは、決済代行会社の部品に入力します。本システムはカード情報を受け取らず、保存もしません。</p>
+    <!-- ここに決済代行会社の入力部品が入る -->
+    <p>（表示の例）決済代行会社の入力部品（カード番号・有効期限・セキュリティコード）</p>
   </section>
   <div class="ds-notice ds-notice--danger" role="alert">
     <p class="ds-notice-title">支払いができませんでした（表示の例）</p>
-    <p>カード会社で承認されませんでした。別のカードで入力し直すか、条件を満たせば銀行振込に切り替えられます。</p>
+    <p>カード会社で承認されませんでした。別のカードで入力し直すか、条件を満たせば振込に切り替えられます。</p>
   </div>
-  <form action="SC-10.html">
+  <!-- ［振込に切り替える］［やめる］は処理をする（仮押さえを保って切り替える・解く）ので、button で送る（S-21-009/D-02018/5） -->
+  <form action="SC-10.html" method="post">
     <div class="ds-actions">
-      <a class="ds-button" href="#">やめる</a>
-      <a class="ds-button" href="#">銀行振込に切り替える</a>
-      <button class="ds-button ds-button--primary" type="submit">支払う</button>
+      <button class="ds-button" type="submit" name="choice" value="quit">やめる</button>
+      <button class="ds-button" type="submit" name="choice" value="transfer">振込に切り替える</button>
+      <button class="ds-button ds-button--primary" type="submit" name="choice" value="pay">支払う</button>
     </div>
   </form>
+  <!-- 状態ごとの表示（S-21-009/D-02018/7）。「（表示の例）」は状態ごとに1つだけ出る（同時には出ない） -->
+  <section class="ds-section" aria-labelledby="processing-heading">
+    <h2 class="ds-heading" id="processing-heading">処理中のとき（表示の例・案）</h2>
+    <!-- 決済を送った後は、支払いの操作をすべて非活性にする（S-21-009/D-02008/1）。文言は（案）S-21-009/D-02011/3 -->
+    <div class="ds-notice" role="status">
+      <p class="ds-notice-title">お支払いを処理しています</p>
+      <p>画面を閉じずに、そのままお待ちください。</p>
+    </div>
+    <div class="ds-actions">
+      <button class="ds-button" type="button" disabled>やめる</button>
+      <button class="ds-button" type="button" disabled>振込に切り替える</button>
+      <button class="ds-button ds-button--primary" type="button" disabled>支払う</button>
+    </div>
+  </section>
+  <section class="ds-section" aria-labelledby="inquiry-heading">
+    <h2 class="ds-heading" id="inquiry-heading">結果を照会しているとき（表示の例・案）</h2>
+    <!-- 決済の結果がまだ分からない（照会中。S-21-009/D-02007/1）。文言は（案）S-21-009/D-02011/4 で E-00013 を使う。支払いの操作は出さず、マイページへのリンクだけ -->
+    <div class="ds-notice ds-notice--warning" role="status">
+      <p class="ds-notice-title">カードのお支払いの結果を確かめています。結果が出るまで、この予約の取り消しや別の出発日での予約はできません。しばらくしてからマイページでご確認ください。</p>
+    </div>
+    <div class="ds-actions">
+      <a class="ds-button ds-button--primary" href="#">マイページで予約を見る</a>
+    </div>
+  </section>
+  <section class="ds-section" aria-labelledby="quit-heading">
+    <h2 class="ds-heading" id="quit-heading">決済を送った後に［やめる］を選んだとき（表示の例）</h2>
+    <!-- E-00013（S-21-009/D-02003/4）。仮押さえは解かない -->
+    <div class="ds-notice ds-notice--warning" role="status">
+      <p class="ds-notice-title">カードのお支払いの結果を確かめています。結果が出るまで、この予約の取り消しや別の出発日での予約はできません。しばらくしてからマイページでご確認ください。</p>
+    </div>
+    <div class="ds-actions">
+      <a class="ds-button ds-button--primary" href="#">マイページで予約を見る</a>
+    </div>
+  </section>
+  <section class="ds-section" aria-labelledby="cancelled-heading">
+    <h2 class="ds-heading" id="cancelled-heading">決済中に催行中止が決まったとき（表示の例）</h2>
+    <!-- E-00007（S-21-009/D-02011/2）。予約は成立せず、カード決済は全額取り消す -->
+    <div class="ds-notice ds-notice--danger" role="alert">
+      <p class="ds-notice-title">催行中止のため予約は成立しません。カード決済は全額取り消します。</p>
+    </div>
+    <div class="ds-actions">
+      <a class="ds-button ds-button--primary" href="#">ツアーをさがす</a>
+    </div>
+  </section>
+  <section class="ds-section" aria-labelledby="deadline-heading">
+    <h2 class="ds-heading" id="deadline-heading">受付期限を過ぎていたとき（表示の例）</h2>
+    <!-- E-00015（S-21-009/D-02003/3）。決済は送らず、仮押さえを解く。振込への切り替えは出さない -->
+    <div class="ds-notice ds-notice--danger" role="alert">
+      <p class="ds-notice-title">お申し込みの受付期限を過ぎたため、このご予約は承れませんでした。お取りしていた席はお戻ししました。別の出発日をお選びください。</p>
+    </div>
+    <div class="ds-actions">
+      <a class="ds-button ds-button--primary" href="#">ツアーの詳細に戻る</a>
+    </div>
+  </section>
 </main>
 </body>
 </html>

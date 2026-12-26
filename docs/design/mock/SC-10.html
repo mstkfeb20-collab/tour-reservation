@@ -1,5 +1,7 @@
 <!DOCTYPE html>
-<!-- 画面モック SC-10 予約完了（根拠: S-21-010/D-02018・D-02001〜D-02011。作ったときの設計書: main f7b6e79。データは見本の値） -->
+<!-- 画面モック SC-10 予約完了（根拠: S-21-010/D-02018・D-02001〜D-02011。作ったときの設計書: main f7b6e79。直したときの設計書: design/mock-reservation 40affab に S-21-010/D-02018/4・/5 を足したもの。データは見本の値）
+     見本は振込の予約。カードの予約は進み具合が 入力・確認・支払い・完了 の4段（すべて済み）で、支払方法は「カード」、お振込みのまとまりを出さない（S-21-010/D-02018/5・D-02003/1）。
+     ［ツアーをさがす］［マイページで予約を見る］は画面を移るだけなので a のまま -->
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
@@ -37,20 +39,22 @@
       <dt>予約番号</dt><dd><span class="ds-emphasis">R-0000123</span></dd>
       <dt>ツアー</dt><dd>見本の高原と湖めぐり 2日間</dd>
       <dt>出発日</dt><dd>2027年5月20日（木）</dd>
-      <dt>旅行代金</dt><dd>145,200円（税込）<br><span class="ds-note">税抜 132,000円・消費税 13,200円（10%）</span></dd>
-      <dt>支払方法</dt><dd>銀行振込</dd>
-      <dt>確認メール</dt><dd>taro@example.jp に送りました</dd>
+      <dt>旅行代金</dt><dd>145,200円（税込）／税抜 132,000円／消費税 13,200円（税率 10%）</dd>
+      <dt>支払方法</dt><dd>振込</dd>
+      <dt>確認メール</dt><dd>taro@example.jp に送りました<br><!-- 確認メールを送れなかったときは、値の代わりに S-21-010/D-02011/2（案）の文を出す（S-21-010/D-02018/4） --><span class="ds-note">（表示の例・案）送れなかったとき: 確認メールを送れませんでした。予約の内容は、マイページでご確認いただけます。</span></dd>
     </dl>
   </section>
+  <!-- お振込みのまとまりは、振込の予約だけに出す（S-21-010/D-02003/1・D-02018/1） -->
   <section class="ds-section" aria-labelledby="transfer-heading">
-    <h2 class="ds-heading" id="transfer-heading">お振込み（振込の予約だけ）</h2>
+    <h2 class="ds-heading" id="transfer-heading">お振込み</h2>
     <dl class="ds-list">
       <dt>支払期限</dt><dd><span class="ds-emphasis">2027年4月26日（月）</span></dd>
       <dt>振込先</dt><dd>見本銀行 見本支店（店番号 000）<br>普通 0000000<br>名義 ミホン ツアー</dd>
     </dl>
     <div class="ds-notice ds-notice--warning">
       <p class="ds-notice-title">振込先は、予約ごとに違います</p>
-      <p>ほかの予約の口座に振り込まないでください。支払期限までに入金がないと、予約は取り消されます。</p>
+      <p>ほかの予約の口座に振り込まないでください。</p>
+      <!-- 支払期限までに入金がないときの案内（違約料に触れるか）は業務で決まっていないので、ここには書かない -->
     </div>
   </section>
   <div class="ds-actions">
