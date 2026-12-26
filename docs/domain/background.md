@@ -2,10 +2,12 @@
 
 > ID 設計から転記した、判断の材料になる事実。守らせるルールではない。
 
-<!-- tazuna:design S-12-001 begin src=44a3401efa52（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-12-001 begin src=88aa7d717b7b（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-12-001 画面共通設計書：画面共通設計書
 
 - 用語はdocs/upstream/01_要件定義書.md第7節に合わせ、「出発日」「旅行代金」「支払期限」「取消料」「返金額」を統一して使う。（S-12-001/D-02011/1・文言・ラベル）
+- お客様に見せる料金と旅行代金は、税込の額を必ず出し、税抜の額と消費税額を添える（総額表示の義務。消費税法63条。S-22-006/D-04015/1）（Masato 2026-12-26 決定）。金額は金額計算の部品（S-17-001/D-14006/3）から受け取り、画面で計算しない（S-12-001/D-02011/2・文言・ラベル）
+- 出し方は次のとおりとする。単価（出発日の大人料金・子供料金）は「〇円（税込）」に「税抜 〇円」を添え、消費税額は旅行代金（合計）にだけ「旅行代金 〇円（税込）／税抜 〇円／消費税 〇円（税率 〇%）」の形で出す。一覧の料金（SC-01 の大人料金の最安値・SC-05 の旅行代金）は税込の額に「（税込）」と添えて出し、税抜と消費税額は詳細の画面（SC-02・SC-06）で出す（Masato 2026-12-26 決定）（S-12-001/D-02011/3・文言・ラベル）
 <!-- tazuna:design S-12-001 end -->
 
 <!-- tazuna:design S-16-001 begin src=28493177518d（scripts/design/transcribe.py が作る。手で直さない） -->
@@ -24,7 +26,7 @@
 - ツアーはマスタとして扱う（S-20/D-05014/1）。（S-16-002/D-05014/1・マスタとトランザクションの区別）
 <!-- tazuna:design S-16-002 end -->
 
-<!-- tazuna:design S-16-003 begin src=d9aa1412c66c（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-16-003 begin src=b592b16663ee（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-16-003 テーブル設計書：departure
 
 - 初期5万出発日、年間1万件の追加を見込み、実測で見直す。（S-16-003/D-05011/1・データ量・増加見込み）
@@ -32,12 +34,13 @@
 - 出発日はマスタとして扱うが、残席と催行状態は業務更新対象とする（S-20/D-05014/1）。（S-16-003/D-05014/1・マスタとトランザクションの区別）
 <!-- tazuna:design S-16-003 end -->
 
-<!-- tazuna:design S-16-004 begin src=2919628b5f44（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-16-004 begin src=a21752279938（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-16-004 テーブル設計書：reservation
 
 - 年間10万予約、10年間100万予約を見込み、ピークを測定して見直す。（S-16-004/D-05011/1・データ量・増加見込み）
 - （廃止。[3]で置き換え）容量の積算（S-20-001/D-05009/20）: 保持は出発日から7年で、予約は出発の約1年前から受けるため8年分（80万行）で積算する。実効行サイズ約250バイト（索引込みで約410MB）。（S-16-004/D-05011/2・データ量・増加見込み）
 - 容量の積算（S-20-001/D-05009/20・/25）: 保持は出発日から7年で、予約は出発の約1年前から受けるため8年分（80万行）で積算する。実効行サイズ約750バイト（代表者の予約時点の氏名・郵便番号・住所の3列の約0.5KB を含む。S-20-001/D-05018/11）、索引込みで約850MB。（S-16-004/D-05011/3・データ量・増加見込み）
+- D-05001/1 の3列で予約の実効行サイズは約20バイト増えるが、[3] の積算（索引込みで約850MB）と DB の領域の確保（S-20-001/D-05009/25）は変えない（S-16-004/D-05011/4・データ量・増加見込み）
 - 予約はトランザクションとして扱う（S-20/D-05014/2）。（S-16-004/D-05014/1・マスタとトランザクションの区別）
 <!-- tazuna:design S-16-004 end -->
 
@@ -168,7 +171,7 @@
 - 共有セッションはトランザクションとする（S-20-001/D-05014/2）。（S-16-019/D-05014/1・マスタとトランザクションの区別）
 <!-- tazuna:design S-16-019 end -->
 
-<!-- tazuna:design S-17-001 begin src=6cd70513db2f（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-17-001 begin src=3ee352ef3d89（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-17-001 共通部品設計書：共通部品設計書
 
 - 共通部品と使う処理は次のとおりとする。「—」はこの表で使う処理を列挙していないことを示す。（S-17-001/D-14006/1・共通部品の一覧）
@@ -187,6 +190,7 @@
   | 日時（Clock） | — |
   | DB操作 | — |
 - メール・IF-21・IF-31の部品は永続化済みの識別子・結果・未完了状態を再開可能に扱う。業務更新と要求の同一トランザクション化、決済注文番号、結果不明時の扱いはS-11-001/D-06001/3・/4に従う。決済トークンは保持しない（S-14-001/D-11009/1）。メール送信は配信サービスが受け付けた時点で完了とし、送達・バウンスの確認は対象外とする。どの種別の送信要求（会員登録など対象が決済・返金・決済注文でないメールを含む）も作れること。メール要求の対象の持ち方は実装で決める（S-16-014/D-05003/1）。（S-17-001/D-14006/2・共通部品の一覧）
+- 金額計算の部品は、税込の単価・旅行代金（税込）・税抜合計・消費税額と、税率が変わった後の内訳（D-04002/3〜/5）を出す。ツアー検索・ツアー詳細・予約登録・予約照会・取消もこの部品を使い、画面・メール・帳票は税込・税抜・消費税額を自分で計算しない（S-11-001/D-14013/16）（S-17-001/D-14006/3・共通部品の一覧）
 <!-- tazuna:design S-17-001 end -->
 
 <!-- tazuna:design S-18-001 begin src=7de65df62404（scripts/design/transcribe.py が作る。手で直さない） -->
@@ -207,7 +211,7 @@
 - 外部決済の待ち時間は画面処理の応答目標から除外し、別途外部応答時間を記録する。（S-19-001/D-12007/2・性能測定の条件）
 <!-- tazuna:design S-19-001 end -->
 
-<!-- tazuna:design S-20-001 begin src=e7d77ec08a44（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-20-001 begin src=4ad3c7b19a13（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-20-001 データモデル設計書：データモデル設計書
 
 - マスタは tour（ツアー）、departure（出発日）、virtual_account（振込口座）、bank_holiday（銀行休業日）とする。（S-20-001/D-05014/1・マスタとトランザクションの区別）
@@ -242,13 +246,14 @@
 - 退会後はログインできず、会員情報は削除されること、予約・参加者等は出発日から7年間保持されることを説明する。削除要求に応じた削除を扱わないことは規約に明記する。（S-21-004/D-02011/1・文言・ラベル）
 <!-- tazuna:design S-21-004 end -->
 
-<!-- tazuna:design S-21-005 begin src=64bb3c14d29d（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-21-005 begin src=279f12edd785（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-21-005 画面設計書：SC-01ツアー検索
 
 - 結果にツアー名・目的地・日数・大人料金最安値・条件合致出発日数を表示する（上流02 SC-01）。（S-21-005/D-02011/1・文言・ラベル）
+- 大人料金の最安値は、出発日ごとに出発日に効く税率で出した税込の大人料金（S-17-001/D-04002/3）のうちの最安値とする（S-12-001/D-02011/2・/3）（S-21-005/D-02011/2・文言・ラベル）
 <!-- tazuna:design S-21-005 end -->
 
-<!-- tazuna:design S-21-006 begin src=e041bd45fd71（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-21-006 begin src=bbdf3ff015cf（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-21-006 画面設計書：SC-02ツアー詳細
 
 - 状態名称は「受付中・催行確定・受付終了」と表示する（上流02 SC-02）。（S-21-006/D-02011/1・文言・ラベル）
@@ -262,14 +267,14 @@
 - 決済中の仮押さえがある会員が別の出発日で予約を始めようとしたときは、選択を出さずに S-13-001/D-10001/25（E-00013）を表示する（S-11-001/D-06003/17）（S-21-006/D-02011/4・文言・ラベル）
 <!-- tazuna:design S-21-006 end -->
 
-<!-- tazuna:design S-21-007 begin src=8db613339a30（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-21-007 begin src=5a5e281b63ae（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-21-007 画面設計書：SC-07予約入力
 
 - 幼児が料金・席数・最少催行人数に含まれないことを人数入力の近くに表示する（上流01 5.2）。（S-21-007/D-02011/1・文言・ラベル）
 - 決済中の仮押さえの人数を変えようとしたときは、S-13-001/D-10001/25（E-00013）を表示する（S-11-001/D-06003/17）（S-21-007/D-02011/2・文言・ラベル）
 <!-- tazuna:design S-21-007 end -->
 
-<!-- tazuna:design S-21-008 begin src=889f768769cc（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-21-008 begin src=1f0edf333343（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-21-008 画面設計書：SC-08予約確認
 
 - 「旅行条件書を確かめ、同意する」の文言と契約条件は上流02 SC-08に合わせる。（S-21-008/D-02011/1・文言・ラベル）
@@ -282,25 +287,25 @@
 - 決済中に催行中止が決まった場合は、決済成功でも予約が成立せずカード決済を全額取り消すことを知らせる（上流01 5.4、S-13-001/D-10001/9：E-00007）。（S-21-009/D-02011/2・文言・ラベル）
 <!-- tazuna:design S-21-009 end -->
 
-<!-- tazuna:design S-21-010 begin src=f539e5588d83（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-21-010 begin src=725a64aa16e5（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-21-010 画面設計書：SC-10予約完了
 
 - 振込先は予約ごとに異なり、他の予約の口座に振り込まないよう案内する（上流02 SC-10）。（S-21-010/D-02011/1・文言・ラベル）
 <!-- tazuna:design S-21-010 end -->
 
-<!-- tazuna:design S-21-011 begin src=4253fde039a6（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-21-011 begin src=f64c297775c5（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-21-011 画面設計書：SC-05マイページ
 
 - 区分名は「これからの予約」「過去の予約」とする（上流02 SC-05）。（S-21-011/D-02011/1・文言・ラベル）
 <!-- tazuna:design S-21-011 end -->
 
-<!-- tazuna:design S-21-012 begin src=79731e049a23（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-21-012 begin src=ee344c7e7ec1（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-21-012 画面設計書：SC-06予約詳細
 
 - 予約時点の代表者連絡先・参加者情報が表示される（上流01第5.7節）。（S-21-012/D-02011/1・文言・ラベル）
 <!-- tazuna:design S-21-012 end -->
 
-<!-- tazuna:design S-21-013 begin src=5f2c93d4cd6c（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-21-013 begin src=5e67cfc9e374（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-21-013 画面設計書：SC-11予約取消
 
 - 取消料・返金額と返金方法（カード返金・返金対象リスト・請求対象リスト）を明示する（上流02 SC-11）。（S-21-013/D-02011/1・文言・ラベル）
@@ -330,38 +335,38 @@
 - 会員が本システムの会員登録を終了し、以後ログインできない状態にする。（S-22-004/D-01002/1・処理の目的・利用者）
 <!-- tazuna:design S-22-004 end -->
 
-<!-- tazuna:design S-22-005 begin src=d9bbbf424cc7（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-22-005 begin src=b0846a08802f（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-22-005 処理設計書：ツアー検索
 
 - 訪問者・会員が条件に合うツアーと出発日を検索し、詳細を参照する。（S-22-005/D-01002/1・処理の目的・利用者）
 <!-- tazuna:design S-22-005 end -->
 
-<!-- tazuna:design S-22-006 begin src=4ae9520c767d（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-22-006 begin src=b0ff33c94070（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-22-006 処理設計書：予約登録
 
 - 会員が出発日・参加者・支払方法を指定し、旅行契約を成立させる。（S-22-006/D-01002/1・処理の目的・利用者）
 - 催行確定後に成立する予約は成立後すぐIF-21で手配会社へ送る（上流01 5.6）。（S-22-006/D-07004/1・連携のタイミング・頻度）
 <!-- tazuna:design S-22-006 end -->
 
-<!-- tazuna:design S-22-007 begin src=8f83ee7eb869（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-22-007 begin src=783ea6ad316e（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-22-007 処理設計書：予約照会
 
 - 会員が自身の予約一覧と詳細を参照する。（S-22-007/D-01002/1・処理の目的・利用者）
 <!-- tazuna:design S-22-007 end -->
 
-<!-- tazuna:design S-22-008 begin src=504ae098953f（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-22-008 begin src=d06717f44a4b（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-22-008 処理設計書：予約取消
 
 - 会員が出発日前日までに予約を取り消し、取消料・返金・請求を確定する。（S-22-008/D-01002/1・処理の目的・利用者）
 <!-- tazuna:design S-22-008 end -->
 
-<!-- tazuna:design S-22-009 begin src=1c0cfa0dd6ca（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-22-009 begin src=9f11a5a01d76（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-22-009 処理設計書：振込データ取込
 
 - J110が銀行入金明細を取り込み、予約への突合・入金済判定・不一致/返金対象記録を行う。（S-22-009/D-01002/1・処理の目的・利用者）
 <!-- tazuna:design S-22-009 end -->
 
-<!-- tazuna:design S-22-010 begin src=aa148051a2f3（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-22-010 begin src=c27cbdb3225c（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-22-010 処理設計書：支払期限切れ取消
 
 - J120が支払期限を過ぎても未入金の予約を取消済にし、違約料を請求または入金差額の返金対象にする。（S-22-010/D-01002/1・処理の目的・利用者）
@@ -435,7 +440,7 @@
 - 出発日の翌日の朝、該当する予約の口座を使い回し待ちにし、割り当てを解いてから1年たった口座を空きに戻す（上流03 J150・上流04 2.4）。（S-23-005/D-08001/3・ジョブ一覧・ジョブネット）
 <!-- tazuna:design S-23-005 end -->
 
-<!-- tazuna:design S-24-001 begin src=e70d1817c122（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-24-001 begin src=185e9eb2db18（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-24-001 IF定義書：IF-31決済代行API
 
 - 予約確定時に売上、取消・催行中止時に返金、決済中の催行中止時に全額取消、応答不明時に結果照会を行う（上流03 IF-31）。（S-24-001/D-07004/1・連携のタイミング・頻度）
@@ -460,7 +465,7 @@
 - 手配会社は連携番号で受けた内容を照会できる前提とし、障害復旧時に照会する（上流01 8、上流03 IF-21）。照会のAPI仕様・対象範囲・保持期間は相手との合意待ち。（S-24-003/D-07013/2・相手システムの仕様書）
 <!-- tazuna:design S-24-003 end -->
 
-<!-- tazuna:design S-32-001 begin src=417b90678781（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-32-001 begin src=c053f751622c（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-32-001 運用設計書：運用設計書
 
 - 運用手順書・連絡網・ジョブ一覧・IF接続先一覧は管理対象リポジトリと運用文書庫に版管理して配置する。（S-32-001/D-16006/1・運用ドキュメントの所在）
