@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<!-- 画面モック SC-09 カード情報入力（根拠: S-21-009/D-02018・D-02001〜D-02011。作ったときの設計書: main f7b6e79。データは見本の値） -->
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>カードで支払う</title>
+  <link rel="stylesheet" href="../../design-system/tokens.css">
+  <link rel="stylesheet" href="../../design-system/components.css">
+</head>
+<body>
+<header class="ds-header">
+  <a class="ds-header-name" href="#">ツアー予約</a>
+  <nav class="ds-nav" aria-label="画面">
+    <a href="#">ツアーをさがす</a>
+    <a href="#">マイページ</a>
+  </nav>
+</header>
+<div class="ds-scene">
+  <div class="ds-scene-view" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <label class="ds-choice ds-scene-stop"><input type="checkbox"> 模様を止める</label>
+</div>
+<main class="ds-main">
+  <ol class="ds-steps" aria-label="予約の進み具合">
+    <li class="ds-step ds-step--done">入力</li>
+    <li class="ds-step ds-step--done">確認</li>
+    <li class="ds-step" aria-current="step">支払い</li>
+    <li class="ds-step">完了</li>
+  </ol>
+  <h1 class="ds-title">カードで支払う</h1>
+  <section class="ds-section" aria-labelledby="amount-heading">
+    <h2 class="ds-heading" id="amount-heading">支払う金額</h2>
+    <dl class="ds-list">
+      <dt>旅行代金の合計</dt><dd><span class="ds-emphasis">132,000円</span></dd>
+      <dt>ツアー</dt><dd>見本の高原と湖めぐり 2日間（2027年5月20日 出発）</dd>
+    </dl>
+  </section>
+  <section class="ds-section" aria-labelledby="card-heading">
+    <h2 class="ds-heading" id="card-heading">カード情報</h2>
+    <div class="ds-card">
+      <p class="ds-card-title">決済代行会社の入力部品</p>
+      <p class="ds-note">カード番号・有効期限・セキュリティコードは、決済代行会社の部品に入力します。本システムはカード情報を受け取らず、保存もしません（S-21-009/D-02009/1）。</p>
+    </div>
+  </section>
+  <div class="ds-notice ds-notice--danger" role="alert">
+    <p class="ds-notice-title">支払いができませんでした（表示の例）</p>
+    <p>カード会社で承認されませんでした。別のカードで入力し直すか、条件を満たせば銀行振込に切り替えられます。</p>
+  </div>
+  <form action="SC-10.html">
+    <div class="ds-actions">
+      <a class="ds-button" href="#">やめる</a>
+      <a class="ds-button" href="#">銀行振込に切り替える</a>
+      <button class="ds-button ds-button--primary" type="submit">支払う</button>
+    </div>
+  </form>
+</main>
+</body>
+</html>

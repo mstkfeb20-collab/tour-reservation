@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<!-- 画面モック SC-08 予約確認（根拠: S-21-008/D-02018・D-02001〜D-02011。作ったときの設計書: main f7b6e79。データは見本の値） -->
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>予約内容の確認</title>
+  <link rel="stylesheet" href="../../design-system/tokens.css">
+  <link rel="stylesheet" href="../../design-system/components.css">
+</head>
+<body>
+<header class="ds-header">
+  <a class="ds-header-name" href="#">ツアー予約</a>
+  <nav class="ds-nav" aria-label="画面">
+    <a href="#">ツアーをさがす</a>
+    <a href="#">マイページ</a>
+  </nav>
+</header>
+<div class="ds-scene">
+  <div class="ds-scene-view" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <label class="ds-choice ds-scene-stop"><input type="checkbox"> 模様を止める</label>
+</div>
+<main class="ds-main">
+  <ol class="ds-steps" aria-label="予約の進み具合">
+    <li class="ds-step ds-step--done">入力</li>
+    <li class="ds-step" aria-current="step">確認</li>
+    <li class="ds-step">完了</li>
+  </ol>
+  <h1 class="ds-title">予約内容の確認</h1>
+  <section class="ds-section" aria-labelledby="money-heading">
+    <h2 class="ds-heading" id="money-heading">旅行代金と支払い</h2>
+    <dl class="ds-list">
+      <dt>旅行代金の合計</dt><dd><span class="ds-emphasis">132,000円</span><br><span class="ds-note">大人 48,000円 × 2名、子供 36,000円 × 1名</span></dd>
+      <dt>支払方法</dt><dd>銀行振込</dd>
+      <dt>支払期限</dt><dd><span class="ds-emphasis">2027年4月26日（月）</span></dd>
+    </dl>
+    <div class="ds-notice ds-notice--warning">
+      <p class="ds-notice-title">予約を確定した時点で、旅行契約が成立します</p>
+      <p>振込の前でも契約は成立し、取り消すと下の取消料がかかります。予約の内容は、確定したあとは変えられません。</p>
+    </div>
+  </section>
+  <section class="ds-section" aria-labelledby="cancel-heading">
+    <h2 class="ds-heading" id="cancel-heading">取消料の規定</h2>
+    <div class="ds-table-wrap" role="region" aria-label="取消料の規定" tabindex="0">
+      <table class="ds-table">
+        <thead><tr><th scope="col">取り消す日</th><th scope="col" class="ds-num">取消料（旅行代金に対して）</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">出発日の21日前まで</th><td class="ds-num">0%</td></tr>
+          <tr><th scope="row">20日前から8日前まで</th><td class="ds-num">20%</td></tr>
+          <tr><th scope="row">7日前から2日前まで</th><td class="ds-num">30%</td></tr>
+          <tr><th scope="row">前日</th><td class="ds-num">40%</td></tr>
+          <tr><th scope="row">出発日当日の規定の出発時刻より前</th><td class="ds-num">50%</td></tr>
+          <tr><th scope="row">規定の出発時刻以降・無連絡の不参加</th><td class="ds-num">100%</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="ds-note">率と段階は設定の値で出す（S-17-001/D-04010）。日帰りのツアーは段階が違う（見本は宿泊あり）。</p>
+  </section>
+  <section class="ds-section" aria-labelledby="tour-heading">
+    <h2 class="ds-heading" id="tour-heading">予約の内容</h2>
+    <dl class="ds-list">
+      <dt>ツアー</dt><dd>見本の高原と湖めぐり 2日間</dd>
+      <dt>出発日</dt><dd>2027年5月20日（木）</dd>
+      <dt>代表者の連絡先</dt><dd>0120-000-000 ／ taro@example.jp</dd>
+    </dl>
+    <div class="ds-table-wrap" role="region" aria-label="参加者" tabindex="0">
+      <table class="ds-table">
+        <thead><tr><th scope="col">参加者</th><th scope="col">区分</th><th scope="col">性別</th><th scope="col">生年月日</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">見本 太郎（ミホン タロウ）</th><td>大人</td><td>男性</td><td>1985年4月1日</td></tr>
+          <tr><th scope="row">見本 花子（ミホン ハナコ）</th><td>大人</td><td>女性</td><td>1987年8月15日</td></tr>
+          <tr><th scope="row">見本 一郎（ミホン イチロウ）</th><td>子供</td><td>男性</td><td>2018年6月3日</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+  <form action="SC-10.html">
+    <label class="ds-choice"><input type="checkbox" name="agree" value="true" required> 旅行条件書を確かめ、同意する</label>
+    <p><a href="#">旅行条件書を開く</a></p>
+    <div class="ds-actions">
+      <a class="ds-button" href="SC-07.html">入力に戻る</a>
+      <button class="ds-button ds-button--primary" type="submit">予約を確定する</button>
+    </div>
+  </form>
+</main>
+</body>
+</html>

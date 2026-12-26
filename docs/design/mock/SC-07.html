@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<!-- 画面モック SC-07 予約入力（根拠: S-21-007/D-02018・D-02001〜D-02011。作ったときの設計書: main f7b6e79。データは見本の値） -->
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>予約の入力</title>
+  <link rel="stylesheet" href="../../design-system/tokens.css">
+  <link rel="stylesheet" href="../../design-system/components.css">
+</head>
+<body>
+<header class="ds-header">
+  <a class="ds-header-name" href="#">ツアー予約</a>
+  <nav class="ds-nav" aria-label="画面">
+    <a href="#">ツアーをさがす</a>
+    <a href="#">マイページ</a>
+  </nav>
+</header>
+<div class="ds-scene">
+  <div class="ds-scene-view" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <label class="ds-choice ds-scene-stop"><input type="checkbox"> 模様を止める</label>
+</div>
+<main class="ds-main">
+  <ol class="ds-steps" aria-label="予約の進み具合">
+    <li class="ds-step" aria-current="step">入力</li>
+    <li class="ds-step">確認</li>
+    <li class="ds-step">完了</li>
+  </ol>
+  <h1 class="ds-title">予約の入力</h1>
+  <section class="ds-section" aria-labelledby="tour-heading">
+    <h2 class="ds-heading" id="tour-heading">ツアー</h2>
+    <dl class="ds-list">
+      <dt>ツアー</dt><dd>見本の高原と湖めぐり 2日間</dd>
+      <dt>出発日</dt><dd>2027年5月20日（木）</dd>
+      <dt>料金（1人）</dt><dd>大人 48,000円 ／ 子供 36,000円 ／ 幼児 0円</dd>
+      <dt>人数</dt><dd>大人 2名・子供 1名・幼児 0名<br><span class="ds-note">幼児は料金・席数・最少催行人数に数えません。人数を変えるときは、ツアーの詳細に戻って押さえ直します。</span><br><a href="#">人数を変える（ツアーの詳細へ）</a></dd>
+    </dl>
+  </section>
+  <form action="SC-08.html">
+    <section class="ds-section" aria-labelledby="p1-heading">
+      <h2 class="ds-heading" id="p1-heading">参加者 1人目（会員ご本人）</h2>
+      <dl class="ds-list">
+        <dt>氏名</dt><dd>見本 太郎（ミホン タロウ）</dd>
+        <dt>性別</dt><dd>男性</dd>
+        <dt>生年月日</dt><dd>1985年4月1日（大人）</dd>
+      </dl>
+    </section>
+    <section class="ds-section" aria-labelledby="p2-heading">
+      <h2 class="ds-heading" id="p2-heading">参加者 2人目</h2>
+      <div class="ds-fields">
+        <div class="ds-field">
+          <label class="ds-label" for="p2-last">姓<span class="ds-required">必須</span></label>
+          <input class="ds-input" id="p2-last" name="p2Last" maxlength="50" required>
+        </div>
+        <div class="ds-field">
+          <label class="ds-label" for="p2-first">名<span class="ds-required">必須</span></label>
+          <input class="ds-input" id="p2-first" name="p2First" maxlength="50" required>
+        </div>
+      </div>
+      <div class="ds-fields">
+        <div class="ds-field">
+          <label class="ds-label" for="p2-last-kana">セイ<span class="ds-required">必須</span></label>
+          <input class="ds-input" id="p2-last-kana" name="p2LastKana" maxlength="50" required>
+        </div>
+        <div class="ds-field">
+          <label class="ds-label" for="p2-first-kana">メイ<span class="ds-required">必須</span></label>
+          <input class="ds-input" id="p2-first-kana" name="p2FirstKana" maxlength="50" required>
+        </div>
+      </div>
+      <fieldset class="ds-choices">
+        <legend class="ds-label">性別<span class="ds-required">必須</span></legend>
+        <label class="ds-choice"><input type="radio" name="p2Gender" value="male" required> 男性</label>
+        <label class="ds-choice"><input type="radio" name="p2Gender" value="female"> 女性</label>
+        <label class="ds-choice"><input type="radio" name="p2Gender" value="none"> 回答しない</label>
+      </fieldset>
+      <div class="ds-field">
+        <label class="ds-label" for="p2-birth">生年月日<span class="ds-required">必須</span></label>
+        <span class="ds-hint" id="p2-birth-hint">参加者区分（大人・子供・幼児）は、出発日の年齢で決まります</span>
+        <input class="ds-input ds-input--short" id="p2-birth" name="p2Birth" type="date" aria-describedby="p2-birth-hint" required>
+      </div>
+    </section>
+    <section class="ds-section" aria-labelledby="p3-heading">
+      <h2 class="ds-heading" id="p3-heading">参加者 3人目</h2>
+      <p class="ds-note">（2人目と同じ入力欄。人数の分だけ繰り返す）</p>
+    </section>
+    <section class="ds-section" aria-labelledby="contact-heading">
+      <h2 class="ds-heading" id="contact-heading">代表者の連絡先</h2>
+      <div class="ds-field">
+        <label class="ds-label" for="tel">電話番号<span class="ds-required">必須</span></label>
+        <span class="ds-hint" id="tel-hint">10〜11桁。ハイフンはあってもなくてもかまいません</span>
+        <input class="ds-input" id="tel" name="tel" type="tel" value="0120-000-000" aria-describedby="tel-hint" required>
+      </div>
+      <div class="ds-field">
+        <label class="ds-label" for="mail">メールアドレス<span class="ds-required">必須</span></label>
+        <input class="ds-input" id="mail" name="mail" type="email" value="taro@example.jp" maxlength="254" required>
+      </div>
+    </section>
+    <section class="ds-section" aria-labelledby="pay-heading">
+      <h2 class="ds-heading" id="pay-heading">支払方法</h2>
+      <fieldset class="ds-choices">
+        <legend class="ds-label">支払方法<span class="ds-required">必須</span></legend>
+        <label class="ds-choice"><input type="radio" name="payment" value="card" required> クレジットカード</label>
+        <label class="ds-choice"><input type="radio" name="payment" value="transfer"> 銀行振込（出発日の21日前まで選べます）</label>
+      </fieldset>
+      <div class="ds-notice ds-notice--warning">
+        <p class="ds-notice-title">振込を選べないとき（表示の例）</p>
+        <p>出発日の21日前を過ぎたため、振込は選べません。クレジットカードを選んでください。</p>
+      </div>
+    </section>
+    <div class="ds-actions">
+      <a class="ds-button" href="#">ツアーの詳細に戻る</a>
+      <button class="ds-button ds-button--primary" type="submit">確認へ進む</button>
+    </div>
+  </form>
+</main>
+</body>
+</html>

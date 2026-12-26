@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<!-- 画面モック SC-10 予約完了（根拠: S-21-010/D-02018・D-02001〜D-02011。作ったときの設計書: main f7b6e79。データは見本の値） -->
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>予約が完了しました</title>
+  <link rel="stylesheet" href="../../design-system/tokens.css">
+  <link rel="stylesheet" href="../../design-system/components.css">
+</head>
+<body>
+<header class="ds-header">
+  <a class="ds-header-name" href="#">ツアー予約</a>
+  <nav class="ds-nav" aria-label="画面">
+    <a href="#">ツアーをさがす</a>
+    <a href="#">マイページ</a>
+  </nav>
+</header>
+<div class="ds-scene">
+  <div class="ds-scene-view" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <label class="ds-choice ds-scene-stop"><input type="checkbox"> 模様を止める</label>
+</div>
+<main class="ds-main">
+  <ol class="ds-steps" aria-label="予約の進み具合">
+    <li class="ds-step ds-step--done">入力</li>
+    <li class="ds-step ds-step--done">確認</li>
+    <li class="ds-step ds-step--done" aria-current="step">完了</li>
+  </ol>
+  <div class="ds-done" aria-hidden="true">
+    <svg viewBox="0 0 72 72"><circle cx="36" cy="36" r="33"/><path d="M21 37L32 48L52 26"/></svg>
+    <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+  </div>
+  <h1 class="ds-title">予約が完了しました</h1>
+  <section class="ds-section" aria-labelledby="no-heading">
+    <h2 class="ds-heading" id="no-heading">予約番号</h2>
+    <dl class="ds-list">
+      <dt>予約番号</dt><dd><span class="ds-emphasis">R-0000123</span></dd>
+      <dt>ツアー</dt><dd>見本の高原と湖めぐり 2日間</dd>
+      <dt>出発日</dt><dd>2027年5月20日（木）</dd>
+      <dt>旅行代金</dt><dd>132,000円</dd>
+      <dt>支払方法</dt><dd>銀行振込</dd>
+      <dt>確認メール</dt><dd>taro@example.jp に送りました</dd>
+    </dl>
+  </section>
+  <section class="ds-section" aria-labelledby="transfer-heading">
+    <h2 class="ds-heading" id="transfer-heading">お振込み（振込の予約だけ）</h2>
+    <dl class="ds-list">
+      <dt>支払期限</dt><dd><span class="ds-emphasis">2027年4月26日（月）</span></dd>
+      <dt>振込先</dt><dd>見本銀行 見本支店（店番号 000）<br>普通 0000000<br>名義 ミホン ツアー</dd>
+    </dl>
+    <div class="ds-notice ds-notice--warning">
+      <p class="ds-notice-title">振込先は、予約ごとに違います</p>
+      <p>ほかの予約の口座に振り込まないでください。支払期限までに入金がないと、予約は取り消されます。</p>
+    </div>
+  </section>
+  <div class="ds-actions">
+    <a class="ds-button" href="#">ツアーをさがす</a>
+    <a class="ds-button ds-button--primary" href="#">マイページで予約を見る</a>
+  </div>
+</main>
+</body>
+</html>
