@@ -46,8 +46,8 @@
     <p>（表示の例）決済代行会社の入力部品（カード番号・有効期限・セキュリティコード）</p>
   </section>
   <div class="ds-notice ds-notice--danger" role="alert">
-    <p class="ds-notice-title">支払いができませんでした（表示の例）</p>
-    <p>カード会社で承認されませんでした。別のカードで入力し直すか、条件を満たせば振込に切り替えられます。</p>
+    <p class="ds-notice-title">お支払いができませんでした。別のカードで入力し直すか、条件を満たせば振込に切り替えてください。</p>
+    <!-- 表示の例。E-00016（S-13-001/D-10001/30）。失敗の理由は分けない（S-21-009/D-02011/5） -->
   </div>
   <!-- ［振込に切り替える］［やめる］は処理をする（仮押さえを保って切り替える・解く）ので、button で送る（S-21-009/D-02018/5） -->
   <form action="SC-10.html" method="post">
@@ -59,8 +59,8 @@
   </form>
   <!-- 状態ごとの表示（S-21-009/D-02018/7）。「（表示の例）」は状態ごとに1つだけ出る（同時には出ない） -->
   <section class="ds-section" aria-labelledby="processing-heading">
-    <h2 class="ds-heading" id="processing-heading">処理中のとき（表示の例・案）</h2>
-    <!-- 決済を送った後は、支払いの操作をすべて非活性にする（S-21-009/D-02008/1）。文言は（案）S-21-009/D-02011/3 -->
+    <h2 class="ds-heading" id="processing-heading">処理中のとき（表示の例）</h2>
+    <!-- 決済を送った後は、支払いの操作をすべて非活性にする（S-21-009/D-02008/1）。文言は決定済みS-21-009/D-02011/3 -->
     <div class="ds-notice" role="status">
       <p class="ds-notice-title">お支払いを処理しています</p>
       <p>画面を閉じずに、そのままお待ちください。</p>
@@ -72,8 +72,8 @@
     </div>
   </section>
   <section class="ds-section" aria-labelledby="inquiry-heading">
-    <h2 class="ds-heading" id="inquiry-heading">結果を照会しているとき（表示の例・案）</h2>
-    <!-- 決済の結果がまだ分からない（照会中。S-21-009/D-02007/1）。文言は（案）S-21-009/D-02011/4 で E-00013 を使う。支払いの操作は出さず、マイページへのリンクだけ -->
+    <h2 class="ds-heading" id="inquiry-heading">結果を照会しているとき（表示の例）</h2>
+    <!-- 決済の結果がまだ分からない（照会中。S-21-009/D-02007/1）。文言は決定済みS-21-009/D-02011/4 で E-00013 を使う。支払いの操作は出さず、マイページへのリンクだけ -->
     <div class="ds-notice ds-notice--warning" role="status">
       <p class="ds-notice-title">カードのお支払いの結果を確かめています。結果が出るまで、この予約の取り消しや別の出発日での予約はできません。しばらくしてからマイページでご確認ください。</p>
     </div>
