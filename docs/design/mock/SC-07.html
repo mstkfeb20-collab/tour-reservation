@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 画面モック SC-07 予約入力（根拠: S-21-007/D-02018・D-02001〜D-02011。作ったときの設計書: main f7b6e79。直したときの設計書: design/mock-reservation 40affab に S-21-007/D-02018/4 を足したもの。データは見本の値） -->
+<!-- 画面モック SC-07 予約入力（根拠: S-21-007/D-02018・D-02001〜D-02011。作ったときの設計書: main f7b6e79。直したときの設計書: design/mock-reservation 40affab に S-21-007/D-02018/4 を足したもの。さらに 6465460 に S-21-007/D-02002/3・/4、D-02018/5、D-02011/3・/4、D-03001/2・/3（確認メールの追加の宛先）を足したもの。データは見本の値） -->
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
@@ -98,6 +98,22 @@
       <div class="ds-field">
         <label class="ds-label" for="mail">メールアドレス<span class="ds-required">必須</span></label>
         <input class="ds-input" id="mail" name="mail" type="email" value="taro@example.jp" maxlength="254" required>
+      </div>
+      <!-- 確認メールの追加の宛先（S-21-007/D-02002/3・D-02018/5）。欄は上限（S-17-001/D-04010/41）の数だけ出す。「3」は上限の値を差し込んだもの。補足の文は（案）S-21-007/D-02011/3 -->
+      <div class="ds-field">
+        <label class="ds-label" for="extra-mail-1">確認メールの追加の宛先（任意、3件まで）<span class="ds-visually-hidden">1件目</span></label>
+        <span class="ds-hint" id="extra-mail-hint">同行の方などにも、予約の確認メールをお送りします（ほかのお知らせは代表者のアドレスだけに送ります）。ほかの宛先のメールアドレスは、受け取った方には見えません。予約の後は変えられません。</span>
+        <input class="ds-input" id="extra-mail-1" name="extraMail1" type="email" maxlength="254" aria-describedby="extra-mail-hint">
+      </div>
+      <div class="ds-field">
+        <label class="ds-label" for="extra-mail-2">追加の宛先 2件目（任意）</label>
+        <input class="ds-input" id="extra-mail-2" name="extraMail2" type="email" maxlength="254">
+      </div>
+      <div class="ds-field">
+        <label class="ds-label" for="extra-mail-3">追加の宛先 3件目（任意）</label>
+        <input class="ds-input" id="extra-mail-3" name="extraMail3" type="email" maxlength="254" value="taro@example.jp" aria-invalid="true" aria-describedby="extra-mail-3-error">
+        <!-- 表示の例。代表者のアドレスと同じとき（（案）S-21-007/D-03001/3）。文言は（案）S-21-007/D-02011/4 -->
+        <span class="ds-error" id="extra-mail-3-error">（表示の例・案）代表者のメールアドレスと同じです。別のメールアドレスを入力するか、空にしてください。</span>
       </div>
     </section>
     <section class="ds-section" aria-labelledby="pay-heading">

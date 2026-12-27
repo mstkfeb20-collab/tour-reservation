@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 画面モック SC-09 カード情報入力（根拠: S-21-009/D-02018・D-02001〜D-02011。作ったときの設計書: main f7b6e79。直したときの設計書: design/mock-reservation 40affab に S-21-009/D-02018/4〜/7 を足したもの。データは見本の値）
+<!-- 画面モック SC-09 カード情報入力（根拠: S-21-009/D-02018・D-02001〜D-02011。作ったときの設計書: main f7b6e79。直したときの設計書: design/mock-reservation 40affab に S-21-009/D-02018/4〜/7 を足したもの。さらに 6465460 に S-21-009/D-02011/6・D-02018/8（失敗の理由の区分を3つ）を足したもの。データは見本の値）
      カード情報の枠は仮（tazuna-design#1。S-21-009/D-02018/6） -->
 <html lang="ja">
 <head>
@@ -45,9 +45,10 @@
     <!-- ここに決済代行会社の入力部品が入る -->
     <p>（表示の例）決済代行会社の入力部品（カード番号・有効期限・セキュリティコード）</p>
   </section>
+  <!-- 決済の失敗（S-21-009/D-02011/6・D-02018/8）。理由の区分ごとに1つだけ出る。ここは区分「カードが使えなかった」の表示の例。
+       ほかの区分の例は下の「（表示の例）」。文言は（案）S-13-001/D-10001/37〜/39。操作はどの区分でも同じ -->
   <div class="ds-notice ds-notice--danger" role="alert">
-    <p class="ds-notice-title">お支払いができませんでした。別のカードで入力し直すか、条件を満たせば振込に切り替えてください。</p>
-    <!-- 表示の例。E-00016（S-13-001/D-10001/30）。失敗の理由は分けない（S-21-009/D-02011/5） -->
+    <p class="ds-notice-title">このカードではお支払いができませんでした。別のカードで入力し直してください。</p>
   </div>
   <!-- ［振込に切り替える］［やめる］は処理をする（仮押さえを保って切り替える・解く）ので、button で送る（S-21-009/D-02018/5） -->
   <form action="SC-10.html" method="post">
@@ -58,6 +59,20 @@
     </div>
   </form>
   <!-- 状態ごとの表示（S-21-009/D-02018/7）。「（表示の例）」は状態ごとに1つだけ出る（同時には出ない） -->
+  <section class="ds-section" aria-labelledby="fail-input-heading">
+    <h2 class="ds-heading" id="fail-input-heading">お支払いができなかったとき：入力に誤りがあった（表示の例）</h2>
+    <!-- E-00017（文言は（案）S-13-001/D-10001/38）。カード情報のすぐ下に出し、操作は上の［やめる］［振込に切り替える］［支払う］のまま -->
+    <div class="ds-notice ds-notice--danger" role="alert">
+      <p class="ds-notice-title">カードの情報に誤りがありました。カード番号・有効期限・セキュリティコードを確かめて、入力し直してください。</p>
+    </div>
+  </section>
+  <section class="ds-section" aria-labelledby="fail-system-heading">
+    <h2 class="ds-heading" id="fail-system-heading">お支払いができなかったとき：通信や処理の問題（表示の例）</h2>
+    <!-- E-00018（文言は（案）S-13-001/D-10001/39）。決済代行会社が失敗を返したとき。応答がなく結果が分からないときは、下の「結果を照会しているとき」 -->
+    <div class="ds-notice ds-notice--danger" role="alert">
+      <p class="ds-notice-title">カード会社とのやり取りで問題が起き、お支払いができませんでした。しばらく時間をおいてから、もう一度お試しください。</p>
+    </div>
+  </section>
   <section class="ds-section" aria-labelledby="processing-heading">
     <h2 class="ds-heading" id="processing-heading">処理中のとき（表示の例）</h2>
     <!-- 決済を送った後は、支払いの操作をすべて非活性にする（S-21-009/D-02008/1）。文言は決定済みS-21-009/D-02011/3 -->
