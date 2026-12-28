@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>貸出の申請（入力エラーあり）</title>
+  <link rel="stylesheet" href="../tokens.css">
+  <link rel="stylesheet" href="../components.css">
+</head>
+<body>
+<header class="ds-header">
+  <a class="ds-header-name" href="search.html">備品貸出システム</a>
+  <nav class="ds-nav" aria-label="画面">
+    <a href="search.html">備品をさがす</a>
+    <a href="detail.html">申請の一覧</a>
+  </nav>
+</header>
+<div class="ds-scene">
+  <div class="ds-scene-view" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <label class="ds-choice ds-scene-stop"><input type="checkbox"> 模様を止める</label>
+</div>
+<main class="ds-main">
+  <ol class="ds-steps" aria-label="申請の進み具合">
+    <li class="ds-step" aria-current="step">入力</li>
+    <li class="ds-step">確認</li>
+    <li class="ds-step">完了</li>
+  </ol>
+  <h1 class="ds-title">貸出の申請</h1>
+  <div class="ds-error-summary" role="alert">
+    <p class="ds-notice-title">入力内容にエラーが1件あります。</p>
+    <ul>
+      <li><a href="#to">返す日：借りる日以降の日付を入力してください</a></li>
+    </ul>
+  </div>
+  <form action="confirm.html">
+    <section class="ds-section" aria-labelledby="use-heading">
+      <h2 class="ds-heading" id="use-heading">使う予定</h2>
+      <div class="ds-fields">
+        <div class="ds-field">
+          <label class="ds-label" for="from">借りる日<span class="ds-required">必須</span></label>
+          <input class="ds-input ds-input--short" id="from" name="from" type="date" value="2026-04-06" required>
+        </div>
+        <div class="ds-field">
+          <label class="ds-label" for="to">返す日<span class="ds-required">必須</span></label>
+          <input class="ds-input ds-input--short" id="to" name="to" type="date" value="2026-04-01" aria-invalid="true" aria-describedby="to-error" required>
+          <span class="ds-error" id="to-error">返す日が借りる日より前です。借りる日以降の日付を入力してください。</span>
+        </div>
+      </div>
+      <div class="ds-field">
+        <label class="ds-label" for="purpose">使う目的<span class="ds-required">必須</span></label>
+        <span class="ds-hint" id="purpose-hint">100文字まで</span>
+        <textarea class="ds-textarea" id="purpose" name="purpose" rows="3" maxlength="100" aria-describedby="purpose-hint" required>新人研修の会場で使います</textarea>
+      </div>
+    </section>
+    <section class="ds-section" aria-labelledby="receive-heading">
+      <h2 class="ds-heading" id="receive-heading">受け取り</h2>
+      <fieldset class="ds-choices">
+        <legend class="ds-label">受け取り方<span class="ds-required">必須</span></legend>
+        <label class="ds-choice"><input type="radio" name="receive" value="desk" checked required> 窓口で受け取る</label>
+        <label class="ds-choice"><input type="radio" name="receive" value="mail"> 社内便で受け取る</label>
+      </fieldset>
+      <div class="ds-field">
+        <label class="ds-label" for="phone">内線番号</label>
+        <input class="ds-input ds-input--short" id="phone" name="phone" type="tel" value="0000">
+      </div>
+    </section>
+    <div class="ds-actions">
+      <a class="ds-button" href="search.html">検索に戻る</a>
+      <button class="ds-button ds-button--primary" type="submit">確認へ進む</button>
+    </div>
+  </form>
+</main>
+</body>
+</html>

@@ -192,7 +192,7 @@ class SecurityCommonTest {
     }
 
     @Test
-    @Tag("S-12-001/D-02009/1")
+    @Tag("S-12-001/D-02009/2")
     @DisplayName("画面は入力・確認・完了の順")
     void screenSteps() {
         assertThat(ScreenStep.INPUT.next()).contains(ScreenStep.CONFIRM);

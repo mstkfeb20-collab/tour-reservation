@@ -96,8 +96,14 @@ jobs:
         run: bash scripts/lint/tests/test-secret-scan.sh
       - name: Lint の自己テスト（業務の値と状態の直書き）
         run: bash scripts/lint/tests/test-hardcode.sh
+      - name: Lint の自己テスト（画面の見た目の直書きとアクセシビリティ）
+        run: bash scripts/lint/tests/test-ui.sh
       - name: 上流と前の決定を引く道具の自己テスト
         run: bash scripts/lint/tests/test-decisions.sh
+      - name: Lint の自己テスト（人の決定の印と決定の記録）
+        run: bash scripts/lint/tests/test-decision-marks.sh
+      - name: Lint の自己テスト（行どうしの参照と逆引き）
+        run: bash scripts/lint/tests/test-line-refs.sh
       - name: Lint の自己テスト（PR の本文）
         run: bash scripts/lint/tests/test-pr-body.sh
       - name: Lint の自己テスト（rule-log）

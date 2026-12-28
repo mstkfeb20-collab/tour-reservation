@@ -39,7 +39,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * SC-04 会員登録（S-21-001）。入力 → 確認 → 完了の順（S-12-001/D-02009/1）。確認へ進むときも登録するときも、
+ * SC-04 会員登録（S-21-001）。入力 → 確認 → 完了の順（S-12-001/D-02009/2）。確認へ進むときも登録するときも、
  * サーバ側で入力を再び検査する（S-12-001/D-03006/1）。登録できるのは未ログインの訪問者だけ（S-22-001/D-11002/1）。
  */
 @Controller

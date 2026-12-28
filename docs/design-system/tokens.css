@@ -1,0 +1,68 @@
+/* デザインシステムの値（トークン）。雰囲気: 深い海（docs/design/theme.json）。
+   画面の CSS は、色・寸法をここの変数だけで書く。theme.py が作るので、手で直さない。 */
+:root {
+  /* 色：文字と背景 */
+  --color-text: #182426;            /* 本文 */
+  --color-text-subtle: #526162;     /* 補足・項目名 */
+  --color-page: #ffffff;            /* 画面の地 */
+  --color-bg: #ffffff;              /* 入力欄・カード・ボタンの地 */
+  --color-surface: #e8f2f4;         /* 区切って見せる面 */
+  --color-border: #c7d4d5;          /* 区切り線（飾り。なくても意味が通る線だけ） */
+  --color-border-strong: #758385;   /* 入力欄・ボタンの枠（操作できる範囲を示す線） */
+
+  /* 色：雰囲気を出す所 */
+  --color-header: #0b5c63;          /* 画面の一番上の帯 */
+  --color-on-header: #ffffff;       /* 帯の上の文字 */
+  --color-accent: #0b5c63;          /* 進み具合・案内の線 */
+
+  /* 色：操作 */
+  --color-primary: #0b5c63;         /* 主な操作・リンク・いまの位置 */
+  --color-primary-hover: #004247;   /* 主な操作に重ねたとき */
+  --color-on-primary: #ffffff;      /* 主な操作の上の文字 */
+  --color-focus: #7e22ce;           /* キーボードの現在位置。操作の色と混ざらない色 */
+
+  /* 色：状態（必ず文字と一緒に使う） */
+  --color-success: #1b653a;         /* 完了・有効 */
+  --color-success-surface: #e9f5ee;
+  --color-warning: #7a4a00;         /* 期限・注意 */
+  --color-warning-surface: #fdf3dc;
+  --color-danger: #b3261e;          /* エラー・取り消せない操作 */
+  --color-danger-hover: #8c1d18;
+  --color-danger-surface: #fcecea;
+
+  /* 文字 */
+  --font-family: "BIZ UDPGothic", "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", system-ui, sans-serif;
+  --font-family-heading: "BIZ UDPMincho", "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", "Noto Serif CJK JP", serif;
+  --font-size-small: 0.875rem;      /* 補足・エラー */
+  --font-size-body: 1rem;           /* 本文・入力欄 */
+  --font-size-heading: 1.25rem;     /* まとまりの見出し */
+  --font-size-emphasis: 1.375rem;   /* 優先して見せる値 */
+  --font-size-title: 1.75rem;       /* 画面の題 */
+  --line-height: 1.7;               /* 本文 */
+  --line-height-tight: 1.4;         /* 見出し・ボタン */
+
+  /* 余白（4px の倍数。近いものほど小さく） */
+  --space-1: 0.25rem;               /* 項目名と入力欄 */
+  --space-2: 0.5rem;                /* 部品の中 */
+  --space-3: 0.75rem;               /* 並ぶボタンの間 */
+  --space-4: 1rem;                  /* 面の内側・画面の端 */
+  --space-6: 2rem;                /* 項目と項目 */
+  --space-8: 2.5rem;                  /* 画面の題の下 */
+  --space-12: 4rem;                 /* まとまりとまとまり */
+
+  /* 形と大きさ */
+  --radius: 0.25rem;                /* 入力欄・カード */
+  --radius-button: 0.25rem;         /* ボタン */
+  --border-width: 1px;
+  --border-width-strong: 4px;       /* 知らせ・進み具合の線 */
+  --focus-width: 3px;
+  --focus-offset: 2px;
+  --tap-size: 2.75rem;              /* 押せるものの最小の高さ（44px） */
+  --mark-size: 5.5rem;              /* 完了の印 */
+  --mark-line: 6px;                 /* 完了の印の線 */
+  --choice-size: 1.25rem;           /* チェック・ラジオの大きさ */
+  --content-width: 48rem;           /* 入力・確認・詳細の画面 */
+  --content-width-wide: 72rem;      /* 表を見る画面 */
+  --field-width: 28rem;             /* 入力欄の最大の幅 */
+  --field-width-short: 10rem;       /* 数量・日付など短い値 */
+}

@@ -119,6 +119,20 @@
   </dependencies>
 
   <build>
+    <!-- デザインシステム（docs/design-system/。tazuna-design の写し）の CSS を、写しを増やさずに jar の static/design-system/ に入れる（#187） -->
+    <resources>
+      <resource>
+        <directory>src/main/resources</directory>
+      </resource>
+      <resource>
+        <directory>docs/design-system</directory>
+        <targetPath>static/design-system</targetPath>
+        <includes>
+          <include>tokens.css</include>
+          <include>components.css</include>
+        </includes>
+      </resource>
+    </resources>
     <plugins>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
