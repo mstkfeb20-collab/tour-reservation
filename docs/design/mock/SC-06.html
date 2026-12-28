@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<!-- 画面モック SC-06 予約詳細のうち「お支払い」のまとまり（根拠: S-21-012/D-02018/3〜/6・D-02002/5・D-02003/3・/4・/7〜/9・D-02011/3・/4。
+     作ったときの設計書: design/ana-model（2026-12-27 の業務の要件の変更「予約と支払いを分ける」。docs/proposals/ana-model.md）。データは見本の値）
+     この変更で決めるのは支払いのまとまりとそのまわりだけ。参加者・料金・取消のまとまりの構成は決めていない（S-21-012/D-02018/5）ので、見出しと代表の行だけを置く。
+     見本は「カードで未払い」。ほかの状態は下の「（表示の例）」に並べ、状態ごとに1つだけ出る（同時には出ない）。
+     ［支払う］［取り消す］は画面を移るだけなので a（S-21-012/D-02018/6） -->
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>予約の詳細</title>
+  <link rel="stylesheet" href="../../design-system/tokens.css">
+  <link rel="stylesheet" href="../../design-system/components.css">
+</head>
+<body>
+<header class="ds-header">
+  <a class="ds-header-name" href="#">ツアー予約</a>
+  <nav class="ds-nav" aria-label="画面">
+    <a href="#">ツアーをさがす</a>
+    <a href="#" aria-current="page">マイページ</a>
+  </nav>
+</header>
+<main class="ds-main">
+  <h1 class="ds-title">予約の詳細</h1>
+  <section class="ds-section" aria-labelledby="reservation-heading">
+    <h2 class="ds-heading" id="reservation-heading">予約</h2>
+    <dl class="ds-list">
+      <dt>予約番号</dt><dd>ABCD2345EFGH</dd>
+      <dt>ツアー</dt><dd>見本の高原と湖めぐり 2日間</dd>
+      <dt>出発日</dt><dd>2027年5月20日（木）</dd>
+      <dt>予約の状態</dt><dd><span class="ds-status">予約中</span></dd>
+    </dl>
+  </section>
+  <section class="ds-section" aria-labelledby="payment-heading">
+    <h2 class="ds-heading" id="payment-heading">お支払い</h2>
+    <!-- 支払のまとまり（S-21-012/D-02002/5・D-02018/5）。支払状態の表示名は S-15-001/D-05005/19 -->
+    <dl class="ds-list">
+      <dt>旅行代金</dt><dd>145,200円（税込）／税抜 132,000円／消費税 13,200円（税率 10%）</dd>
+      <dt>支払方法</dt><dd>カード</dd>
+      <dt>支払の状態</dt><dd><span class="ds-status ds-status--warning">未払い</span></dd>
+      <dt>支払期限</dt><dd><span class="ds-emphasis">2027年4月26日（月）</span></dd>
+    </dl>
+    <!-- 未払いの知らせ（S-21-012/D-02011/3） -->
+    <div class="ds-notice ds-notice--warning">
+      <p class="ds-notice-title">お支払いはまだお済みではありません</p>
+      <p>支払期限までにお支払いがないと、予約は取り消されます。お支払いの前のお取り消しに取消料はかかりません。</p>
+    </div>
+    <div class="ds-actions">
+      <a class="ds-button ds-button--primary" href="SC-09.html">支払う</a>
+    </div>
+  </section>
+  <section class="ds-section" aria-labelledby="cancel-heading">
+    <h2 class="ds-heading" id="cancel-heading">取消</h2>
+    <!-- 未払いなら取消料は0円（S-21-012/D-02003/7）。［取り消す］は副の操作（S-21-012/D-02018/6） -->
+    <dl class="ds-list">
+      <dt>今日取り消したときの取消料</dt><dd>0円</dd>
+      <dt>返金額</dt><dd>0円</dd>
+    </dl>
+    <div class="ds-actions">
+      <a class="ds-button" href="#">取り消す</a>
+    </div>
+  </section>
+  <section class="ds-section" aria-labelledby="inquiry-heading">
+    <h2 class="ds-heading" id="inquiry-heading">お支払いの結果を確かめているとき（表示の例）</h2>
+    <!-- S-21-012/D-02003/8・/10。［支払う］と［取り消す］は出さない。文言は E-00021（S-13-001/D-10001/43） -->
+    <dl class="ds-list">
+      <dt>支払の状態</dt><dd><span class="ds-status ds-status--warning">未払い</span></dd>
+    </dl>
+    <div class="ds-notice ds-notice--warning" role="status">
+      <p class="ds-notice-title">予約はできています。お支払いは確認中です。</p>
+      <p>カード会社からの結果がわかりしだい、マイページの予約詳細に表示します。お支払いを確認できなかったときは、お支払期限（2027年4月26日（月））までに、マイページからもう一度お支払いください。</p>
+      <p>お支払いの確認が終わるまで、お取り消しはできません。</p>
+    </div>
+  </section>
+  <section class="ds-section" aria-labelledby="expired-heading">
+    <h2 class="ds-heading" id="expired-heading">支払期限を過ぎたとき（表示の例）</h2>
+    <!-- S-21-012/D-02003/9。J120 の取消（期限の翌営業日の朝）を待つ間。［支払う］は出さない -->
+    <div class="ds-notice ds-notice--warning">
+      <p class="ds-notice-title">お支払期限を過ぎました</p>
+      <p>ご予約は、お支払期限の翌営業日に取り消されます。</p>
+    </div>
+  </section>
+  <section class="ds-section" aria-labelledby="transfer-heading">
+    <h2 class="ds-heading" id="transfer-heading">振込で未払いのとき（表示の例）</h2>
+    <!-- 振込先を出し、［支払う］は出さない（S-21-012/D-02003/3・D-02018/4）。知らせは D-02011/3 に振込の1文を足したもの -->
+    <dl class="ds-list">
+      <dt>支払方法</dt><dd>振込</dd>
+      <dt>支払の状態</dt><dd><span class="ds-status ds-status--warning">未払い</span></dd>
+      <dt>振込先</dt><dd>見本銀行 見本支店（店番号 000）<br>普通 0000000<br>名義 ミホン ツアー</dd>
+    </dl>
+    <div class="ds-notice ds-notice--warning">
+      <p class="ds-notice-title">お支払いはまだお済みではありません</p>
+      <p>この予約専用の振込先にお振り込みください。支払期限までにお支払いがないと、予約は取り消されます。お支払いの前のお取り消しに取消料はかかりません。</p>
+    </div>
+  </section>
+  <section class="ds-section" aria-labelledby="paid-heading">
+    <h2 class="ds-heading" id="paid-heading">SC-09 で支払いが済んで戻ったとき（表示の例）</h2>
+    <!-- S-21-012/D-02011/6・S-21-009/D-02001/4。支払期限の行と［支払う］は出さない -->
+    <div class="ds-notice ds-notice--success" role="status">
+      <p class="ds-notice-title">お支払いが完了しました</p>
+      <p>旅行契約が成立しました。これからのお取り消しには取消料がかかります。</p>
+    </div>
+    <dl class="ds-list">
+      <dt>支払方法</dt><dd>カード</dd>
+      <dt>支払の状態</dt><dd><span class="ds-status ds-status--success">支払済</span></dd>
+    </dl>
+  </section>
+</main>
+</body>
+</html>

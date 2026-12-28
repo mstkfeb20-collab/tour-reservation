@@ -2,7 +2,11 @@
 
 > ID 設計から転記した作業。実装の issue から参照する。
 
-<!-- tazuna:design S-16-003 begin src=d9aa1412c66c（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-16-003 begin src=b592b16663ee（scripts/design/transcribe.py が作る。手で直さない） -->
+## 型・API・DB 制約で書けなくする
+
+- [ ] 大人料金・子供料金（adult_price・child_price）は税抜の単価（円）とする（S-20-001/D-05018/12）。DDL の列の説明は実装で「税抜」と直す（S-16-003/D-05001/1・テーブル定義）
+
 ## Lint を足す
 
 - [ ] 共通の監査項目はS-11-001/D-05010に従う。（S-16-003/D-05010/1・監査項目）

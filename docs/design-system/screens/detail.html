@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>申請の詳細</title>
+  <link rel="stylesheet" href="../tokens.css">
+  <link rel="stylesheet" href="../components.css">
+</head>
+<body>
+<header class="ds-header">
+  <a class="ds-header-name" href="search.html">備品貸出システム</a>
+  <nav class="ds-nav" aria-label="画面">
+    <a href="search.html">備品をさがす</a>
+    <a href="detail.html">申請の一覧</a>
+  </nav>
+</header>
+<div class="ds-scene ds-scene--still">
+  <div class="ds-scene-view" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+</div>
+<main class="ds-main">
+  <h1 class="ds-title">申請の詳細</h1>
+  <div class="ds-notice ds-notice--warning">
+    <p class="ds-notice-title">承認を待っています</p>
+    <p>4月3日までに承認されないと、申請は自動で取り消されます。</p>
+  </div>
+  <section class="ds-section" aria-labelledby="request-heading">
+    <h2 class="ds-heading" id="request-heading">申請の内容</h2>
+    <dl class="ds-list">
+      <dt>申請番号</dt><dd>A-00012</dd>
+      <dt>状態</dt><dd><span class="ds-status ds-status--warning">承認待ち</span></dd>
+      <dt>備品</dt><dd>プロジェクター（小型）</dd>
+      <dt>利用料</dt><dd>1,500円</dd>
+    </dl>
+  </section>
+  <section class="ds-section" aria-labelledby="history-heading">
+    <h2 class="ds-heading" id="history-heading">これまでの申請</h2>
+    <div class="ds-table-wrap" role="region" aria-label="これまでの申請" tabindex="0">
+      <table class="ds-table">
+        <thead>
+          <tr><th scope="col">申請番号</th><th scope="col">備品</th><th scope="col">返す日</th><th scope="col">状態</th><th scope="col" class="ds-num">利用料</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row"><a href="detail.html">A-00009</a></th><td>会議用マイク</td><td>2026年3月19日</td><td><span class="ds-status">返却済み</span></td><td class="ds-num">800円</td></tr>
+          <tr><th scope="row"><a href="detail.html">A-00004</a></th><td>ノートパソコン</td><td>2026年3月2日</td><td><span class="ds-status ds-status--danger">返却遅れ</span></td><td class="ds-num">12,000円</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+  <div class="ds-actions">
+    <a class="ds-button" href="search.html">検索に戻る</a>
+    <button class="ds-button ds-button--danger" type="submit">申請を取り消す</button>
+  </div>
+</main>
+</body>
+</html>
