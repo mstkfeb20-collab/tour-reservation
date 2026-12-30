@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """設計書の行どうしの参照（下流の行 → 上流の行）を読み、逆引きする。
 
-  python3 scripts/design/refs.py to S-22-012/D-04004/7        # この行を指している行（見出しや DR 番号でもよい）
+  python3 scripts/design/refs.py to S-22-012/D-04004/7        # この行を指している行（見出しや DR 番号でもよい）と、コードで指している所
   python3 scripts/design/refs.py from S-26-015/D-15001/20     # この行が指している行
-  python3 scripts/design/refs.py changed --base origin/main   # PR で変えた・廃止した行と、それを指している行（同じ PR で変えたか）
+  python3 scripts/design/refs.py changed --base origin/main   # PR で変えた・廃止した行と、それを指している行（同じ PR で変えたか）とコード
   python3 scripts/design/refs.py export [--out refs.json]     # すべての参照を JSON で書き出す（--out がなければ画面に出す）
+  to・changed に --code を付けると、コードで指している所を1か所ずつ（ファイル:行）出す（付けなければ件数とファイル名だけ）
 
 決まりを変えたとき、同じ決まりから出た別の書類の行を直し漏れないために使う（tour-reservation #198 で、
 M-00014 の送る時の決まり S-22-012/D-04004/7 を直したとき、それを指す5行のうち3行が残った）。
@@ -15,20 +16,17 @@ M-00014 の送る時の決まり S-22-012/D-04004/7 を直したとき、それ�
 - 画面モック（docs/design/mock/*.html）のコメント「<!-- … -->」
 - 決定の記録（docs/design/decisions.md）の行。DR 番号が指す先にもなる
 - 上流の変更の提案（docs/proposals/*.md）の行
+- テストの @Tag・本体コードと DDL のコメント（読む所と形は scripts/design/code_refs.py。設計書の行とは分けて、後に出す）
 廃止した行（「- [n] （廃止…」）は、指す側としては数えない（指される側としては「廃止」と出す）。
+コードは1段だけ引く（コードを指している行は辿らない）。何段も辿ると広がりすぎるので、影響がある行だけ人が次の行へ進む。
 
-参照の書き方（読む形）:
-- 別の書類の行: S-22-012/D-04004/7。続けて「・/8」「・D-04005/2」（前と同じ書類）、範囲「/13〜/16」、
-  書類の範囲「S-25-002〜004/D-13001/2」。「、D-04005/2」は本文のある書類の行と読む
-- 書類の番号を省いた形: S-20/D-05014/2（その書類の種類の書類が1つだけのとき、その書類と読む）
-- 同じ書類の行: D-04004/7（範囲・続けも同じ）、「D-04001 の [1] → [3]」
-- 同じ見出しの行: [6]・[10]〜[14]（設計書の行の本文だけ。添付・モック・記録・提案では読まない）
-- 見出しごと: S-17-001/D-04010（行の番号がないもの）。「S-13-001/D-10001 の [35]」は行
-- 人の決定の記録: DR-0017
+参照の書き方の決まり（書く形・使わない形と例）は harness/line-refs.md。読み方は scripts/design/code_refs.py の parse
+（refs.parse は同じもの）。決まりより少し広く読み（古い書き方「S-20/D-05014/2」は、その種類の書類が1つならその書類と読む。
+「、/9」は「・/9」と同じに読む）、広く読んだ分と読めないものは Lint COMMON-024 が出す。ここで足すこと:
 - 参照のある文のまとまりに「廃止」「から移した」「置き換え」などがある参照（「S-19-001/D-16009/5 から移した」）と、
   廃止した行が置き換え先として指している行からの参照は、前の行に触れているだけとして読む（history）
-モックとプロポーザルの「D-02011/3」のような書類のない参照は、同じコメントの前の参照の書類と読む。
-モックでは、それもなければ画面の ID（SC-06）が名前に入った設計書と読む。
+- モックとプロポーザルの「D-02011/3」のような書類のない参照は、同じコメントの前の参照の書類と読む。
+  モックでは、それもなければ画面の ID（SC-06）が名前に入った設計書と読む
 
 書き出し（export）の形（schema: "tazuna-refs/1"）:
   {
@@ -53,6 +51,12 @@ M-00014 の送る時の決まり S-22-012/D-04004/7 を直したとき、それ�
   history: 前の行に触れているだけの参照（参照のある文のまとまりに「廃止」「から移した」「置き換え」「の参照を」
            「作ったとき」「直したとき」「を足したもの」などがある。または、廃止した行が置き換え先としてこの行を指している）
   from の行が廃止した行のとき、その参照は edges に入れない（指す側として数えないため）。
+  コード側（#63 で足した欄。版は上げない。読む側は知らない欄を無視する）:
+    "code_files": {"test": ["src/test/**/*.java"], "main": ["src/main/**"], "ddl": ["db/**/*.sql"]}  読んだファイルの形
+    "code_refs": [ {"to": "S-22-012/D-04004/7", "kind": "line", "side": "test", "form": "tag",
+                    "file": "src/test/java/…Test.java", "line": 12, "state": "live"} ]
+    kind: line（行）・heading（見出しまで。S-26-002/D-15008）。side: test（@Tag）・main（本体コードのコメント）・ddl（DDL のコメント）
+    form: tag（@Tag の値）・comment（コメントの中）。state: live・abolished・missing（edges と同じ）
 外の道具（himotoki など）はこのファイルを読むだけにする。tazuna の Lint（COMMON-022）は外の道具に頼らない。
 """
 import json
@@ -63,160 +67,12 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import catalog  # noqa: E402
+import code_refs  # noqa: E402
 import decisions  # noqa: E402
 
 SCHEMA = "tazuna-refs/1"
-NUM = r"(\d+)(?:\s*[〜～]\s*/?(\d+))?"
-NOT_BEFORE = r"(?<![A-Za-z0-9_/-])"  # 日本語の文字のすぐ後の参照も読む（\w は日本語の文字を含むので使わない）
-FULL = re.compile(NOT_BEFORE + r"(S-\d{2}(?:-\d{3})?)(?:[〜～](\d{3}))?/(D-\d{5})(?!\d)")
-SLASH_NUM = re.compile(r"/" + NUM + r"(?![\d/])")
-CONT_NUM = re.compile(r"\s*[・、,]\s*/" + NUM + r"(?![\d/])")
-# 「・D-04005/2」は前の参照と同じ書類。「、D-04005/2」は本文のある書類（パイロットの書き方）
-CONT_ITEM = re.compile(r"\s*・\s*(D-\d{5})(?!\d)(?:/" + NUM + r"(?![\d/]))?")
-BRACKETS = r"((?:\[\d+\](?:\s*(?:→|〜|～|、|,|・|と|から)\s*)?)+)"
-NO_BRACKETS = re.compile(r"\s*の\s*" + BRACKETS)
-LOCAL = re.compile(NOT_BEFORE + r"(D-\d{5})\s*の\s*" + BRACKETS)
-BARE_ITEM = re.compile(NOT_BEFORE + r"(D-\d{5})/" + NUM + r"(?![\d/])")
-BRACKET = re.compile(r"(?<![!A-Za-z0-9_])\[(\d+)\](?:\s*[〜～]\s*\[(\d+)\])?(?!\()")
-DR_RE = re.compile(r"(?<![A-Za-z0-9_-])DR-\d{4}(?!\d)")
 COMMENT = re.compile(r"<!--(.*?)-->", re.S)
-MAX_RANGE = 60  # これより広い範囲は書き間違いとして、はじめの番号だけを読む
-# 参照のある文のまとまり（「。」と括弧で区切る）にこれがあれば、前の行に触れているだけ（移した元・置き換えた元・作ったときの記録）
-HISTORY = re.compile(r"廃止|から移した|置き換え|の参照を|作ったとき|直したとき|を足したもの|を足して")
-
-
-def _nums(a, b):
-    """番号の並び。(番号, 範囲の中ほどか)"""
-    a = int(a)
-    if b and a <= int(b) <= a + MAX_RANGE:
-        b = int(b)
-        return [(str(i), a < i < b) for i in range(a, b + 1)]
-    return [(str(a), False)]
-
-
-def _brackets(s):
-    out = []
-    for m in BRACKET.finditer(s):
-        out += _nums(m.group(1), m.group(2))
-    return out
-
-
-def _segment(text, s, e):
-    """参照を含む文のまとまり。括弧の中なら、いちばん内側の括弧の中。括弧の外なら「。」と改行で区切った文"""
-    depth, start = 0, None
-    for i in range(s - 1, -1, -1):  # 内側の開き括弧を探す
-        c = text[i]
-        if c == "）":
-            depth += 1
-        elif c == "（":
-            if depth == 0:
-                start = i + 1
-                break
-            depth -= 1
-    if start is not None:
-        depth, end = 0, len(text)
-        for i in range(e, len(text)):
-            c = text[i]
-            if c == "（":
-                depth += 1
-            elif c == "）":
-                if depth == 0:
-                    end = i
-                    break
-                depth -= 1
-        seg = text[start:end]
-        k = s - start
-        a = max(seg.rfind("。", 0, k), -1)
-        b = seg.find("。", k)
-        return seg[a + 1:b if b >= 0 else len(seg)]
-    a = max(text.rfind("。", 0, s), text.rfind("\n", 0, s))
-    ends = [i for i in (text.find("。", e), text.find("\n", e)) if i >= 0]
-    return text[a + 1:min(ends) if ends else len(text)]
-
-
-def parse(text, inst=None, here=None, brackets=False):
-    """本文の中の参照。[{doc, item, num（見出しごとなら None）, kind, form, inner, history, start, end}]
-    doc は書類実体（S-22-012）か、番号を省いた書類の種類（S-20）か、None（同じ書類が分からない）。
-    inst は本文のある書類実体、here は本文のある見出しの項番。brackets を付けると「[n]」を同じ見出しの行として読む。
-    inner は範囲（/13〜/16）の中ほどの番号。history は前の行に触れているだけの参照（HISTORY）"""
-    refs, buf = [], list(text)
-
-    def add(docs, item, nums, form, s, e):
-        for doc in docs:
-            if not nums:
-                refs.append({"doc": doc, "item": item, "num": None, "kind": "heading", "form": "heading", "inner": False,
-                             "start": s, "end": e})
-            for i, (n, inner) in enumerate(nums):
-                refs.append({"doc": doc, "item": item, "num": n, "kind": "line", "inner": inner,
-                             "form": form if i == 0 else "chain", "start": s, "end": e})
-
-    def mask(s, e):
-        buf[s:e] = " " * (e - s)
-
-    def chain(docs, item, p):
-        """「・/8」「・D-04005/2」「〜/16」の続き。読んだところの終わりを返す"""
-        while True:
-            c = CONT_NUM.match(text, p)
-            if c:
-                add(docs, item, _nums(c.group(1), c.group(2)), "chain", c.start(), c.end())
-                p = c.end()
-                continue
-            c = CONT_ITEM.match(text, p)
-            if c and docs != [None]:
-                item = c.group(1)
-                add(docs, item, _nums(c.group(2), c.group(3)) if c.group(2) else [], "chain", c.start(), c.end())
-                p = c.end()
-                continue
-            return p
-
-    last = None
-    for m in FULL.finditer(text):
-        if buf[m.start()] == " ":
-            continue
-        doc, upto, item, p = m.group(1), m.group(2), m.group(3), m.end()
-        docs = [doc]
-        if upto and len(doc) > 4 and int(doc[5:]) < int(upto) <= int(doc[5:]) + MAX_RANGE:  # S-25-002〜004/D-13001/2
-            docs = [f"{doc[:4]}-{i:03d}" for i in range(int(doc[5:]), int(upto) + 1)]
-        form = "full" if len(doc) > 4 else "doctype"
-        s = SLASH_NUM.match(text, p)
-        if s:
-            add(docs, item, _nums(s.group(1), s.group(2)), form, m.start(), s.end())
-            p = chain(docs, item, s.end())
-        else:
-            b = NO_BRACKETS.match(text, p)
-            if b:
-                add(docs, item, _brackets(b.group(1)), form, m.start(), b.end())
-                p = b.end()
-            else:
-                add(docs, item, [], "heading", m.start(), p)
-                p = chain(docs, item, p)
-        mask(m.start(), p)
-        last = docs
-    masked = "".join(buf)
-    for m in LOCAL.finditer(masked):
-        add([inst], m.group(1), _brackets(m.group(2)), "local", m.start(), m.end())
-        mask(m.start(), m.end())
-    masked = "".join(buf)
-    for m in BARE_ITEM.finditer(masked):
-        docs = [inst] if inst else (last or [None])
-        n0 = len(refs)
-        add(docs, m.group(1), _nums(m.group(2), m.group(3)), "item", m.start(), m.end())
-        p = chain(docs, m.group(1), m.end())
-        if docs == [None]:  # どの書類か分からない参照は読まない
-            del refs[n0:]
-        mask(m.start(), p)
-    masked = "".join(buf)
-    for m in DR_RE.finditer(masked):
-        refs.append({"doc": None, "item": None, "num": None, "dr": m.group(0), "kind": "dr", "form": "dr", "inner": False,
-                     "start": m.start(), "end": m.end()})
-        mask(m.start(), m.end())
-    if brackets and inst and here:
-        masked = "".join(buf)
-        for m in BRACKET.finditer(masked):
-            add([inst], here, _nums(m.group(1), m.group(2)), "bracket", m.start(), m.end())
-    for r in refs:
-        r["history"] = bool(HISTORY.search(_segment(text, r["start"], r["end"])))
-    return refs
+parse = code_refs.parse  # 参照の読み方は code_refs.py の1つだけ（決まりは harness/line-refs.md）
 
 
 def abolished(text):
@@ -245,9 +101,10 @@ def norm(text):
 class Graph:
     """参照の網。nodes {id: 辞書}、edges [辞書]"""
 
-    def __init__(self, root):
+    def __init__(self, root, code=True):
+        """code を外すと、コード側（テスト・本体・DDL）を読まない（設計書だけの Lint COMMON-022 用）"""
         self.root = root
-        self.nodes, self.edges = {}, []
+        self.nodes, self.edges, self.code = {}, [], []
         design = os.path.join(root, "docs", "design")
         self.files = catalog.design_files(design)
         self.types = {}
@@ -265,6 +122,10 @@ class Graph:
             e["state"] = self.state(e["to"], e["kind"])
             if e["state"] == "abolished" and e["from"] in self.nodes[e["to"]].get("successors", ()):
                 e["history"] = True  # 廃止した行が「この行で置き換えた」と指している行（置き換え先が元の行に触れている）
+        if code:
+            self.code = code_refs.scan(root)
+            for c in self.code:
+                c["state"] = self.state(c["to"], c["kind"])
 
     # ---------------------------------------------------------------- 読む
 
@@ -382,9 +243,23 @@ class Graph:
     def frm(self, source):
         return [e for e in self.edges if e["from"] == source]
 
+    def code_to(self, target):
+        """target をコードで指している所。(行の参照, 見出しまでの参照)。
+        行なら、その行を指すものと、その見出しまでを指すもの。見出しなら、その下の行を指すものと、見出しまでを指すもの"""
+        parts = target.split("/")
+        if len(parts) == 3:
+            head = "/".join(parts[:2])
+            return ([c for c in self.code if c["kind"] == "line" and c["to"] == target],
+                    [c for c in self.code if c["kind"] == "heading" and c["to"] == head])
+        if len(parts) == 2:
+            return ([c for c in self.code if c["kind"] == "line" and c["to"].startswith(target + "/")],
+                    [c for c in self.code if c["kind"] == "heading" and c["to"] == target])
+        return [], []
+
     def export(self):
         return {"schema": SCHEMA, "root": os.path.abspath(self.root), "commit": head_commit(self.root),
-                "nodes": list(self.nodes.values()), "edges": self.edges}
+                "nodes": list(self.nodes.values()), "edges": self.edges,
+                "code_files": code_refs.patterns(), "code_refs": self.code}
 
 
 # ---------------------------------------------------------------- git と比べる
@@ -403,16 +278,29 @@ def merge_base(root, base):
     return mb.stdout.strip() if mb.returncode == 0 and mb.stdout.strip() else base
 
 
+def changed_files(root, base):
+    """base（分かれ目に直す）から変えたファイル（まだコミットしていないものと、git に入れていない新しいファイルも）"""
+    base = merge_base(root, base)
+    r = git(root, "diff", "--name-only", base)
+    out = set(r.stdout.splitlines()) if r.returncode == 0 else set()
+    r = git(root, "ls-files", "--others", "--exclude-standard")
+    if r.returncode == 0:
+        out |= set(r.stdout.splitlines())
+    return out
+
+
 def old_text(root, base, rel):
     r = git(root, "show", f"{base}:{rel}")
     return r.stdout if r.returncode == 0 else None
 
 
-def changes(root, graph, base):
-    """base（分かれ目に直す）と比べた、行と場所の変わり方。
+def changes(root, graph, base, exact=False):
+    """base（分かれ目に直す。exact なら base のコミットそのもの）と比べた、行と場所の変わり方。
     {id: 状態}。状態は 足した・変えた・廃止した・印を変えた（人の決定の印や行の頭の（案）だけを変えた）・消した。場所（モック・提案）は 足した・変えた。
-    置き換えられた DR（この PR で置き換える行を足した）は 置き換えた"""
-    base = merge_base(root, base)
+    置き換えられた DR（この PR で置き換える行を足した）は 置き換えた。
+    graph は root と別の場所（あるコミットの写し）を読んだものでもよい（git は root で引く）"""
+    if not exact:
+        base = merge_base(root, base)
     out = {}
     for inst, name in sorted(graph.files.items()):
         rel = f"docs/design/{name}"
@@ -485,13 +373,97 @@ def show(graph, e, side):
     return f"- {nid}{tag}{st}  {where}  {text[:140]}"
 
 
+CODE_STATE = {"abolished": "【廃止した行】", "missing": "【ない】"}
+
+
+def _files(rows, mine=()):
+    """「a.java（2 か所）、b.java（この PR で変えた）」の形。mine は PR で変えたファイル"""
+    count = {}
+    for c in rows:
+        count[c["file"]] = count.get(c["file"], 0) + 1
+    out = []
+    for f, n in sorted(count.items()):
+        notes = ([f"{n} か所"] if n > 1 else []) + (["この PR で変えた"] if f in mine else [])
+        out.append(f + (f"（{'・'.join(notes)}）" if notes else ""))
+    return "、".join(out)
+
+
+def code_lines(rows, detail, mine=(), indent=""):
+    """コードで指している所を、側（テスト・本体・DDL）ごとに。detail なら1か所ずつ"""
+    out = []
+    for side in code_refs.SIDES:
+        mine_rows = [c for c in rows if c["side"] == side]
+        if not mine_rows:
+            continue
+        nf = len({c["file"] for c in mine_rows})
+        out.append(f"{indent}- {code_refs.LABEL[side]}: {nf} ファイル  {_files(mine_rows, mine)}")
+        if detail:
+            for c in sorted(mine_rows, key=lambda c: (c["file"], c["line"])):
+                out.append(f"{indent}  - {c['file']}:{c['line']}  {c['to']}{CODE_STATE.get(c['state'], '')}")
+    return out
+
+
+def code_note(graph, nid):
+    """指している行を、さらにコードで指している数（数だけ。辿るのはその行を to で引いたとき）"""
+    lines, _ = graph.code_to(nid) if nid.count("/") == 2 else ([], [])
+    if not lines:
+        return ""
+    count = {}
+    for c in lines:
+        count.setdefault(c["side"], set()).add(c["file"])
+    return "  ［この行を指すコード: " + "・".join(f"{code_refs.LABEL[s]} {len(count[s])}" for s in code_refs.SIDES if s in count) + " ファイル］"
+
+
+def show_code(graph, target, detail):
+    if not target.startswith("S-") or target.count("/") not in (1, 2):
+        return []  # DR 番号・モックや提案の場所はコードから指さない
+    lines, heads = graph.code_to(target)
+    nf = len({c["file"] for c in lines + heads})
+    out = [f"コードで指している所（1段。テスト・本体・DDL）: {nf} ファイル（行の参照 {len(lines)} か所・見出しまで {len(heads)} か所）"]
+    out += code_lines(lines, detail)
+    if heads:
+        out.append(f"見出しまでの参照（{'・'.join(sorted({c['to'] for c in heads}))}。行は決まらないので、中身を読んで確かめる）:")
+        out += code_lines(heads, detail, indent="  ")
+    if (lines or heads) and not detail:
+        out.append("（1か所ずつは --code を付ける）")
+    return out
+
+
+def changed_code(graph, items, root, base, detail):
+    """changed のコードの部分。変えた・廃止した行ごとに、コードで指している所（PR で変えたファイルか）"""
+    mine = changed_files(root, base)
+    out, heads, files, done = ["", "## コードで指している所（1段。テスト・本体・DDL。実装で直すかを確かめる）", ""], {}, set(), set()
+    for oid, st, _ in items:
+        lines, hs = graph.code_to(oid)
+        for c in hs:
+            heads.setdefault(c["to"], []).append(c)
+        if lines:
+            out.append(f"### {oid}（{st}）")
+            out += code_lines(lines, detail, mine) + [""]
+            files |= {c["file"] for c in lines}
+    for h, rows in sorted(heads.items()):
+        uniq = {(c["file"], c["line"]): c for c in rows}.values()
+        out.append(f"### {h}（見出しまでの参照。この見出しの行を変えた）")
+        out += code_lines(list(uniq), detail, mine) + [""]
+        files |= {c["file"] for c in uniq}
+    if not files:
+        out.append("コードで指している所はありません（行 ID を書いていないコードは出ない。言葉の検索でも探す）")
+        return out
+    touched = len(files & mine)
+    out.append(f"コードで指している所: {len(files)} ファイル（この PR で変えたもの {touched}）。"
+               "設計の PR では直さなくてよい。実装で直すものの一覧にする（1か所ずつは --code）")
+    return out
+
+
 def main(argv):
     root = os.environ.get("TAZUNA_ROOT") or os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
     if not argv or argv[0] in ("-h", "--help"):
         print(__doc__.strip())
         return 0 if argv else 2
     cmd, rest = argv[0], argv[1:]
-    graph = Graph(root)
+    detail = "--code" in rest
+    rest = [a for a in rest if a != "--code"]
+    graph = Graph(root, code=cmd in ("to", "changed", "export"))
     if cmd in ("to", "from") and rest:
         for target in rest:
             rows = graph.to(target) if cmd == "to" else graph.frm(target)
@@ -500,7 +472,9 @@ def main(argv):
             if cmd == "to":
                 print(f"指している行: {len(rows)} 件")
                 for e in sorted(rows, key=lambda e: (e["kind"] == "heading", e["from"])):
-                    print(show(graph, e, "from"))
+                    print(show(graph, e, "from") + code_note(graph, e["from"]))
+                for row in show_code(graph, target, detail):
+                    print(row)
             else:
                 print(f"指している先: {len(rows)} 件")
                 for e in rows:
@@ -528,6 +502,7 @@ def main(argv):
         if quiet:
             print(f"指している行がない、変えた・廃止した行（{len(quiet)} 件。言葉の検索でも探す）: " + "、".join(quiet) + "\n")
         print(f"変えていない、指している行: {left} 件。1件ずつ読み、直すか、直さなくてよい理由を PR に書く")
+        print("\n".join(changed_code(graph, items, root, base, detail)))
         return 0
     if cmd == "export":
         data = json.dumps(graph.export(), ensure_ascii=False, indent=1)

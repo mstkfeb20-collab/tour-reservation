@@ -31,6 +31,7 @@ jobs:
           TAZUNA_IS_PR: ${{ github.event_name == 'pull_request' && '1' || '' }}
           TAZUNA_PR_DRAFT: ${{ github.event.pull_request.draft && '1' || '' }}
           DESIGN_BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
+          TAZUNA_BRANCH: ${{ github.head_ref }}   # 点検の記録のファイル名（docs/review/<種類>/<ブランチ名>.tsv）。PR の CI は名前のないマージのコミットで動くため
         run: |
           # PR の本文は、起動した時点のものではなく今のものを読む（承認待ちの後に流したとき、エージェントが本文を書き換えた後など）
           if [ -n "$PR_NUMBER" ]; then
@@ -104,12 +105,16 @@ jobs:
         run: bash scripts/lint/tests/test-decision-marks.sh
       - name: Lint の自己テスト（行どうしの参照と逆引き）
         run: bash scripts/lint/tests/test-line-refs.sh
+      - name: Lint の自己テスト（行の参照の書き方と読む部品）
+        run: bash scripts/lint/tests/test-ref-grammar.sh
       - name: Lint の自己テスト（PR の本文）
         run: bash scripts/lint/tests/test-pr-body.sh
       - name: Lint の自己テスト（rule-log）
         run: bash scripts/lint/tests/test-rule-log.sh
       - name: main の失敗の issue の自己テスト
         run: bash scripts/lint/tests/test-main-failure.sh
+      - name: CI の自己テストが GitHub と GitLab でそろっているかの自己テスト
+        run: bash scripts/lint/tests/test-ci-parity.sh
 
   build:
     name: ビルドとテスト
