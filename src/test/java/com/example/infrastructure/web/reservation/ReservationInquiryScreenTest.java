@@ -35,6 +35,7 @@ class ReservationInquiryScreenTest extends ReservationConfirmationTestSupport {
         String list = mvc.perform(get("/mypage").cookie(flow.session())).andExpect(status().isOk())
             .andReturn().getResponse().getContentAsString();
         assertThat(list).contains("予約テストツアー", path, "これからの予約", "過去の予約", "未入金");
+        assertThat(list).contains("33000円（税込）").doesNotContain("税抜", "消費税");
         String detail = mvc.perform(get(path).cookie(flow.session())).andExpect(status().isOk())
             .andReturn().getResponse().getContentAsString();
         assertThat(detail).contains("予約テストツアー", "booking@example.com", "参加者", "振込",
@@ -82,8 +83,19 @@ class ReservationInquiryScreenTest extends ReservationConfirmationTestSupport {
         String revised = mvc.perform(get(path).cookie(flow.session())).andExpect(status().isOk())
             .andReturn().getResponse().getContentAsString();
         assertThat(revised).contains("108000円（税込）", "税抜 98182円", "消費税 9818円", "税率 10%");
+        String list = mvc.perform(get("/mypage").cookie(flow.session())).andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString();
+        assertThat(list).contains("108000円（税込）").doesNotContain("税抜", "消費税");
         assertThat(jdbc.queryForObject("SELECT total_price FROM reservation WHERE reservation_id = ?",
             Integer.class, reservationId)).isEqualTo(108000);
+
+        jdbc.update("""
+            UPDATE reservation SET total_price = 165, exclusive_price = 153, tax_amount = 12, tax_rate = 0.08
+             WHERE reservation_id = ?
+            """, reservationId);
+        String small = mvc.perform(get(path).cookie(flow.session())).andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString();
+        assertThat(small).contains("165円（税込）", "税抜 150円", "消費税 15円", "税率 10%");
     }
 
     @Test
