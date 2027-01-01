@@ -14,6 +14,7 @@ import com.example.application.reservation.ConfirmBankReservation;
 import com.example.application.reservation.CheckCardReservationPayment;
 import com.example.application.reservation.PrepareCardReservation;
 import com.example.application.reservation.GetReservationCompletion;
+import com.example.application.reservation.ReservationInquiry;
 import com.example.application.reservation.StartReservationHold;
 import com.example.application.reservation.ResumeReservationEntry;
 import com.example.application.reservation.CancelReservationHold;
@@ -53,6 +54,7 @@ import com.example.infrastructure.member.JdbcMemberWithdrawalStore;
 import com.example.infrastructure.outbound.JdbcOutboundRequestStore;
 import com.example.infrastructure.outbound.SmtpMailOutboundSender;
 import com.example.infrastructure.reservation.JdbcReservationEntryStore;
+import com.example.infrastructure.reservation.JdbcReservationInquiryStore;
 import com.example.infrastructure.reservation.JacksonCardReservationSnapshotCodec;
 import com.example.infrastructure.client.HttpCardPaymentGateway;
 import com.example.infrastructure.persistence.BankHolidayRepository;
@@ -221,6 +223,12 @@ public class FoundationConfig {
     @Bean
     public JdbcReservationEntryStore reservationEntryStore(JdbcTemplate jdbc) {
         return new JdbcReservationEntryStore(jdbc);
+    }
+
+    @Bean
+    public ReservationInquiry reservationInquiry(JdbcTemplate jdbc, CancellationRates rates, Clock clock,
+                                                  @Value("${app.reservation.inquiry-page-size}") int pageSize) {
+        return new ReservationInquiry(new JdbcReservationInquiryStore(jdbc), rates, clock, pageSize);
     }
 
     @Bean
