@@ -30,7 +30,6 @@ public record If11FixedWidthLayout(
         Objects.requireNonNull(depositDate);
         Objects.requireNonNull(depositDateFormat);
         depositDateFormat = depositDateFormat.withResolverStyle(ResolverStyle.STRICT);
-        Objects.requireNonNull(accountNumber);
         Objects.requireNonNull(amount);
         Objects.requireNonNull(remitterName);
         Objects.requireNonNull(inquiryNo);
@@ -42,8 +41,11 @@ public record If11FixedWidthLayout(
                 cancellationEntryTypes)) {
             throw new IllegalArgumentException("IF-11固定長レイアウトの設定が不正です");
         }
-        List<Field> fields = List.of(recordType, depositDate, accountNumber, amount, remitterName, inquiryNo,
-            entryType);
+        List<Field> fields = new java.util.ArrayList<>(
+            List.of(recordType, depositDate, amount, remitterName, inquiryNo, entryType));
+        if (accountNumber != null) {
+            fields.add(accountNumber);
+        }
         fields.forEach(field -> {
             if (field.end() > recordLength) {
                 throw new IllegalArgumentException("IF-11固定長レイアウトの項目がレコード幅を超えています");
@@ -60,7 +62,8 @@ public record If11FixedWidthLayout(
         }
         if (detailRecordType.getBytes(charset).length != recordType.end() - recordType.start()
             || java.util.stream.Stream.concat(normalEntryTypes.stream(), cancellationEntryTypes.stream())
-                .anyMatch(type -> type.getBytes(charset).length != entryType.end() - entryType.start())) {
+                .anyMatch(type -> (type.isBlank() ? 1 : type.getBytes(charset).length)
+                    != entryType.end() - entryType.start())) {
             throw new IllegalArgumentException("IF-11の区分値と項目幅が一致しません");
         }
     }

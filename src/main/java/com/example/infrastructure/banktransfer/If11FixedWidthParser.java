@@ -17,6 +17,10 @@ public final class If11FixedWidthParser {
     }
 
     public If11Detail parse(byte[] record) {
+        return parse(record, null);
+    }
+
+    public If11Detail parse(byte[] record, String accountNumberOverride) {
         Objects.requireNonNull(record);
         if (record.length != layout.recordLength()) {
             throw new IllegalArgumentException("IF-11明細のレコード長が不正です");
@@ -30,7 +34,9 @@ public final class If11FixedWidthParser {
         } catch (DateTimeParseException e) {
             throw new IllegalArgumentException("IF-11の勘定日が不正です", e);
         }
-        String accountNumber = field(record, layout.accountNumber());
+        String accountNumber = accountNumberOverride == null
+            ? layout.accountNumber() == null ? "" : field(record, layout.accountNumber())
+            : accountNumberOverride;
         String amountText = field(record, layout.amount());
         String remitterName = field(record, layout.remitterName());
         String inquiryNo = field(record, layout.inquiryNo());
