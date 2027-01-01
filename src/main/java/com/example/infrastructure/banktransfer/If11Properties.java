@@ -16,6 +16,7 @@ public record If11Properties(
     String inputDirectory,
     String inputFileNamePattern,
     String reportDirectory,
+    String reportPermissions,
     String headerRecordType,
     String headerFormatCodeValue,
     String detailRecordType,

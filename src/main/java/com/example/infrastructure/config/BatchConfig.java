@@ -69,8 +69,8 @@ public class BatchConfig {
 
     @Bean
     public JobBody bankTransferImportJob(If11Properties properties, If11FileParser parser, BankCalendar calendar,
-                                        JdbcTemplate jdbc, OutboundRequestStore outbound) {
-        return new BankTransferImportJob(properties, parser, calendar, jdbc, outbound);
+                                        JdbcTemplate jdbc, OutboundRequestStore outbound, Clock clock) {
+        return new BankTransferImportJob(properties, parser, calendar, jdbc, outbound, clock);
     }
 
     @Bean
