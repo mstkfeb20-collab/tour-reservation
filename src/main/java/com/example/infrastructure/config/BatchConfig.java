@@ -10,6 +10,8 @@ import com.example.application.tx.TransactionBoundary;
 import com.example.domain.job.LeaseStore;
 import com.example.domain.job.PurgeTarget;
 import com.example.domain.job.RunStore;
+import com.example.infrastructure.banktransfer.If11FileParser;
+import com.example.infrastructure.banktransfer.If11Properties;
 import com.example.infrastructure.job.ExecutorHeartbeatScheduler;
 import com.example.infrastructure.job.JdbcLeaseStore;
 import com.example.infrastructure.job.JdbcRunStore;
@@ -20,6 +22,7 @@ import java.time.Clock;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
@@ -27,6 +30,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 /** ジョブの起動（S-18-001）の組み立て。起動口はバッチのプロファイルでだけ有効にする。個々のジョブの処理は JobBody の Bean で足す。 */
 @Configuration
+@EnableConfigurationProperties(If11Properties.class)
 public class BatchConfig {
 
     @Bean
@@ -53,6 +57,11 @@ public class BatchConfig {
     @Bean
     public JobBody retentionPurgeJob(List<PurgeTarget> targets, Clock clock) {
         return new RetentionPurgeJob(targets, clock);
+    }
+
+    @Bean
+    public If11FileParser if11FileParser(If11Properties properties) {
+        return properties.fileParser();
     }
 
     @Bean

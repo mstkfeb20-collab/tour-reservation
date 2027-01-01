@@ -173,7 +173,7 @@ public final class JobRunner {
             if (latest.isEmpty()) {
                 return Begin.refuse(date, "RERUN_TARGET_NOT_FOUND", JobExitCode.ABNORMAL);
             }
-            if (latest.get().status() == JobExecutionStatus.SUCCEEDED) {
+            if (latest.get().status() == JobExecutionStatus.SUCCEEDED && !job.manualRerunAfterSuccess()) {
                 return Begin.refuse(date, "RERUN_ALREADY_SUCCEEDED", JobExitCode.ABNORMAL);
             }
         } else {

@@ -421,7 +421,8 @@ class ConstraintsTest extends PostgresTestBase {
         @Test
         void depositByInquiryNo() {
             bankDeposits.saveAndFlush(deposit("INQ-2").build());
-            assertThat(bankDeposits.findByInquiryNo("INQ-2")).isPresent();
+            assertThat(bankDeposits.findByDepositDateAndAccountNumberAndInquiryNo(
+                LocalDate.of(2027, 3, 1), "1234567890", "INQ-2")).isPresent();
         }
 
         @Test
