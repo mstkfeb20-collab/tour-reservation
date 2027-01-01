@@ -86,10 +86,155 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
     @Autowired ReservationEntryStore entryStore;
     @Autowired CardPaymentOrderStore paymentOrders;
     @Autowired ReceptionTokens receptionTokens;
+    @Autowired com.zaxxer.hikari.HikariDataSource dataSource;
 
     @BeforeEach
     void resetGateway() {
         gateway.reset();
+    }
+
+    @Test
+    @Tag("S-22-006/D-04003/18")
+    @Tag("S-26-006/D-15001/34")
+    @DisplayName("振込期限後のカード即時払いでも提示額で決済する")
+    void immediateCardPaymentKeepsQuoteWhenFareChanges() throws Exception {
+        ReservationFlow flow = confirmationForDeparture(com.example.domain.code.PaymentMethod.CARD, false,
+            today().plusDays(15));
+        assertThat(flow.confirmationBody()).contains("33000円（税込）");
+        jdbc.update("UPDATE departure SET adult_price = 47000 WHERE departure_id = ?", flow.departureId());
+        MvcResult result = submitCard(flow.confirmationBody(), flow.session(), "immediate-token");
+        assertThat(result.getResponse().getStatus()).isEqualTo(302);
+        assertThat(gateway.lastAmount).isEqualTo(33000);
+        assertThat(jdbc.queryForObject("SELECT total_price FROM reservation WHERE member_id = ?", Integer.class,
+            flow.memberId())).isEqualTo(33000);
+    }
+
+    @Test
+    @Tag("S-26-006/D-15001/33")
+    @DisplayName("決済注文額と保存した確認額が一致しなければ予約を成立させない")
+    void refusesCardFinalizationWhenOrderAmountDoesNotMatchQuote() throws Exception {
+        gateway.chargeResult = new CardPaymentGateway.Result(CardPaymentGateway.Status.UNKNOWN, null, "TIMEOUT");
+        ReservationFlow flow = confirmation(com.example.domain.code.PaymentMethod.CARD, false);
+        assertThat(submitCard(flow.confirmationBody(), flow.session(), "pending-token").getResponse().getStatus())
+            .isEqualTo(200);
+        String orderNo = jdbc.queryForObject("SELECT payment_order_no FROM payment_order WHERE reservation_hold_id = ?",
+            String.class, flow.holdId());
+        jdbc.update("UPDATE payment_order SET amount = 1 WHERE payment_order_no = ?", orderNo);
+        gateway.inquiryResult = new CardPaymentGateway.Result(CardPaymentGateway.Status.SUCCEEDED, "paid", null);
+        assertThat(checkCardReservationPayment.check(flow.session().getValue(), flow.memberId(), orderNo))
+            .isInstanceOf(ReservationConfirmationResult.CardCancelled.class);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM reservation WHERE member_id = ?", Integer.class,
+            flow.memberId())).isZero();
+    }
+
+    @Test
+    @Tag("S-26-006/D-15001/33")
+    @Tag("S-26-006/D-15001/34")
+    @DisplayName("カードの入力と再試行の後も提示した税込額で決済し予約に保存する")
+    void cardRetryKeepsDisplayedQuoteAfterFareChanges() throws Exception {
+        ReservationFlow flow = confirmation(com.example.domain.code.PaymentMethod.CARD, false);
+        assertThat(flow.confirmationBody()).contains("33000円（税込）", "税抜 30000円", "消費税 3000円");
+        jdbc.update("UPDATE departure SET adult_price = 47000 WHERE departure_id = ?", flow.departureId());
+        String cardPage = enterCard(flow.confirmationBody(), flow.session());
+        assertThat(cardPage).contains("33000円（税込）", "税率 10%");
+        gateway.chargeResult = new CardPaymentGateway.Result(CardPaymentGateway.Status.FAILED, null, "DECLINED");
+        MvcResult failed = submitCard(cardPage, flow.session(), "first-token");
+        assertThat(failed.getResponse().getContentAsString()).contains("33000円（税込）");
+        assertThat(gateway.lastAmount).isEqualTo(33000);
+        gateway.chargeResult = new CardPaymentGateway.Result(CardPaymentGateway.Status.SUCCEEDED, "paid", null);
+        gateway.duringCharge = () -> jdbc.update("UPDATE departure SET adult_price = 52000 WHERE departure_id = ?",
+            flow.departureId());
+        MvcResult completed = submitCard(failed.getResponse().getContentAsString(), flow.session(), "retry-token");
+        assertThat(completed.getResponse().getStatus()).isEqualTo(302);
+        assertThat(gateway.lastAmount).isEqualTo(33000);
+        var saved = jdbc.queryForMap("""
+            SELECT total_price, exclusive_price, tax_amount, tax_rate FROM reservation WHERE member_id = ?
+            """, flow.memberId());
+        assertThat(saved.get("total_price")).isEqualTo(33000);
+        assertThat(saved.get("exclusive_price")).isEqualTo(30000);
+        assertThat(saved.get("tax_amount")).isEqualTo(3000);
+        assertThat((java.math.BigDecimal) saved.get("tax_rate")).isEqualByComparingTo("0.10");
+    }
+
+    @Test
+    @Tag("S-26-006/D-15001/33")
+    @Tag("S-26-006/D-15001/34")
+    @Tag("S-26-006/D-15001/35")
+    @DisplayName("カードの入力と決済を税率の異なる別の台で受けても確認額を使う")
+    void cardPaymentOnAnotherNodeUsesOriginalQuote() throws Exception {
+        ReservationFlow flow = confirmation(com.example.domain.code.PaymentMethod.CARD, false);
+        jdbc.update("UPDATE departure SET adult_price = 47000 WHERE departure_id = ?", flow.departureId());
+        try (var node = new org.springframework.boot.builder.SpringApplicationBuilder(
+                com.example.Application.class, GatewayConfiguration.class)
+            .initializers(context -> context.getEnvironment().getPropertySources().addFirst(
+                new org.springframework.core.env.MapPropertySource("node-test",
+                    Map.of("spring.datasource.password", dataSource.getPassword()))))
+            .run("--spring.datasource.url=" + dataSource.getJdbcUrl(),
+                "--spring.datasource.username=" + dataSource.getUsername(),
+                "--spring.datasource.hikari.maximum-pool-size=2", "--spring.datasource.hikari.minimum-idle=0",
+                "--app.security.csrf-secret=0123456789abcdef0123456789abcdef",
+                "--app.tax.rates[0].start-date=2019-10-01", "--app.tax.rates[0].rate=0.25",
+                "--spring.main.banner-mode=off")) {
+            assertThat(node.getBean(com.example.domain.reservation.TaxRates.class)
+                .forDeparture(today().plusDays(30))).isEqualByComparingTo("0.25");
+            var otherNode = org.springframework.test.web.servlet.setup.MockMvcBuilders
+                .webAppContextSetup((org.springframework.web.context.WebApplicationContext) node).build();
+            var enter = post("/reservations/card/input").cookie(flow.session());
+            fields(flow.confirmationBody(), CARD_INPUT_FORM).forEach(enter::param);
+            String page = otherNode.perform(enter.param("termsAgreed", "true"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            assertThat(page).contains("33000円（税込）", "税抜 30000円", "消費税 3000円", "税率 10%");
+            var charge = post("/reservations/card").cookie(flow.session());
+            fields(page, CARD_FORM).forEach((name, value) -> {
+                if (!"paymentToken".equals(name)) {
+                    charge.param(name, value);
+                }
+            });
+            otherNode.perform(charge.param("paymentToken", "node-b-token")).andExpect(status().is3xxRedirection());
+            assertThat(node.getBean(FakeCardPaymentGateway.class).lastAmount).isEqualTo(33000);
+        }
+        var saved = jdbc.queryForMap("""
+            SELECT total_price, exclusive_price, tax_amount, tax_rate FROM reservation WHERE member_id = ?
+            """, flow.memberId());
+        assertThat(saved.get("total_price")).isEqualTo(33000);
+        assertThat(saved.get("exclusive_price")).isEqualTo(30000);
+        assertThat(saved.get("tax_amount")).isEqualTo(3000);
+        assertThat((java.math.BigDecimal) saved.get("tax_rate")).isEqualByComparingTo("0.10");
+    }
+
+    @Test
+    @Tag("S-26-006/D-15001/34")
+    @DisplayName("カードから振込に切り替えても確認画面で見た額を保存する")
+    void switchingFromCardToTransferKeepsQuote() throws Exception {
+        ReservationFlow flow = confirmation(com.example.domain.code.PaymentMethod.CARD, true);
+        String cardPage = enterCard(flow.confirmationBody(), flow.session());
+        jdbc.update("UPDATE departure SET adult_price = 47000 WHERE departure_id = ?", flow.departureId());
+        var request = post("/reservations/card/transfer").cookie(flow.session());
+        fields(cardPage, TRANSFER_FORM).forEach(request::param);
+        String transfer = mvc.perform(request).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(transfer).contains("33000円（税込）");
+        var complete = post("/reservations/complete").cookie(flow.session());
+        fields(transfer, COMPLETE_FORM).forEach(complete::param);
+        mvc.perform(complete.param("termsAgreed", "true")).andExpect(status().is3xxRedirection());
+        assertThat(jdbc.queryForObject("SELECT total_price FROM reservation WHERE member_id = ?", Integer.class,
+            flow.memberId())).isEqualTo(33000);
+    }
+
+    @Test
+    @Tag("S-26-006/D-15001/9")
+    @Tag("S-26-006/D-15001/34")
+    @DisplayName("振込先不足からカードに切り替えても確認画面で見た額を決済する")
+    void switchingFromUnavailableTransferToCardKeepsQuote() throws Exception {
+        jdbc.update("DELETE FROM virtual_account WHERE status = 'AVAILABLE'");
+        ReservationFlow flow = confirmation(com.example.domain.code.PaymentMethod.BANK_TRANSFER, true);
+        jdbc.update("DELETE FROM virtual_account WHERE virtual_account_id = ?", flow.accountId());
+        jdbc.update("UPDATE departure SET adult_price = 47000 WHERE departure_id = ?", flow.departureId());
+        String rejected = complete(flow, true).getResponse().getContentAsString();
+        assertThat(rejected).contains("カードに切り替える");
+        String cardPage = enterCard(rejected, flow.session());
+        assertThat(cardPage).contains("33000円（税込）");
+        assertThat(submitCard(cardPage, flow.session(), "switch-token").getResponse().getStatus()).isEqualTo(302);
+        assertThat(gateway.lastAmount).isEqualTo(33000);
     }
 
     @Test
@@ -202,7 +347,7 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
         MvcResult repeatedPayment = submitCard(cardPage, flow.session(),
             "ephemeral-card-token-repeat-unknown");
         assertThat(repeatedPayment.getResponse().getContentAsString())
-            .contains("この操作は現在実行できません");
+            .contains("入力内容を確認してください");
         assertThat(gateway.chargeCalls).isEqualTo(1);
         assertThat(jdbc.queryForObject("""
             SELECT count(*) FROM payment_order WHERE reservation_hold_id = ?
@@ -606,7 +751,7 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
         String sessionId = flow.session().getValue();
         ReservationConfirmationResult resultFromEntry = confirmCardReservation.confirm(sessionId, flow.memberId(),
             validBooking(flow), "ephemeral-card-token-cancelled-trip",
-            receptionTokens.issue(sessionId, ReservationActions.CARD));
+            receptionTokens.issue(sessionId, ReservationActions.CARD, quoted(flow)));
         assertThat(resultFromEntry).isInstanceOf(ReservationConfirmationResult.Rejected.class);
         assertThat(((ReservationConfirmationResult.Rejected) resultFromEntry).reason())
             .isEqualTo(ReservationConfirmationResult.Reason.DEPARTURE_UNAVAILABLE);
@@ -636,7 +781,7 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
         String sessionId = flow.session().getValue();
         ReservationConfirmationResult resultFromEntry = confirmCardReservation.confirm(sessionId, flow.memberId(),
             validBooking(flow), "ephemeral-card-token-duplicate",
-            receptionTokens.issue(sessionId, ReservationActions.CARD));
+            receptionTokens.issue(sessionId, ReservationActions.CARD, quoted(flow)));
         assertThat(resultFromEntry).isInstanceOf(ReservationConfirmationResult.Rejected.class);
         assertThat(((ReservationConfirmationResult.Rejected) resultFromEntry).reason())
             .isEqualTo(ReservationConfirmationResult.Reason.HOLD_UNAVAILABLE);
@@ -667,7 +812,7 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
         ReservationConfirmationResult repeated = confirmCardReservation.confirm(sessionId, flow.memberId(),
             validBooking(flow),
             "ephemeral-card-token-repeat",
-            receptionTokens.issue(sessionId, ReservationActions.CARD));
+            receptionTokens.issue(sessionId, ReservationActions.CARD, quoted(flow)));
 
         assertThat(repeated).isInstanceOf(ReservationConfirmationResult.CardPending.class);
         assertThat(gateway.chargeCalls).isEqualTo(1);
@@ -835,6 +980,11 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
                 "ヤマダ", "タロウ", Gender.MALE, LocalDate.of(1990, 1, 1))));
     }
 
+    private com.example.domain.reservation.ReservationQuote quoted(ReservationFlow flow) {
+        return com.example.domain.reservation.ReservationQuote.calculate(flow.holdId(), flow.departureId(),
+            new ReservationParty(1, 0, 0), 30_000, 20_000, new java.math.BigDecimal("0.10"));
+    }
+
     private static String allowedWidgetUrl(String value) {
         return ReservationCardController.allowedCardWidgetUrl(value);
     }
@@ -872,6 +1022,7 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
         volatile Result inquiryResult = new Result(Status.UNKNOWN, null, "UNKNOWN");
         volatile Result cancelResult = new Result(Status.CANCELLED, null, null);
         volatile String lastToken;
+        volatile int lastAmount;
         volatile boolean calledWithinTransaction;
         volatile int chargeCalls;
         volatile int inquiryCalls;
@@ -883,6 +1034,7 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
             inquiryResult = new Result(Status.UNKNOWN, null, "UNKNOWN");
             cancelResult = new Result(Status.CANCELLED, null, null);
             lastToken = null;
+            lastAmount = 0;
             calledWithinTransaction = false;
             chargeCalls = 0;
             inquiryCalls = 0;
@@ -897,6 +1049,7 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
                 org.springframework.transaction.support.TransactionSynchronizationManager
                     .isActualTransactionActive();
             lastToken = token;
+            lastAmount = amount;
             duringCharge.run();
             if (throwOnCharge) {
                 throw new IllegalStateException("simulated transport failure");

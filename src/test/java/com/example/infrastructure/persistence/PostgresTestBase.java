@@ -109,6 +109,7 @@ abstract class PostgresTestBase {
         return ReservationEntity.builder()
             .reservationNo(reservationNo()).memberId(memberId).departureId(departureId)
             .adultCount((short) 2).childCount((short) 1).infantCount((short) 0).totalPrice(80000)
+            .exclusivePrice(80000).taxAmount(0).taxRate(java.math.BigDecimal.ZERO)
             .contactPhone("0312345678").contactEmail("contact@example.com").paymentMethod("BANK_TRANSFER")
             .paymentDueDate(LocalDate.of(2027, 3, 1)).audit(Audit.by(ACTOR));
     }

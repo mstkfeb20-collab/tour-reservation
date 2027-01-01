@@ -67,9 +67,15 @@ public final class ReservationCardController {
 
     private String showCardEntry(Model model, HttpServletResponse response, VisitorSession.Current visitor,
                                  Confirmation confirmation, String error) {
+        return showCardEntry(model, response, visitor, confirmation, error,
+            receptionTokens.issue(visitor.sessionId(), ReservationActions.CARD, confirmation.quote()));
+    }
+
+    private String showCardEntry(Model model, HttpServletResponse response, VisitorSession.Current visitor,
+                                 Confirmation confirmation, String error, String receiptToken) {
         model.addAttribute("confirmation", confirmation);
         model.addAttribute("confirmationSignature", confirmationScreen.sign(visitor, confirmation));
-        model.addAttribute("receiptToken", receptionTokens.issue(visitor.sessionId(), ReservationActions.CARD));
+        model.addAttribute("receiptToken", receiptToken);
         model.addAttribute("csrfToken", visitors.csrfToken(visitor));
         model.addAttribute("cardErrorMessage", error);
         model.addAttribute("cardWidgetUrl", cardWidgetUrl);
@@ -135,17 +141,33 @@ public final class ReservationCardController {
         VisitorSession.Current visitor = visitors.resolve(request, response);
         visitors.requireCsrf(visitor, values.getFirst(VisitorSession.CSRF_PARAMETER));
         Map<String, String> errors = new LinkedHashMap<>();
-        Confirmation confirmation = confirmationScreen.submittedConfirmation(visitor, values, errors);
-        if (confirmation == null || !errors.isEmpty() || confirmation.paymentMethod() != PaymentMethod.CARD
+        Confirmation confirmation = confirmationScreen.submittedConfirmation(visitor, values, errors,
+            ReservationActions.CARD);
+        boolean switchToCard = "true".equals(values.getFirst("switchToCard"));
+        if (confirmation == null || !errors.isEmpty()
+            || (confirmation.paymentMethod() != PaymentMethod.CARD
+                && !(switchToCard && confirmation.paymentMethod() == PaymentMethod.BANK_TRANSFER))
             || !confirmationScreen.isValidSignature(visitor, confirmation, values.getFirst("_confirmationSignature"))) {
             return screenCommon.unavailable(model, response, visitor, MessageId.E_00001.text());
         }
+        if (switchToCard) {
+            confirmation = new Confirmation(confirmation.reservation(), confirmation.participants(),
+                confirmation.contact(), PaymentMethod.CARD, confirmation.confirmedPaymentDeadline(),
+                confirmation.quote());
+        }
         if (!"true".equals(values.getFirst("termsAgreed"))) {
             return confirmationScreen.showConfirmation(model, response, visitor, confirmation,
-                receptionTokens.issue(visitor.sessionId(), ReservationActions.CARD), null,
+                receptionTokens.issue(visitor.sessionId(), ReservationActions.CARD, confirmation.quote()), null,
                 "旅行条件書への同意が必要です。", null, null);
         }
-        return showCardEntry(model, response, visitor, confirmation, null);
+        var quote = confirmation.quote();
+        var nextToken = receptionTokens.execute(visitor.sessionId(), ReservationActions.CARD,
+            values.getFirst("_receiptToken"), () -> receptionTokens.issue(visitor.sessionId(),
+                ReservationActions.CARD, quote));
+        if (nextToken.isEmpty()) {
+            return screenCommon.unavailable(model, response, visitor, MessageId.E_00001.text());
+        }
+        return showCardEntry(model, response, visitor, confirmation, null, nextToken.get());
     }
 
     @MemberRequired
@@ -155,7 +177,8 @@ public final class ReservationCardController {
         VisitorSession.Current visitor = visitors.resolve(request, response);
         visitors.requireCsrf(visitor, values.getFirst(VisitorSession.CSRF_PARAMETER));
         Map<String, String> errors = new LinkedHashMap<>();
-        Confirmation confirmation = confirmationScreen.submittedConfirmation(visitor, values, errors);
+        Confirmation confirmation = confirmationScreen.submittedConfirmation(visitor, values, errors,
+            ReservationActions.CARD);
         if (confirmation == null || !errors.isEmpty() || confirmation.paymentMethod() != PaymentMethod.CARD
             || !confirmationScreen.isValidSignature(visitor, confirmation, values.getFirst("_confirmationSignature"))) {
             return screenCommon.unavailable(model, response, visitor, MessageId.E_00001.text());
@@ -195,7 +218,8 @@ public final class ReservationCardController {
         VisitorSession.Current visitor = visitors.resolve(request, response);
         visitors.requireCsrf(visitor, values.getFirst(VisitorSession.CSRF_PARAMETER));
         Map<String, String> errors = new LinkedHashMap<>();
-        Confirmation confirmation = confirmationScreen.submittedConfirmation(visitor, values, errors);
+        Confirmation confirmation = confirmationScreen.submittedConfirmation(visitor, values, errors,
+            ReservationActions.CARD);
         if (confirmation == null || !errors.isEmpty() || confirmation.paymentMethod() != PaymentMethod.CARD
             || !confirmationScreen.isValidSignature(visitor, confirmation, values.getFirst("_confirmationSignature"))
             || !"true".equals(values.getFirst("termsAgreed"))
@@ -203,9 +227,16 @@ public final class ReservationCardController {
             return screenCommon.unavailable(model, response, visitor, MessageId.E_00001.text());
         }
         Confirmation transfer = new Confirmation(confirmation.reservation(), confirmation.participants(),
-            confirmation.contact(), PaymentMethod.BANK_TRANSFER, confirmation.reservation().paymentDeadline());
+            confirmation.contact(), PaymentMethod.BANK_TRANSFER, confirmation.reservation().paymentDeadline(),
+            confirmation.quote());
+        var nextToken = receptionTokens.execute(visitor.sessionId(), ReservationActions.CARD,
+            values.getFirst("_receiptToken"), () -> receptionTokens.issue(visitor.sessionId(),
+                ReservationActions.BOOK, confirmation.quote()));
+        if (nextToken.isEmpty()) {
+            return screenCommon.unavailable(model, response, visitor, MessageId.E_00001.text());
+        }
         return confirmationScreen.showConfirmation(model, response, visitor, transfer,
-            receptionTokens.issue(visitor.sessionId(), ReservationActions.BOOK), null, null, null, null);
+            nextToken.get(), null, null, null, null);
     }
 
     @MemberRequired

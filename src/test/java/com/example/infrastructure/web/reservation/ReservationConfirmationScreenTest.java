@@ -53,7 +53,7 @@ class ReservationConfirmationScreenTest extends ReservationConfirmationTestSuppo
 
     @Test
     @Tag("S-21-008/D-02006/1")
-    @Tag("S-21-008/D-03001/1")
+    @Tag("S-21-008/D-03001/2")
     @DisplayName("同意なしまたは改変された確認内容では予約を確定しない")
     void requiresConsentAndRejectsTamperedConfirmation() throws Exception {
         ReservationFlow flow = confirmation(com.example.domain.code.PaymentMethod.BANK_TRANSFER, true);

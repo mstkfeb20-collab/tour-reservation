@@ -93,9 +93,11 @@ class ReservationInquiryScreenTest extends ReservationConfirmationTestSupport {
     private long copyReservation(long memberId, long original, long departureId, String number) {
         long id = jdbc.queryForObject("""
             INSERT INTO reservation (reservation_no, member_id, departure_id, adult_count, child_count,
-                infant_count, total_price, contact_phone, contact_email, payment_method, payment_due_date,
+                infant_count, total_price, exclusive_price, tax_amount, tax_rate,
+                contact_phone, contact_email, payment_method, payment_due_date,
                 created_by, updated_by)
-            SELECT ?, member_id, ?, adult_count, child_count, infant_count, total_price, contact_phone,
+            SELECT ?, member_id, ?, adult_count, child_count, infant_count, total_price,
+                   exclusive_price, tax_amount, tax_rate, contact_phone,
                    contact_email, payment_method, payment_due_date, created_by, updated_by
               FROM reservation WHERE member_id = ? AND reservation_id = ?
             RETURNING reservation_id

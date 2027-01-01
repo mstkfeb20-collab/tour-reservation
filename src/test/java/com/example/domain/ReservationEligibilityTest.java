@@ -45,7 +45,7 @@ class ReservationEligibilityTest {
 
     @Test
     @Tag("S-26-006/D-15001/7")
-    void successfulPaymentCannotCreateReservationForCancelledDepartureOrWrongAmount() {
+    void successfulPaymentCannotCreateReservationForCancelledDepartureOrNegativeAmount() {
         var departure = new ReservationEntryStore.Departure(
             2, "旅行", date, 30000, 20000, 4, DepartureStatus.RECRUITING, TourType.OVERNIGHT);
         var cancelled = new ReservationEntryStore.Departure(
@@ -55,7 +55,7 @@ class ReservationEligibilityTest {
         assertThat(CardReservationEligibility.canComplete(PaymentOrderStatus.SUCCEEDED, hold, member, cancelled,
             party, List.of(participant), 30000, 12, 3, 9)).isFalse();
         assertThat(CardReservationEligibility.canComplete(PaymentOrderStatus.SUCCEEDED, hold, member, departure,
-            party, List.of(participant), 29999, 12, 3, 9)).isFalse();
+            party, List.of(participant), -1, 12, 3, 9)).isFalse();
         assertThat(CardReservationEligibility.canComplete(PaymentOrderStatus.CANCELLED, hold, member, departure,
             party, List.of(participant), 30000, 12, 3, 9)).isFalse();
         assertThat(CardReservationEligibility.canComplete(PaymentOrderStatus.SUCCEEDED, hold, null, departure,

@@ -45,6 +45,24 @@ class ReceptionTokensDbTest extends PostgresTestBase {
     }
 
     @Test
+    @Tag("S-26-006/D-15001/34")
+    @Tag("S-26-006/D-15001/35")
+    @DisplayName("提示した料金はセッションと操作の一致する未使用トークンからだけ取得する")
+    void quoteIsBoundToSessionActionAndToken() {
+        String session = sessions.start(null, ACTOR);
+        String otherSession = sessions.start(null, ACTOR);
+        var quote = com.example.domain.reservation.ReservationQuote.calculate(3, 2,
+            new com.example.domain.reservation.ReservationParty(1, 0, 0), 30000, 20000,
+            new java.math.BigDecimal("0.10"));
+        String token = tokens.issue(session, "RESERVATION_BOOK", quote);
+        assertThat(tokens.quote(session, "RESERVATION_BOOK", token)).hasValue(quote);
+        assertThat(tokens.quote(otherSession, "RESERVATION_BOOK", token)).isEmpty();
+        assertThat(tokens.quote(session, "RESERVATION_CARD", token)).isEmpty();
+        assertThat(tokens.consume(session, "RESERVATION_BOOK", token)).isTrue();
+        assertThat(tokens.quote(session, "RESERVATION_BOOK", token)).isEmpty();
+    }
+
+    @Test
     @Tag("S-12-001/D-02008/1")
     @DisplayName("形式が不正な受付トークンを受け付けない")
     void rejectsMalformedTokens() {

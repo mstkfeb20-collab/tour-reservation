@@ -30,6 +30,10 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.web.context.WebApplicationContext;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import com.zaxxer.hikari.HikariDataSource;
 
 @SpringBootTest(properties = "app.security.csrf-secret=0123456789abcdef0123456789abcdef")
 @AutoConfigureMockMvc
@@ -49,6 +53,8 @@ class ReservationBookingTest extends ReservationConfirmationTestSupport {
 
     private static final Pattern CANCEL_FORM =
         Pattern.compile("<form method=\"post\" action=\"/reservations/cancel\"[^>]*>(.*?)</form>", Pattern.DOTALL);
+    private static final Pattern COMPLETE_FORM =
+        Pattern.compile("<form method=\"post\" action=\"/reservations/complete\"[^>]*>(.*?)</form>", Pattern.DOTALL);
     private static final Pattern INPUT = Pattern.compile("<input\\b([^>]*)>");
     private static final Pattern NAME = Pattern.compile("\\bname=\"([^\"]+)\"");
     private static final Pattern VALUE = Pattern.compile("\\bvalue=\"([^\"]*)\"");
@@ -56,10 +62,83 @@ class ReservationBookingTest extends ReservationConfirmationTestSupport {
     @Autowired TestClock clock;
     @Autowired ReservationParameters reservationParameters;
     @Autowired BankCalendar bankCalendar;
+    @Autowired HikariDataSource dataSource;
 
     @BeforeEach
     void resetClock() {
         clock.set(Instant.now());
+    }
+
+    @Test
+    @Tag("S-26-006/D-15001/27")
+    @Tag("S-26-006/D-15001/30")
+    @Tag("S-26-006/D-15001/34")
+    @DisplayName("確認画面の1人ごとの端数処理と内訳をそのまま予約に保存する")
+    void displaysAndPersistsPerPersonTaxBreakdown() throws Exception {
+        ReservationFlow flow = confirmationForParty(PaymentMethod.BANK_TRANSFER, true, today().plusDays(30),
+            member -> jdbc.update("""
+                UPDATE departure SET child_price = 1005 WHERE departure_id =
+                    (SELECT departure_id FROM reservation_hold WHERE member_id = ? AND status = 'ACTIVE')
+                """, member), 2);
+        assertThat(flow.confirmationBody()).contains("35210円（税込）", "税抜 32010円", "消費税 3200円", "税率 10%");
+        jdbc.update("UPDATE departure SET adult_price = ?, child_price = ? WHERE departure_id = ?",
+            Integer.MAX_VALUE, Integer.MAX_VALUE, flow.departureId());
+        assertThat(complete(flow, true).getResponse().getStatus()).isEqualTo(302);
+        var saved = jdbc.queryForMap("""
+            SELECT total_price, exclusive_price, tax_amount, tax_rate FROM reservation WHERE member_id = ?
+            """, flow.memberId());
+        assertThat(saved.get("total_price")).isEqualTo(35210);
+        assertThat(saved.get("exclusive_price")).isEqualTo(32010);
+        assertThat(saved.get("tax_amount")).isEqualTo(3200);
+        assertThat((java.math.BigDecimal) saved.get("tax_rate")).isEqualByComparingTo("0.10");
+    }
+
+    @Test
+    @Tag("S-26-006/D-15001/29")
+    @Tag("S-26-006/D-15001/34")
+    @Tag("S-26-006/D-15001/35")
+    @DisplayName("別の台で税率と料金が変わっても提示額を使い、画面からの改ざんを使わない")
+    void confirmsOnAnotherNodeWithOriginalQuote() throws Exception {
+        ReservationFlow flow = confirmation(PaymentMethod.BANK_TRANSFER, true);
+        assertThat(flow.confirmationBody()).contains("33000円（税込）", "税抜 30000円", "消費税 3000円", "税率 10%");
+        Map<String, String> original = completionFields(flow);
+        Map<String, String> altered = new java.util.LinkedHashMap<>(original);
+        altered.put("adultCount", "2");
+        var tampered = post("/reservations/complete").cookie(flow.session());
+        altered.forEach(tampered::param);
+        mvc.perform(tampered.param("termsAgreed", "true")).andExpect(status().isOk());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM reservation WHERE member_id = ?",
+            Integer.class, flow.memberId())).isZero();
+        jdbc.update("UPDATE departure SET adult_price = 47000, child_price = 45000 WHERE departure_id = ?",
+            flow.departureId());
+        try (var node = new SpringApplicationBuilder(com.example.Application.class)
+            .initializers(context -> context.getEnvironment().getPropertySources().addFirst(
+                new org.springframework.core.env.MapPropertySource("node-test",
+                    java.util.Map.of("spring.datasource.password", dataSource.getPassword()))))
+            .run(
+                "--spring.datasource.url=" + dataSource.getJdbcUrl(),
+                "--spring.datasource.username=" + dataSource.getUsername(),
+                "--spring.datasource.hikari.maximum-pool-size=2", "--spring.datasource.hikari.minimum-idle=0",
+                "--app.security.csrf-secret=0123456789abcdef0123456789abcdef",
+                "--app.tax.rates[0].start-date=2019-10-01", "--app.tax.rates[0].rate=0.25",
+                "--spring.main.banner-mode=off")) {
+            assertThat(node.getBean(com.example.domain.reservation.TaxRates.class)
+                .forDeparture(today().plusDays(30))).isEqualByComparingTo("0.25");
+            var otherNode = MockMvcBuilders.webAppContextSetup((WebApplicationContext) node).build();
+            var request = post("/reservations/complete").cookie(flow.session());
+            original.forEach(request::param);
+            MvcResult result = otherNode.perform(request.param("termsAgreed", "true")
+                .param("totalPrice", "1").param("exclusivePrice", "1").param("taxRate", "0"))
+                .andExpect(status().is3xxRedirection()).andReturn();
+            assertThat(result.getResponse().getHeader("Location")).startsWith("/reservations/completed/");
+        }
+        var saved = jdbc.queryForMap("""
+            SELECT total_price, exclusive_price, tax_amount, tax_rate FROM reservation WHERE member_id = ?
+            """, flow.memberId());
+        assertThat(saved.get("total_price")).isEqualTo(33000);
+        assertThat(saved.get("exclusive_price")).isEqualTo(30000);
+        assertThat(saved.get("tax_amount")).isEqualTo(3000);
+        assertThat((java.math.BigDecimal) saved.get("tax_rate")).isEqualByComparingTo("0.10");
     }
 
     @org.junit.jupiter.api.AfterEach
@@ -119,7 +198,7 @@ class ReservationBookingTest extends ReservationConfirmationTestSupport {
         assertThat(jdbc.queryForObject("""
             SELECT count(*) FROM payment
              WHERE reservation_id = ? AND payment_method = 'BANK_TRANSFER' AND status = 'UNPAID'
-               AND amount = 30000 AND paid_amount = 0 AND payment_order_no IS NULL
+               AND amount = 33000 AND paid_amount = 0 AND payment_order_no IS NULL
             """, Integer.class, reservationId)).isEqualTo(1);
         assertThat(jdbc.queryForObject("""
             SELECT count(*) FROM virtual_account
@@ -138,7 +217,7 @@ class ReservationBookingTest extends ReservationConfirmationTestSupport {
             """, String.class, "reservation-confirmed:" + reservationId);
         assertThat(mailPayload).contains("\"template\": \"M-00003\"", "\"to\": \"booking@example.com\"",
             "\"representativeName\": \"山田太郎\"", "\"reservationNo\": \"" + reservationNo + "\"",
-            "\"tourName\":", "\"departureDate\":", "\"participantCount\": 1", "\"totalPrice\": 30000",
+            "\"tourName\":", "\"departureDate\":", "\"participantCount\": 1", "\"totalPrice\": 33000",
             "\"accountNumber\":", "\"paymentDueDate\":");
         assertThat(jdbc.queryForObject("""
             SELECT status FROM reservation_hold WHERE reservation_hold_id = ?
@@ -213,6 +292,7 @@ class ReservationBookingTest extends ReservationConfirmationTestSupport {
     @DisplayName("確認後に振込期限が変わったら同意を取り直す")
     void requiresAgreementAgainWhenPaymentDeadlineChanges() throws Exception {
         ReservationFlow flow = confirmation(PaymentMethod.BANK_TRANSFER, true);
+        jdbc.update("UPDATE departure SET adult_price = 47000 WHERE departure_id = ?", flow.departureId());
         Map<String, String> fields = completionFields(flow);
         LocalDate confirmedDeadline = LocalDate.parse(fields.get("_confirmedPaymentDeadline"));
         jdbc.update("""
@@ -225,12 +305,18 @@ class ReservationBookingTest extends ReservationConfirmationTestSupport {
         assertThat(response.getResponse().getStatus()).isEqualTo(200);
         String changed = response.getResponse().getContentAsString();
         assertThat(changed).contains("振込支払期限が変わりました。内容を確認して、もう一度同意してください。");
+        assertThat(changed).contains("33000円（税込）", "税抜 30000円", "消費税 3000円");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM reservation WHERE member_id = ?",
             Integer.class, flow.memberId())).isZero();
         assertThat(jdbc.queryForObject("""
             SELECT count(*) FROM reservation_hold
              WHERE reservation_hold_id = ? AND status = 'ACTIVE'
             """, Integer.class, flow.holdId())).isEqualTo(1);
+        var repeat = post("/reservations/complete").cookie(flow.session());
+        fields(changed, COMPLETE_FORM).forEach(repeat::param);
+        mvc.perform(repeat.param("termsAgreed", "true")).andExpect(status().is3xxRedirection());
+        assertThat(jdbc.queryForObject("SELECT total_price FROM reservation WHERE member_id = ?", Integer.class,
+            flow.memberId())).isEqualTo(33000);
     }
 
     @Test

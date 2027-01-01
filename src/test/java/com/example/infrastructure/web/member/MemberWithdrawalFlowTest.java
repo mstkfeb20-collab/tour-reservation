@@ -114,8 +114,9 @@ class MemberWithdrawalFlowTest extends LoginWebTestSupport {
             """, Long.class, tourId, departureDate);
         return jdbc.queryForObject("""
             INSERT INTO reservation (reservation_no, member_id, departure_id, adult_count, child_count,
-                infant_count, total_price, contact_phone, contact_email, payment_method, created_by, updated_by)
-            VALUES (?, ?, ?, 1, 0, 0, 30000, '0312345678', 'contact@example.com', 'CARD',
+                infant_count, total_price, exclusive_price, tax_amount, tax_rate,
+                contact_phone, contact_email, payment_method, created_by, updated_by)
+            VALUES (?, ?, ?, 1, 0, 0, 30000, 30000, 0, 0, '0312345678', 'contact@example.com', 'CARD',
                 'withdrawal-test', 'withdrawal-test')
             RETURNING reservation_id
             """, Long.class, reservationNo(), memberId, departureId);
@@ -138,8 +139,9 @@ class MemberWithdrawalFlowTest extends LoginWebTestSupport {
     private void book(long memberId, long departureId) {
         jdbc.update("""
             INSERT INTO reservation (reservation_no, member_id, departure_id, adult_count, child_count,
-                infant_count, total_price, contact_phone, contact_email, payment_method, created_by, updated_by)
-            VALUES (?, ?, ?, 1, 0, 0, 30000, '0312345678', 'contact@example.com', 'CARD',
+                infant_count, total_price, exclusive_price, tax_amount, tax_rate,
+                contact_phone, contact_email, payment_method, created_by, updated_by)
+            VALUES (?, ?, ?, 1, 0, 0, 30000, 30000, 0, 0, '0312345678', 'contact@example.com', 'CARD',
                 'withdrawal-test', 'withdrawal-test')
             """, reservationNo(), memberId, departureId);
     }

@@ -16,7 +16,7 @@ import com.example.domain.reservation.ReservationHold;
 import com.example.domain.reservation.ReservationNumbers;
 import com.example.domain.reservation.ReservationParameters;
 import com.example.domain.reservation.ReservationParticipants;
-import com.example.domain.reservation.ReservationPrice;
+import com.example.domain.reservation.ReservationQuote;
 import com.example.domain.session.SessionIds;
 import com.example.domain.session.SessionPolicy;
 import com.example.domain.session.SessionStore;
@@ -62,16 +62,20 @@ public final class ConfirmBankReservation {
 
     public ReservationConfirmationResult confirmBankTransfer(String sessionId, long memberId,
                                                               ReservationBooking booking, String receiptToken) {
-        if (sessionId == null || memberId < 1 || booking == null) {
+        if (sessionId == null || memberId < 1 || booking == null || booking.confirmedPaymentDeadline() == null) {
             return rejected(ReservationConfirmationResult.Reason.INVALID_REQUEST);
         }
-        var result = receptionTokens.execute(sessionId, ReservationActions.BOOK, receiptToken,
-            () -> confirmInTransaction(sessionId, memberId, booking));
+        var result = receptionTokens.executeQuoted(sessionId, ReservationActions.BOOK, receiptToken,
+            quote -> confirmInTransaction(sessionId, memberId, booking, quote));
         return result.orElseGet(() -> rejected(ReservationConfirmationResult.Reason.REQUEST_ALREADY_USED));
     }
 
     private ReservationConfirmationResult confirmInTransaction(String sessionId, long memberId,
-                                                                 ReservationBooking booking) {
+                                                                 ReservationBooking booking, ReservationQuote quote) {
+        if (quote.holdId() != booking.reservationHoldId() || quote.departureId() != booking.departureId()
+            || !quote.party().equals(booking.party())) {
+            return rejected(ReservationConfirmationResult.Reason.INVALID_REQUEST);
+        }
         String actor = ACTOR_PREFIX + memberId;
         var initialHold = store.findActiveHold(memberId).orElse(null);
         if (initialHold == null || initialHold.reservationHoldId() != booking.reservationHoldId()
@@ -154,12 +158,10 @@ public final class ConfirmBankReservation {
         if (virtualAccountId == null) {
             return transferUnavailable(MessageId.E_00010.id());
         }
-        ReservationPrice price = ReservationPrice.calculate(departure.adultPrice(), departure.childPrice(),
-            booking.party());
         ReservationEntryStore.Reservation reservation = null;
         for (int attempt = 0; attempt < 5 && reservation == null; attempt++) {
             reservation = store.createReservation(ReservationNumbers.generate(), memberId, departure.departureId(),
-                booking.party(), price.yen(), booking.contact(), PaymentMethod.BANK_TRANSFER, paymentDueDate, actor)
+                booking.party(), quote, booking.contact(), PaymentMethod.BANK_TRANSFER, paymentDueDate, actor)
                 .orElse(null);
         }
         if (reservation == null) {
@@ -170,7 +172,7 @@ public final class ConfirmBankReservation {
                 p.lastNameKana(), p.firstNameKana(), p.gender(), p.birthDate()))
             .toList();
         store.createParticipants(reservation.reservationId(), participants, actor);
-        store.createUnpaidPayment(reservation.reservationId(), price.yen(), actor);
+        store.createUnpaidPayment(reservation.reservationId(), quote.amounts().inclusive(), actor);
         if (!store.assignVirtualAccount(virtualAccountId, reservation.reservationId(), clock.instant(), actor)
             || !store.convertHold(hold.reservationHoldId(), actor)) {
             throw new IllegalStateException("予約・口座・仮押さえを一括確定できませんでした");
@@ -185,7 +187,7 @@ public final class ConfirmBankReservation {
                 "to", booking.contact().email(), "representativeName",
                 representative.lastName() + representative.firstName(), "reservationNo", reservation.reservationNo(),
                 "tourName", departure.tourName(), "departureDate", departure.departureDate().toString(),
-                "participantCount", booking.party().totalParticipants(), "totalPrice", price.yen(),
+                "participantCount", booking.party().totalParticipants(), "totalPrice", quote.amounts().inclusive(),
                 "accountNumber", completion.accountNumber(), "paymentDueDate",
                 completion.paymentDueDate().toString())), actor);
         return new ReservationConfirmationResult.Completed(reservation.reservationNo());

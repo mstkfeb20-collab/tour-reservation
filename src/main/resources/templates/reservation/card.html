@@ -10,7 +10,7 @@
   </p>
   <p>旅行代金をカードでお支払いいただきます。カード番号等は決済代行会社の画面部品で入力してください。</p>
   <dl>
-    <dt>旅行代金</dt><dd th:text="|${confirmation.reservation().price().yen()}円|">旅行代金</dd>
+    <dt>旅行代金</dt><dd th:text="|${confirmation.quote().amounts().inclusive()}円（税込）／税抜 ${confirmation.quote().amounts().exclusive()}円／消費税 ${confirmation.quote().amounts().tax()}円（税率 ${confirmation.quote().percent()}%）|">旅行代金</dd>
     <dt>ツアー</dt><dd th:text="${confirmation.reservation().tourName()}">ツアー</dd>
     <dt>出発日</dt>
     <dd th:text="|${confirmation.reservation().departureDate()}|">出発日</dd>
@@ -68,6 +68,7 @@
   <form th:if="${confirmation.reservation().bankTransferAvailable()}" method="post"
         action="/reservations/card/transfer" th:action="@{/reservations/card/transfer}">
     <input type="hidden" name="_csrf" th:value="${csrfToken}">
+    <input type="hidden" name="_receiptToken" th:value="${receiptToken}">
     <input type="hidden" name="_confirmationSignature" th:value="${confirmationSignature}">
     <input type="hidden" name="_confirmedPaymentDeadline" th:value="${confirmation.confirmedPaymentDeadline()}">
     <input type="hidden" name="departureId" th:value="${confirmation.reservation().departureId()}">
