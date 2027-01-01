@@ -13,7 +13,7 @@ public record ReservationBooking(long reservationHoldId, long departureId, Reser
 
     public ReservationBooking {
         if (reservationHoldId < 1 || departureId < 1 || party == null || contact == null
-            || confirmedPaymentDeadline == null || participants == null) {
+            || participants == null) {
             throw new IllegalArgumentException("予約確認内容が正しくありません");
         }
         participants = List.copyOf(participants);

@@ -16,6 +16,7 @@ import com.example.domain.reservation.CardPaymentOrderStore;
 import com.example.domain.reservation.ReservationEntryStore;
 import com.example.domain.reservation.ReservationParty;
 import com.example.domain.reservation.ReservationContact;
+import com.example.domain.reservation.ReservationQuote;
 import java.sql.Date;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -109,21 +110,23 @@ public final class JdbcReservationEntryStore implements ReservationEntryStore, C
 
     @Override
     public Optional<Reservation> createReservation(String reservationNo, long memberId, long departureId,
-                                                    ReservationParty party, int totalPrice,
+                                                    ReservationParty party, ReservationQuote quote,
                                                     ReservationContact contact, PaymentMethod paymentMethod,
                                                     LocalDate paymentDueDate, String actor) {
         return jdbc.query("""
             INSERT INTO reservation (reservation_no, member_id, departure_id, adult_count, child_count, infant_count,
-                                     total_price, contact_phone, contact_email, payment_method, payment_due_date,
+                                     total_price, exclusive_price, tax_amount, tax_rate,
+                                     contact_phone, contact_email, payment_method, payment_due_date,
                                      representative_name, representative_postal_code, representative_address,
                                      created_by, updated_by)
-            SELECT ?, member_id, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+            SELECT ?, member_id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
                    last_name || first_name, postal_code, address, ?, ?
               FROM member WHERE member_id = ?
             ON CONFLICT ON CONSTRAINT uq_reservation_no DO NOTHING
             RETURNING reservation_id, reservation_no
             """, (rs, row) -> new Reservation(rs.getLong("reservation_id"), rs.getString("reservation_no").trim()),
-            reservationNo, departureId, party.adults(), party.children(), party.infants(), totalPrice,
+            reservationNo, departureId, party.adults(), party.children(), party.infants(), quote.amounts().inclusive(),
+            quote.amounts().exclusive(), quote.amounts().tax(), quote.rate(),
             contact.phone(), contact.email(), paymentMethod.code(),
             paymentDueDate == null ? null : Date.valueOf(paymentDueDate), actor, actor, memberId)
             .stream().findFirst();

@@ -13,6 +13,10 @@ import com.example.domain.reservation.ReservationParticipantInput;
 import com.example.domain.reservation.ReservationParty;
 import com.example.domain.reservation.CancellationRates;
 import com.example.domain.reservation.ReservationParameters;
+import com.example.domain.reservation.ReservationPrice;
+import com.example.domain.reservation.ReservationQuote;
+import com.example.domain.reservation.TaxRates;
+import com.example.application.session.ReceptionTokens;
 import com.example.infrastructure.web.VisitorSession;
 import com.example.infrastructure.web.reservation.ReservationInputScreen.ParticipantSlot;
 import jakarta.servlet.http.HttpServletResponse;
@@ -36,16 +40,33 @@ final class ReservationConfirmationScreen {
     private final ReservationInputScreen inputScreen;
     private final CancellationRates cancellationRates;
     private final ReservationParameters parameters;
+    private final ReceptionTokens receptionTokens;
+    private final TaxRates taxRates;
 
     ReservationConfirmationScreen(ResumeReservationEntry resumeReservationEntry, CsrfTokens confirmationSignatures,
                                   ReservationScreenCommon screenCommon, ReservationInputScreen inputScreen,
-                                  CancellationRates cancellationRates, ReservationParameters parameters) {
+                                  CancellationRates cancellationRates, ReservationParameters parameters,
+                                  ReceptionTokens receptionTokens, TaxRates taxRates) {
         this.resumeReservationEntry = resumeReservationEntry;
         this.confirmationSignatures = confirmationSignatures;
         this.screenCommon = screenCommon;
         this.inputScreen = inputScreen;
         this.cancellationRates = cancellationRates;
         this.parameters = parameters;
+        this.receptionTokens = receptionTokens;
+        this.taxRates = taxRates;
+    }
+
+    ReservationQuote quote(ReservationEntryResult.Started started) {
+        return ReservationQuote.calculate(started.reservationHoldId(), started.departureId(), started.party(),
+            started.adultPrice(), started.childPrice(), taxRates.forDeparture(started.departureDate()));
+    }
+
+    static ReservationEntryResult.Started withQuote(ReservationEntryResult.Started started, ReservationQuote quote) {
+        return new ReservationEntryResult.Started(started.reservationHoldId(), started.departureId(),
+            started.tourName(), started.departureDate(), started.tourType(), quote.adultPrice(), quote.childPrice(),
+            started.party(), new ReservationPrice(quote.amounts().inclusive()), started.member(),
+            started.bankTransferAvailable(), started.paymentDeadline(), started.bankTransferError(), started.expiresAt());
     }
 
     String showConfirmation(Model model, HttpServletResponse response, VisitorSession.Current visitor,
@@ -77,14 +98,19 @@ final class ReservationConfirmationScreen {
     }
 
     Confirmation submittedConfirmation(VisitorSession.Current visitor, MultiValueMap<String, String> values,
-                                               Map<String, String> errors) {
+                                        Map<String, String> errors, String action) {
         var requestedParty = ReservationParty.parse(values.getFirst("adultCount"), values.getFirst("childCount"),
             values.getFirst("infantCount"), parameters.maxPartySize()).orElse(null);
         if (requestedParty == null) {
             return null;
         }
+        ReservationQuote quote = receptionTokens.quote(visitor.sessionId(), action, values.getFirst("_receiptToken"))
+            .orElse(null);
+        if (quote == null || !quote.party().equals(requestedParty)) {
+            return null;
+        }
         ReservationEntryResult entryResult = resumeReservationEntry.resume(visitor.sessionId(), visitor.memberId(),
-            requestedParty.infants());
+            requestedParty.infants(), quote);
         if (!(entryResult instanceof ReservationEntryResult.Started started)
             || started.party().adults() != requestedParty.adults()
             || started.party().children() != requestedParty.children()
@@ -92,6 +118,11 @@ final class ReservationConfirmationScreen {
                 .parse(values.getFirst("departureId")).orElse(0)) {
             return null;
         }
+        if (quote.holdId() != started.reservationHoldId()
+            || quote.departureId() != started.departureId() || !quote.party().equals(started.party())) {
+            return null;
+        }
+        started = withQuote(started, quote);
         List<ParticipantView> participants = validateParticipants(started, values, errors);
         ReservationContact contact = ReservationContact.parse(
             values.getFirst("contactPhone"), values.getFirst("contactEmail")).orElse(null);
@@ -104,7 +135,9 @@ final class ReservationConfirmationScreen {
         }
         LocalDate confirmedDeadline;
         try {
-            confirmedDeadline = LocalDate.parse(values.getFirst("_confirmedPaymentDeadline"));
+            String deadline = values.getFirst("_confirmedPaymentDeadline");
+            confirmedDeadline = (deadline == null || deadline.isBlank()) && method == PaymentMethod.CARD
+                ? null : LocalDate.parse(deadline);
         } catch (DateTimeParseException | NullPointerException e) {
             errors.put("paymentDeadline", MessageId.E_00001.text());
             return null;
@@ -112,7 +145,7 @@ final class ReservationConfirmationScreen {
         if (!errors.isEmpty() || contact == null || method == null) {
             return null;
         }
-        return new Confirmation(started, participants, contact, method, confirmedDeadline);
+        return new Confirmation(started, participants, contact, method, confirmedDeadline, quote);
     }
 
     static ReservationBooking booking(Confirmation confirmation) {
@@ -175,6 +208,6 @@ final class ReservationConfirmationScreen {
 
     public record Confirmation(ReservationEntryResult.Started reservation, List<ParticipantView> participants,
                               ReservationContact contact, PaymentMethod paymentMethod,
-                              LocalDate confirmedPaymentDeadline) {
+                              LocalDate confirmedPaymentDeadline, ReservationQuote quote) {
     }
 }

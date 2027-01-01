@@ -93,8 +93,9 @@ public final class ReservationConfirmationController {
             return inputScreen.showInput(model, response, visitor, started, values.getFirst("_receiptToken"),
                 formValues, fieldErrors);
         }
-        var confirmation = new Confirmation(started, participants, contact, paymentMethod,
-            started.paymentDeadline());
+        var quote = confirmationScreen.quote(started);
+        var confirmation = new Confirmation(ReservationConfirmationScreen.withQuote(started, quote),
+            participants, contact, paymentMethod, started.paymentDeadline(), quote);
         var accepted = receptionTokens.execute(visitor.sessionId(), CONFIRM_ACTION,
             values.getFirst("_receiptToken"), () -> confirmation);
         if (accepted.isEmpty()) {
@@ -105,7 +106,7 @@ public final class ReservationConfirmationController {
         String action = accepted.get().paymentMethod() == PaymentMethod.BANK_TRANSFER
             ? ReservationActions.BOOK : ReservationActions.CARD;
         return confirmationScreen.showConfirmation(model, response, visitor, accepted.get(),
-            receptionTokens.issue(visitor.sessionId(), action), null, null, null, null);
+            receptionTokens.issue(visitor.sessionId(), action, quote), null, null, null, null);
     }
 
     @MemberRequired
@@ -115,7 +116,8 @@ public final class ReservationConfirmationController {
         VisitorSession.Current visitor = visitors.resolve(request, response);
         visitors.requireCsrf(visitor, values.getFirst(VisitorSession.CSRF_PARAMETER));
         Map<String, String> fieldErrors = new LinkedHashMap<>();
-        Confirmation confirmation = confirmationScreen.submittedConfirmation(visitor, values, fieldErrors);
+        Confirmation confirmation = confirmationScreen.submittedConfirmation(visitor, values, fieldErrors,
+            ReservationActions.BOOK);
         if (confirmation == null || !fieldErrors.isEmpty()
             || confirmation.paymentMethod() != PaymentMethod.BANK_TRANSFER
             || !confirmationScreen.isValidSignature(visitor, confirmation, values.getFirst("_confirmationSignature"))) {
@@ -135,18 +137,22 @@ public final class ReservationConfirmationController {
         }
         if (result instanceof ReservationConfirmationResult.TransferUnavailable unavailable) {
             Confirmation current = new Confirmation(confirmation.reservation(), confirmation.participants(),
-                confirmation.contact(), confirmation.paymentMethod(), confirmation.confirmedPaymentDeadline());
+                confirmation.contact(), confirmation.paymentMethod(), confirmation.confirmedPaymentDeadline(),
+                confirmation.quote());
             return confirmationScreen.showConfirmation(model, response, visitor, current, null,
                 screenCommon.bankTransferMessage(unavailable.messageId()), null,
-                receptionTokens.issue(visitor.sessionId(), ReservationActions.CARD),
+                receptionTokens.issue(visitor.sessionId(), ReservationActions.CARD, confirmation.quote()),
                 receptionTokens.issue(visitor.sessionId(), CancelReservationHold.ACTION));
         }
         if (result instanceof ReservationConfirmationResult.TermsChanged) {
             Confirmation updated = new Confirmation(confirmation.reservation(), confirmation.participants(),
-                confirmation.contact(), confirmation.paymentMethod(), confirmation.reservation().paymentDeadline());
+                confirmation.contact(), confirmation.paymentMethod(), confirmation.reservation().paymentDeadline(),
+                confirmation.quote());
+            model.addAttribute("termsChangedMessage",
+                "振込支払期限が変わりました。内容を確認して、もう一度同意してください。");
             return confirmationScreen.showConfirmation(model, response, visitor, updated,
-                receptionTokens.issue(visitor.sessionId(), ReservationActions.BOOK),
-                "振込支払期限が変わりました。内容を確認して、もう一度同意してください。", null, null, null);
+                receptionTokens.issue(visitor.sessionId(), ReservationActions.BOOK, confirmation.quote()),
+                null, null, null, null);
         }
         ReservationConfirmationResult.Rejected rejected = (ReservationConfirmationResult.Rejected) result;
         return screenCommon.unavailable(model, response, visitor, screenCommon.confirmationRejectionMessage(rejected.reason()));

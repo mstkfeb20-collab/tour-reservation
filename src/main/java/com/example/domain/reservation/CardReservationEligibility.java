@@ -14,8 +14,8 @@ public final class CardReservationEligibility {
         return status != PaymentOrderStatus.CANCELLED && hold != null && hold.inPayment()
             && member != null && member.active() && departure != null
             && departure.status() != DepartureStatus.DEPARTURE_CANCELLED
+            && amount >= 0
             && ReservationParticipants.matches(party, people, member, departure.departureDate(),
-                adultMinAge, childMinAge, maxPartySize)
-            && ReservationPrice.calculate(departure.adultPrice(), departure.childPrice(), party).yen() == amount;
+                adultMinAge, childMinAge, maxPartySize);
     }
 }

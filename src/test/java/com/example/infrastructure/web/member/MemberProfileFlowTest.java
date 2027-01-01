@@ -445,8 +445,9 @@ class MemberProfileFlowTest extends LoginWebTestSupport {
             """, Long.class, tourId);
         long reservationId = jdbc.queryForObject("""
             INSERT INTO reservation (reservation_no, member_id, departure_id, adult_count, child_count,
-                infant_count, total_price, contact_phone, contact_email, payment_method, created_by, updated_by)
-            VALUES ('ABCDEFGH2345', ?, ?, 1, 0, 0, 30000, '0312345678', ?, 'CARD', 'test', 'test')
+                infant_count, total_price, exclusive_price, tax_amount, tax_rate,
+                contact_phone, contact_email, payment_method, created_by, updated_by)
+            VALUES ('ABCDEFGH2345', ?, ?, 1, 0, 0, 30000, 30000, 0, 0, '0312345678', ?, 'CARD', 'test', 'test')
             RETURNING reservation_id
             """, Long.class, memberId, departureId, address);
         Cookie session = loginExistingMember(address);

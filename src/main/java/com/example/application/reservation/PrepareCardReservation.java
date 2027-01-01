@@ -11,7 +11,7 @@ import com.example.domain.reservation.ReservationEntryStore;
 import com.example.domain.reservation.ReservationHold;
 import com.example.domain.reservation.ReservationParameters;
 import com.example.domain.reservation.ReservationParticipants;
-import com.example.domain.reservation.ReservationPrice;
+import com.example.domain.reservation.ReservationQuote;
 import com.example.domain.session.SessionIds;
 import com.example.domain.session.SessionPolicy;
 import com.example.domain.session.SessionStore;
@@ -55,13 +55,18 @@ public final class PrepareCardReservation {
             || paymentToken.isBlank() || paymentToken.length() > 4096) {
             return Prepared.result(rejected(ReservationConfirmationResult.Reason.INVALID_REQUEST));
         }
-        var preparation = receptionTokens.execute(sessionId, ReservationActions.CARD, receiptToken,
-            () -> prepareInTransaction(sessionId, memberId, booking));
+        var preparation = receptionTokens.executeQuoted(sessionId, ReservationActions.CARD, receiptToken,
+            quote -> prepareInTransaction(sessionId, memberId, booking, quote));
         return preparation.orElseGet(() ->
             Prepared.result(rejected(ReservationConfirmationResult.Reason.REQUEST_ALREADY_USED)));
     }
 
-    private Prepared prepareInTransaction(String sessionId, long memberId, ReservationBooking booking) {
+    private Prepared prepareInTransaction(String sessionId, long memberId, ReservationBooking booking,
+                                          ReservationQuote quote) {
+        if (quote.holdId() != booking.reservationHoldId() || quote.departureId() != booking.departureId()
+            || !quote.party().equals(booking.party())) {
+            return Prepared.rejected(ReservationConfirmationResult.Reason.INVALID_REQUEST);
+        }
         String actor = ACTOR_PREFIX + memberId;
         var initialHold = store.findActiveHold(memberId).orElse(null);
         if (initialHold == null || initialHold.reservationHoldId() != booking.reservationHoldId()
@@ -114,8 +119,6 @@ public final class PrepareCardReservation {
         if (!bookingMatchesMemberAndDeparture(booking, member, departure)) {
             return Prepared.rejected(ReservationConfirmationResult.Reason.INVALID_REQUEST);
         }
-        ReservationPrice price = ReservationPrice.calculate(departure.adultPrice(), departure.childPrice(),
-            booking.party());
         CardPaymentOrderStore.Order previous = paymentOrders.latestForHold(hold.reservationHoldId()).orElse(null);
         String operationKey = previous == null ? UUID.randomUUID().toString() : previous.operationKey();
         if (previous != null) {
@@ -136,8 +139,8 @@ public final class PrepareCardReservation {
         }
         String orderNo = UUID.randomUUID().toString();
         var order = new CardPaymentOrderStore.Order(orderNo, operationKey, hold.reservationHoldId(), null,
-            price.yen(), PaymentOrderStatus.PENDING, null,
-            snapshotCodec.encode(new CardReservationSnapshot(memberId, booking)), null);
+            quote.amounts().inclusive(), PaymentOrderStatus.PENDING, null,
+            snapshotCodec.encode(new CardReservationSnapshot(memberId, booking, quote)), null);
         if (!paymentOrders.create(order, actor)) {
             throw new IllegalStateException("決済注文を保存できませんでした");
         }
