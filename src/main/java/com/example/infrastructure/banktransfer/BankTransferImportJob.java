@@ -20,6 +20,7 @@ import com.example.domain.time.BankCalendar;
 import com.example.domain.time.BusinessTime;
 import com.example.infrastructure.banktransfer.If11FixedWidthParser.If11Detail;
 import com.example.infrastructure.report.R02CsvWriter;
+import com.example.infrastructure.report.R02FileStore;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -41,16 +42,22 @@ public final class BankTransferImportJob implements JobBody {
     private final BankCalendar calendar;
     private final JdbcTemplate jdbc;
     private final OutboundRequestStore outbound;
-    private final Consumer<List<R02CsvWriter.Row>> reportRows;
+    private final ReportOutput reportRows;
 
     public BankTransferImportJob(If11Properties properties, If11FileParser parser, BankCalendar calendar,
                                  JdbcTemplate jdbc, OutboundRequestStore outbound) {
-        this(properties, parser, calendar, jdbc, outbound, rows -> { });
+        this(properties, parser, calendar, jdbc, outbound, output(properties));
     }
 
     public BankTransferImportJob(If11Properties properties, If11FileParser parser, BankCalendar calendar,
                                  JdbcTemplate jdbc, OutboundRequestStore outbound,
                                  Consumer<List<R02CsvWriter.Row>> reportRows) {
+        this(properties, parser, calendar, jdbc, outbound, (context, rows) -> reportRows.accept(rows));
+    }
+
+    private BankTransferImportJob(If11Properties properties, If11FileParser parser, BankCalendar calendar,
+                                  JdbcTemplate jdbc, OutboundRequestStore outbound,
+                                  ReportOutput reportRows) {
         this.properties = properties;
         this.parser = parser;
         this.calendar = calendar;
@@ -71,7 +78,8 @@ public final class BankTransferImportJob implements JobBody {
             throw new IllegalStateException("銀行営業日の暦がありません");
         }
         if (!calendar.isBusinessDay(date)) {
-            reportRows.accept(List.of());
+            context.ensureActive();
+            reportRows.accept(context, List.of());
             return JobExecutionStatus.SUCCEEDED;
         }
         byte[] file;
@@ -98,8 +106,19 @@ public final class BankTransferImportJob implements JobBody {
                 rows.add(row);
             }
         }
-        reportRows.accept(List.copyOf(rows));
+        context.ensureActive();
+        reportRows.accept(context, List.copyOf(rows));
         return JobExecutionStatus.SUCCEEDED;
+    }
+
+    private static ReportOutput output(If11Properties properties) {
+        R02FileStore store = new R02FileStore(properties.reportDirectoryPath());
+        return (context, rows) -> store.write(context.businessDate(), rows, context::ensureActive);
+    }
+
+    @FunctionalInterface
+    private interface ReportOutput {
+        void accept(JobContext context, List<R02CsvWriter.Row> rows);
     }
 
     private R02CsvWriter.Row cancellationRow(If11Detail detail) {
