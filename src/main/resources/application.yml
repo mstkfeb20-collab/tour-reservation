@@ -66,6 +66,7 @@ app:
       input-directory: ${IF11_INPUT_DIRECTORY:./var/if11}
       input-file-name-pattern: ${IF11_FILE_NAME_PATTERN:IF11_%s.dat}
       report-directory: ${R02_OUTPUT_DIRECTORY:./var/reports/r02}
+      report-permissions: ${R02_OUTPUT_PERMISSIONS:rw-r-----}
       header-record-type: ${IF11_HEADER_RECORD_TYPE:1}
       header-format-code-value: ${IF11_HEADER_FORMAT_CODE:01}
       detail-record-type: ${IF11_DETAIL_RECORD_TYPE:2}

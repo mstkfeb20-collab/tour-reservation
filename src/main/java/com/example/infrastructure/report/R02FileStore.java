@@ -6,26 +6,41 @@ import java.io.UncheckedIOException;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 
 public final class R02FileStore {
 
     private static final long FILE_NAME_RESOLUTION_MILLIS = 1000;
     private final Path directory;
+    private final Clock clock;
+    private final Set<PosixFilePermission> permissions;
     private final R02CsvWriter writer = new R02CsvWriter();
 
-    public R02FileStore(Path directory) {
+    public R02FileStore(Path directory, Clock clock, String permissions) {
         this.directory = directory;
+        this.clock = clock;
+        this.permissions = PosixFilePermissions.fromString(permissions);
+        if (!this.permissions.contains(PosixFilePermission.OWNER_READ)
+            || !this.permissions.contains(PosixFilePermission.GROUP_READ)
+            || this.permissions.contains(PosixFilePermission.OTHERS_READ)
+            || this.permissions.contains(PosixFilePermission.OTHERS_WRITE)
+            || this.permissions.contains(PosixFilePermission.OTHERS_EXECUTE)) {
+            throw new IllegalArgumentException("R-02の権限には所有者とグループの読取権限が必要です");
+        }
     }
 
     public void write(LocalDate businessDate, List<R02CsvWriter.Row> rows, Runnable ensureActive) {
         Path temporary = null;
         try {
-            Files.createDirectories(directory);
             temporary = Files.createTempFile(directory, ".r02-", ".tmp");
             Files.write(temporary, writer.write(rows));
+            Files.setPosixFilePermissions(temporary, permissions);
             ensureActive.run();
             try {
                 publish(businessDate, temporary);
@@ -53,7 +68,8 @@ public final class R02FileStore {
     }
 
     private void publish(LocalDate businessDate, Path temporary) throws IOException {
-        Path destination = directory.resolve(writer.fileName(businessDate, LocalDateTime.now(BusinessTime.JST)));
+        Path destination = directory.resolve(writer.fileName(businessDate,
+            LocalDateTime.ofInstant(clock.instant(), BusinessTime.JST)));
         Files.createLink(destination, temporary);
     }
 }
