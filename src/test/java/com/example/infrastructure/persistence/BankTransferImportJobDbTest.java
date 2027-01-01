@@ -128,6 +128,7 @@ class BankTransferImportJobDbTest extends PostgresTestBase {
     long savedReservation(Long memberId) {
         long id = super.savedReservation(memberId);
         reservationIds.add(id);
+        jdbc.update("UPDATE reservation SET representative_name = ? WHERE reservation_id = ?", "予約代表者", id);
         return id;
     }
 
@@ -244,6 +245,7 @@ class BankTransferImportJobDbTest extends PostgresTestBase {
     @DisplayName("メール要求を作れない明細は入金と支払を取り消し、修復後の再実行で取り込む")
     void rollsBackDetailAndRetries() throws Exception {
         long reservationId = savedReservation(null);
+        jdbc.update("UPDATE reservation SET representative_name = NULL WHERE reservation_id = ?", reservationId);
         PaymentEntity payment = payments.saveAndFlush(bankTransferPayment(reservationId).build());
         String number = accountNumber();
         VirtualAccountEntity account = virtualAccounts.saveAndFlush(VirtualAccountEntity.builder()
@@ -263,7 +265,8 @@ class BankTransferImportJobDbTest extends PostgresTestBase {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM outbound_request WHERE request_key = ?",
             Integer.class, "payment-confirmed:" + payment.getPaymentId())).isZero();
 
-        participants.saveAndFlush(participant(reservationId, 1).build());
+        jdbc.update("UPDATE reservation SET representative_name = ? WHERE reservation_id = ?", "予約代表者",
+            reservationId);
         assertThat(runner.run(JobRequest.rerun(JobId.J110, DATE))).isEqualTo(JobExitCode.NORMAL);
         assertThat(jdbc.queryForObject("SELECT paid_amount FROM payment WHERE payment_id = ?",
             Integer.class, payment.getPaymentId())).isEqualTo(80000);

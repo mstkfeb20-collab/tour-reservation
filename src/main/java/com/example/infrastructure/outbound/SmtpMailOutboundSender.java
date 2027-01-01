@@ -134,7 +134,13 @@ public final class SmtpMailOutboundSender implements OutboundSender {
                     values.put("paymentDueDate", date(payload, "paymentDueDate"));
                 }
             }
-            case "M-00005" -> values.put("amount", yen(payload, "amount"));
+            case "M-00005" -> {
+                values.put("amount", yen(payload, "amount"));
+                values.put("totalPrice", yen(payload, "totalPrice"));
+                int excess = integer(payload, "excessAmount");
+                values.put("refundNotice", excess > 0
+                    ? "旅行代金を超えた分（" + yen(payload, "excessAmount") + "円）は返金します。\n" : "");
+            }
             case "M-00006" -> {
                 values.put("cancellationFee", yen(payload, "cancellationFee"));
                 values.put("refundClaimNotice", text(payload, "refundClaimNotice"));
