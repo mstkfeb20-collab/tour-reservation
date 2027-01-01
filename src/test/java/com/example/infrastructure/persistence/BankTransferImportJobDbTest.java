@@ -13,6 +13,7 @@ import com.example.domain.job.JobExitCode;
 import com.example.domain.job.JobId;
 import com.example.domain.job.LeaseStore;
 import com.example.domain.job.RunStore;
+import com.example.domain.code.MatchResult;
 import com.example.domain.outbound.OutboundRequestStore;
 import com.example.domain.time.BankCalendar;
 import com.example.domain.time.BusinessTime;
@@ -70,12 +71,15 @@ class BankTransferImportJobDbTest extends PostgresTestBase {
     @Autowired BankCalendar calendar;
     @Autowired OutboundRequestStore outbound;
     @Autowired @Qualifier("bankTransferImportJob") JobBody body;
+    private final List<Long> reservationIds = new ArrayList<>();
+    private final List<String> accountNumbers = new ArrayList<>();
+    private boolean addedHoliday;
 
     @BeforeEach
     void setUp() {
         jdbc.update("DELETE FROM job_execution WHERE job_id = ?", JobId.J110.name());
-        jdbc.update("INSERT INTO bank_holiday (holiday_date, holiday_name, created_by, updated_by) "
-            + "VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING", DATE.withDayOfYear(1), "元日", ACTOR, ACTOR);
+        addedHoliday = jdbc.update("INSERT INTO bank_holiday (holiday_date, holiday_name, created_by, updated_by) "
+            + "VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING", DATE.withDayOfYear(1), "元日", ACTOR, ACTOR) == 1;
     }
 
     @AfterEach
@@ -83,6 +87,44 @@ class BankTransferImportJobDbTest extends PostgresTestBase {
         Files.deleteIfExists(properties.inputFile(DATE));
         Files.deleteIfExists(INPUT);
         jdbc.update("DELETE FROM job_execution WHERE job_id = ?", JobId.J110.name());
+        for (String number : accountNumbers) {
+            jdbc.update("DELETE FROM bank_deposit WHERE account_number = ?", number);
+            jdbc.update("""
+                DELETE FROM account_assignment WHERE virtual_account_id IN
+                    (SELECT virtual_account_id FROM virtual_account WHERE account_number = ?)
+                """, number);
+            jdbc.update("DELETE FROM virtual_account WHERE account_number = ?", number);
+        }
+        for (long id : reservationIds) {
+            long departureId = jdbc.queryForObject("SELECT departure_id FROM reservation WHERE reservation_id = ?",
+                Long.class, id);
+            long tourId = jdbc.queryForObject("SELECT tour_id FROM departure WHERE departure_id = ?",
+                Long.class, departureId);
+            jdbc.update("DELETE FROM outbound_request WHERE payload ->> 'reservationId' = ?", Long.toString(id));
+            jdbc.update("DELETE FROM refund WHERE payment_id IN (SELECT payment_id FROM payment WHERE reservation_id = ?)",
+                id);
+            jdbc.update("DELETE FROM payment WHERE reservation_id = ?", id);
+            jdbc.update("DELETE FROM participant WHERE reservation_id = ?", id);
+            jdbc.update("DELETE FROM reservation WHERE reservation_id = ?", id);
+            jdbc.update("DELETE FROM departure WHERE departure_id = ?", departureId);
+            jdbc.update("DELETE FROM tour WHERE tour_id = ?", tourId);
+        }
+        if (addedHoliday) {
+            jdbc.update("DELETE FROM bank_holiday WHERE holiday_date = ?", DATE.withDayOfYear(1));
+        }
+    }
+
+    @Override
+    long savedReservation(Long memberId) {
+        long id = super.savedReservation(memberId);
+        reservationIds.add(id);
+        return id;
+    }
+
+    private String accountNumber() {
+        String number = String.format("%07d", next());
+        accountNumbers.add(number);
+        return number;
     }
 
     @Test
@@ -91,7 +133,7 @@ class BankTransferImportJobDbTest extends PostgresTestBase {
         long reservationId = savedReservation(null);
         participants.saveAndFlush(participant(reservationId, 1).build());
         PaymentEntity payment = payments.saveAndFlush(bankTransferPayment(reservationId).build());
-        String number = String.format("%07d", next());
+        String number = accountNumber();
         VirtualAccountEntity account = virtualAccounts.saveAndFlush(VirtualAccountEntity.builder()
             .accountNumber(number).status("ASSIGNED").reservationId(reservationId).audit(Audit.by(ACTOR)).build());
         accountAssignments.saveAndFlush(AccountAssignmentEntity.builder()
@@ -136,7 +178,7 @@ class BankTransferImportJobDbTest extends PostgresTestBase {
     @Tag("S-26-009/D-15001/29")
     @DisplayName("トレーラが不一致のファイルは入金を1件も記録せず異常終了する")
     void rejectsTrailerMismatchBeforeImport() throws Exception {
-        String number = String.format("%07d", next());
+        String number = accountNumber();
         byte[] invalid = file(number);
         invalid[2 * 202 + 6] = '2';
         Files.createDirectories(INPUT);
@@ -160,7 +202,7 @@ class BankTransferImportJobDbTest extends PostgresTestBase {
     void rollsBackDetailAndRetries() throws Exception {
         long reservationId = savedReservation(null);
         PaymentEntity payment = payments.saveAndFlush(bankTransferPayment(reservationId).build());
-        String number = String.format("%07d", next());
+        String number = accountNumber();
         VirtualAccountEntity account = virtualAccounts.saveAndFlush(VirtualAccountEntity.builder()
             .accountNumber(number).status("ASSIGNED").reservationId(reservationId).audit(Audit.by(ACTOR)).build());
         accountAssignments.saveAndFlush(AccountAssignmentEntity.builder()
@@ -193,7 +235,7 @@ class BankTransferImportJobDbTest extends PostgresTestBase {
         long reservationId = savedReservation(null);
         participants.saveAndFlush(participant(reservationId, 1).build());
         PaymentEntity payment = payments.saveAndFlush(bankTransferPayment(reservationId).build());
-        String number = String.format("%07d", next());
+        String number = accountNumber();
         VirtualAccountEntity account = virtualAccounts.saveAndFlush(VirtualAccountEntity.builder()
             .accountNumber(number).status("ASSIGNED").reservationId(reservationId).audit(Audit.by(ACTOR)).build());
         accountAssignments.saveAndFlush(AccountAssignmentEntity.builder()
@@ -202,7 +244,7 @@ class BankTransferImportJobDbTest extends PostgresTestBase {
         byte[] firstGroup = file(number, 40000, 40000);
         put(firstGroup, 2 * 202 + 1, "000001");
         put(firstGroup, 2 * 202 + 7, "270302");
-        String otherNumber = String.format("%07d", next());
+        String otherNumber = accountNumber();
         byte[] secondGroup = file(otherNumber, 1000);
         byte[] file = Arrays.copyOf(firstGroup, firstGroup.length - 200 + secondGroup.length);
         System.arraycopy(secondGroup, 0, file, firstGroup.length - 200, secondGroup.length);
@@ -227,7 +269,7 @@ class BankTransferImportJobDbTest extends PostgresTestBase {
         long reservationId = savedReservation(null);
         participants.saveAndFlush(participant(reservationId, 1).build());
         PaymentEntity payment = payments.saveAndFlush(bankTransferPayment(reservationId).build());
-        String number = String.format("%07d", next());
+        String number = accountNumber();
         VirtualAccountEntity account = virtualAccounts.saveAndFlush(VirtualAccountEntity.builder()
             .accountNumber(number).status("ASSIGNED").reservationId(reservationId).audit(Audit.by(ACTOR)).build());
         accountAssignments.saveAndFlush(AccountAssignmentEntity.builder()
@@ -261,7 +303,7 @@ class BankTransferImportJobDbTest extends PostgresTestBase {
         long next = savedReservation(null);
         PaymentEntity firstPayment = payments.saveAndFlush(bankTransferPayment(previous).build());
         PaymentEntity secondPayment = payments.saveAndFlush(bankTransferPayment(next).build());
-        String number = String.format("%07d", next());
+        String number = accountNumber();
         VirtualAccountEntity account = virtualAccounts.saveAndFlush(VirtualAccountEntity.builder()
             .accountNumber(number).status("ASSIGNED").reservationId(next).audit(Audit.by(ACTOR)).build());
         accountAssignments.saveAndFlush(AccountAssignmentEntity.builder()
@@ -295,9 +337,12 @@ class BankTransferImportJobDbTest extends PostgresTestBase {
     @Tag("S-26-009/D-15001/22")
     @DisplayName("同じキーの取消明細を取り込まず、部分入金とともにR-02行を再実行でも作る")
     void buildsMismatchRowsIncludingCancellationOnRerun() throws Exception {
+        assertThat(MatchResult.BANK_CORRECTION.code()).isEqualTo("BANK_CORRECTION");
+        assertThat(MatchResult.BANK_CORRECTION.isMismatch()).isTrue();
+        assertThat(MatchResult.BANK_CORRECTION.persisted()).isFalse();
         long reservationId = savedReservation(null);
         PaymentEntity payment = payments.saveAndFlush(bankTransferPayment(reservationId).build());
-        String number = String.format("%07d", next());
+        String number = accountNumber();
         VirtualAccountEntity account = virtualAccounts.saveAndFlush(VirtualAccountEntity.builder()
             .accountNumber(number).status("ASSIGNED").reservationId(reservationId).audit(Audit.by(ACTOR)).build());
         accountAssignments.saveAndFlush(AccountAssignmentEntity.builder()
@@ -321,6 +366,10 @@ class BankTransferImportJobDbTest extends PostgresTestBase {
             new AppLogger((level, line) -> logs.add(line), Clock.systemUTC()));
 
         assertThat(runner.run(JobRequest.scheduled(JobId.J110))).isEqualTo(JobExitCode.NORMAL);
+        jdbc.update("UPDATE account_assignment SET released_on = ? WHERE virtual_account_id = ?",
+            DATE.plusDays(1), account.getVirtualAccountId());
+        jdbc.update("UPDATE virtual_account SET status = ?, reservation_id = NULL WHERE virtual_account_id = ?",
+            "AVAILABLE", account.getVirtualAccountId());
         assertThat(runner.run(JobRequest.rerun(JobId.J110, DATE))).isEqualTo(JobExitCode.NORMAL);
         assertThat(reports).hasSize(2);
         assertThat(reports.get(1)).isEqualTo(reports.get(0));

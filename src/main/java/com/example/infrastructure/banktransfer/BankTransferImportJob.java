@@ -4,7 +4,6 @@ import com.example.application.job.JobBody;
 import com.example.application.job.JobContext;
 import com.example.application.outbound.OutboundMailPayload;
 import com.example.domain.code.CancelReason;
-import com.example.domain.code.BankTransferMismatchReason;
 import com.example.domain.code.Codes;
 import com.example.domain.code.JobExecutionStatus;
 import com.example.domain.code.MatchResult;
@@ -114,7 +113,7 @@ public final class BankTransferImportJob implements JobBody {
         return new R02CsvWriter.Row(detail.depositDate(), detail.inquiryNo(), detail.accountNumber(),
             detail.remitterName(), detail.amount(), reservation == null ? null : reservation.number(),
             reservation == null ? null : reservation.totalPrice(), null, null,
-            BankTransferMismatchReason.CANCELLATION_OR_CORRECTION.label());
+            MatchResult.BANK_CORRECTION.label());
     }
 
     private R02CsvWriter.Row mismatchRow(If11Detail detail) {
@@ -222,10 +221,11 @@ public final class BankTransferImportJob implements JobBody {
 
     private Assignment assignment(Account account, LocalDate date) {
         List<AssignmentDate> history = jdbc.query("""
-            SELECT reservation_id, assigned_at FROM account_assignment
+            SELECT reservation_id, assigned_at, released_on FROM account_assignment
             WHERE virtual_account_id = ? ORDER BY assigned_at, account_assignment_id
             """, (rs, row) -> new AssignmentDate(rs.getLong("reservation_id"),
-                rs.getTimestamp("assigned_at").toInstant().atZone(BusinessTime.JST).toLocalDate()), account.id());
+                rs.getTimestamp("assigned_at").toInstant().atZone(BusinessTime.JST).toLocalDate(),
+                rs.getObject("released_on", LocalDate.class)), account.id());
         AssignmentDate previous = null;
         for (AssignmentDate entry : history) {
             if (previous != null && entry.date().equals(date)) {
@@ -236,7 +236,8 @@ public final class BankTransferImportJob implements JobBody {
             }
             previous = entry;
         }
-        if (previous == null || VirtualAccountStatus.AVAILABLE.code().equals(account.status())) {
+        if (previous == null || (VirtualAccountStatus.AVAILABLE.code().equals(account.status())
+            && (previous.releasedOn() == null || date.isAfter(previous.releasedOn())))) {
             return null;
         }
         return new Assignment(previous.reservationId(), false);
@@ -267,7 +268,7 @@ public final class BankTransferImportJob implements JobBody {
 
     private record Account(long id, String status) { }
     private record DetailKey(LocalDate date, String accountNumber, String inquiryNo) { }
-    private record AssignmentDate(long reservationId, LocalDate date) { }
+    private record AssignmentDate(long reservationId, LocalDate date, LocalDate releasedOn) { }
     private record Assignment(Long reservationId, boolean reassignmentDay) { }
     private record ReportReservation(String number, long totalPrice) { }
     private record Reservation(long reservationId, String reservationNo, ReservationStatus reservationStatus,
