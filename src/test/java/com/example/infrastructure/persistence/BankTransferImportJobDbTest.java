@@ -55,10 +55,12 @@ class BankTransferImportJobDbTest extends PostgresTestBase {
     private static final LocalDate DATE = LocalDate.of(2027, 3, 1);
     private static final Path INPUT = Path.of(System.getProperty("java.io.tmpdir"),
         "if11-test-" + UUID.randomUUID());
+    private static final Path REPORT = INPUT.resolve("reports");
 
     @DynamicPropertySource
     static void inputDirectory(DynamicPropertyRegistry registry) {
         registry.add("app.bank-transfer.if11.input-directory", INPUT::toString);
+        registry.add("app.bank-transfer.if11.report-directory", REPORT::toString);
     }
 
     @Autowired LeaseStore leases;
@@ -85,6 +87,14 @@ class BankTransferImportJobDbTest extends PostgresTestBase {
     @AfterEach
     void cleanUp() throws Exception {
         Files.deleteIfExists(properties.inputFile(DATE));
+        if (Files.exists(REPORT)) {
+            try (var files = Files.list(REPORT)) {
+                for (Path file : files.toList()) {
+                    Files.delete(file);
+                }
+            }
+            Files.delete(REPORT);
+        }
         Files.deleteIfExists(INPUT);
         jdbc.update("DELETE FROM job_execution WHERE job_id = ?", JobId.J110.name());
         for (String number : accountNumbers) {
@@ -125,6 +135,39 @@ class BankTransferImportJobDbTest extends PostgresTestBase {
         String number = String.format("%07d", next());
         accountNumbers.add(number);
         return number;
+    }
+
+    @Test
+    @Tag("S-26-009/D-15001/24")
+    @DisplayName("J110の不一致を設定された保存先に業務日付付きCSVで保存する")
+    void savesMismatchReport() throws Exception {
+        String number = accountNumber();
+        Files.createDirectories(INPUT);
+        Files.write(properties.inputFile(DATE), file(number, 30000));
+
+        assertThat(runner(DATE).run(JobRequest.scheduled(JobId.J110))).isEqualTo(JobExitCode.NORMAL);
+
+        try (var files = Files.list(REPORT)) {
+            List<Path> reports = files.toList();
+            assertThat(reports).hasSize(1);
+            assertThat(reports.getFirst().getFileName().toString())
+                .matches("R-02_入金不一致リスト_20270301_\\d{14}\\.csv");
+            assertThat(Files.readString(reports.getFirst(), StandardCharsets.UTF_8))
+                .isEqualTo("\ufeff入金日,照会番号,入金先口座番号,振込依頼人名,入金額,予約番号,旅行代金,"
+                    + "入金累計,不足額,不一致理由\r\n"
+                    + "2027-03-01,000001," + number + ",TEST,30000,,,,,割り当てのない口座\r\n"
+                    + "合計,割り当てのない口座,1,30000,,,,,,\r\n");
+            Path original = reports.getFirst();
+            String originalContent = Files.readString(original, StandardCharsets.UTF_8);
+            assertThat(runner(DATE).run(JobRequest.rerun(JobId.J110, DATE))).isEqualTo(JobExitCode.NORMAL);
+            try (var versions = Files.list(REPORT)) {
+                List<Path> sorted = versions.sorted().toList();
+                assertThat(sorted).hasSize(2);
+                assertThat(sorted.getFirst()).isEqualTo(original);
+                assertThat(Files.readString(original, StandardCharsets.UTF_8)).isEqualTo(originalContent);
+                assertThat(Files.readString(sorted.getLast(), StandardCharsets.UTF_8)).isEqualTo(originalContent);
+            }
+        }
     }
 
     @Test
