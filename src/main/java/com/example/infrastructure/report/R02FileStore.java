@@ -23,7 +23,6 @@ public final class R02FileStore {
     public void write(LocalDate businessDate, List<R02CsvWriter.Row> rows, Runnable ensureActive) {
         Path temporary = null;
         try {
-            Files.createDirectories(directory);
             temporary = Files.createTempFile(directory, ".r02-", ".tmp");
             Files.write(temporary, writer.write(rows));
             ensureActive.run();

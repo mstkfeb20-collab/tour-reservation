@@ -78,10 +78,11 @@ class BankTransferImportJobDbTest extends PostgresTestBase {
     private boolean addedHoliday;
 
     @BeforeEach
-    void setUp() {
+    void setUp() throws Exception {
         jdbc.update("DELETE FROM job_execution WHERE job_id = ?", JobId.J110.name());
         addedHoliday = jdbc.update("INSERT INTO bank_holiday (holiday_date, holiday_name, created_by, updated_by) "
             + "VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING", DATE.withDayOfYear(1), "元日", ACTOR, ACTOR) == 1;
+        Files.createDirectories(REPORT);
     }
 
     @AfterEach
@@ -215,6 +216,26 @@ class BankTransferImportJobDbTest extends PostgresTestBase {
         assertThat(runner(DATE).run(JobRequest.scheduled(JobId.J110))).isEqualTo(JobExitCode.ABNORMAL);
         LocalDate sunday = DATE.minusDays(1);
         assertThat(runner(sunday).run(JobRequest.scheduled(JobId.J110))).isEqualTo(JobExitCode.NORMAL);
+    }
+
+    @Test
+    @DisplayName("共有の保存先がないときはフォルダを作らず異常終了する")
+    void missingReportDirectoryFailsWithoutCreatingIt() throws Exception {
+        Files.write(properties.inputFile(DATE), file(accountNumber()));
+        Files.delete(REPORT);
+
+        assertThat(runner(DATE).run(JobRequest.scheduled(JobId.J110))).isEqualTo(JobExitCode.ABNORMAL);
+        assertThat(REPORT).doesNotExist();
+    }
+
+    @Test
+    @DisplayName("共有の受け取り場所がないときはフォルダを作らず異常終了する")
+    void missingInputDirectoryFailsWithoutCreatingIt() throws Exception {
+        Files.delete(REPORT);
+        Files.delete(INPUT);
+
+        assertThat(runner(DATE).run(JobRequest.scheduled(JobId.J110))).isEqualTo(JobExitCode.ABNORMAL);
+        assertThat(INPUT).doesNotExist();
     }
 
     @Test
