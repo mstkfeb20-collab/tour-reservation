@@ -51,7 +51,7 @@ class R02CsvWriterTest {
     @DisplayName("CSV特殊文字をRFC 4180で囲み、数式として評価される値を無害化する")
     void escapesCsvAndFormulaValues() {
         String csv = new String(writer.write(List.of(new R02CsvWriter.Row(LocalDate.of(2027, 1, 2), "INQ",
-            "1234567890", "=1+1,\"test\"\r\nnext", 300, null, null, null, null, "割り当てのない口座"))),
+            "0000000000", "=1+1,\"test\"\r\nnext", 300, null, null, null, null, "割り当てのない口座"))),
             StandardCharsets.UTF_8);
 
         assertThat(csv).contains("\"'=1+1,\"\"test\"\"\r\nnext\"");
@@ -59,7 +59,7 @@ class R02CsvWriterTest {
     }
 
     private static R02CsvWriter.Row row(String remitter, String reason, long amount) {
-        return new R02CsvWriter.Row(LocalDate.of(2027, 1, 2), "INQ", "1234567890", remitter, amount,
+        return new R02CsvWriter.Row(LocalDate.of(2027, 1, 2), "INQ", "0000000000", remitter, amount,
             null, null, null, null, reason);
     }
 }
