@@ -35,6 +35,7 @@ import com.example.domain.member.MemberStore;
 import com.example.domain.member.MemberWithdrawalStore;
 import com.example.domain.outbound.OutboundRequestStore;
 import com.example.domain.reservation.ReservationParameters;
+import com.example.domain.reservation.TaxRates;
 import com.example.domain.reservation.CancellationRates;
 import com.example.domain.reservation.CardPaymentGateway;
 import com.example.domain.reservation.CardPaymentOrderStore;
@@ -78,6 +79,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -85,6 +87,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 /** 全機能で共通の方式部品の組み立て（S-11-001・S-17-001）。application の部品は Spring に依存しないので、ここで作る。 */
 @Configuration
 @EnableScheduling
+@EnableConfigurationProperties(TaxSettings.class)
 public class FoundationConfig {
 
     private static final Logger LOG = LoggerFactory.getLogger(FoundationConfig.class);
@@ -92,6 +95,11 @@ public class FoundationConfig {
     @Bean
     public Clock clock() {
         return BusinessTime.systemClock();
+    }
+
+    @Bean
+    public TaxRates taxRates(TaxSettings settings, Clock clock) {
+        return new TaxRates(settings.rates(), BusinessTime.today(clock));
     }
 
     @Bean
