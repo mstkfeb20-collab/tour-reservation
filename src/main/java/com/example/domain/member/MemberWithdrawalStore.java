@@ -22,7 +22,7 @@ public interface MemberWithdrawalStore {
         }
     }
 
-    record Member(String lastName, String firstName, String passwordHash) {
+    record Member(String lastName, String firstName, String email, String passwordHash) {
         public String name() {
             return lastName + " " + firstName;
         }

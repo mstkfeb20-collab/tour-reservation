@@ -189,6 +189,8 @@ class FoundationDbTest extends PostgresTestBase {
     }
 
     @Test
+    @Tag("REQ-22004")
+    @Tag("S-26-004/D-15001/7")
     @DisplayName("送信要求: 同じキーは作り直さず、状態は条件付きで遷移し、競合した側は更新されない")
     void outboundTransitions() {
         JdbcOutboundRequestStore store = new JdbcOutboundRequestStore(jdbc);
@@ -226,6 +228,23 @@ class FoundationDbTest extends PostgresTestBase {
         assertThat(store.markInterruptedAsUnknown(Instant.now().plusSeconds(60), now, ACTOR)).isGreaterThanOrEqualTo(1);
         assertThat(store.resolveUnknownAsRetry(r3.requestId(), now, ACTOR)).isTrue();
         assertThat(store.find(r3.requestId()).orElseThrow().status()).isEqualTo(OutboundRequestStatus.RETRY);
+
+        var withdrawalMail = store.register(NewOutboundRequest.mail("withdraw-mail:" + next(),
+            "{\"template\":\"M-00012\",\"to\":\"withdrawn@example.com\"}"), ACTOR);
+        store.claim(withdrawalMail.requestId(), now, ACTOR).orElseThrow();
+        assertThat(store.markDone(withdrawalMail.requestId(), now, "MAIL_ACCEPTED", ACTOR)).isTrue();
+        assertThat(store.find(withdrawalMail.requestId()).orElseThrow().payload())
+            .doesNotContain("withdrawn@example.com");
+
+        var stoppedWithdrawalMail = store.register(NewOutboundRequest.mail("withdraw-stopped:" + next(),
+            "{\"template\":\"M-00012\",\"to\":\"stopped@example.com\"}"), ACTOR);
+        store.claim(stoppedWithdrawalMail.requestId(), now, ACTOR).orElseThrow();
+        assertThat(store.markStopped(stoppedWithdrawalMail.requestId(), "NG", ACTOR)).isTrue();
+        assertThat(store.markHandled(stoppedWithdrawalMail.requestId(), now, ACTOR)).isTrue();
+        assertThat(store.find(stoppedWithdrawalMail.requestId()).orElseThrow().payload())
+            .doesNotContain("stopped@example.com");
+        assertThat(jdbc.queryForObject("SELECT handled_at IS NOT NULL FROM outbound_request WHERE request_id = ?",
+            Boolean.class, stoppedWithdrawalMail.requestId())).isTrue();
     }
 
     @Test

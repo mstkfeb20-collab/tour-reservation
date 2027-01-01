@@ -36,12 +36,25 @@ class MemberRegistrationTest {
     private final OperationLogger operationLog = new OperationLogger(auditLines::add,
         new MutableClock(Instant.parse("2025-01-01T00:00:00Z")), () -> "correlation-1");
 
-    private final MemberStore members = (member, hash, actor) -> {
-        if (!emails.add(member.email())) {
+    private final MemberStore members = new MemberStore() {
+        @Override
+        public OptionalLong createIfEmailAbsent(NewMember member, String hash, String actor) {
+            if (!emails.add(member.email())) {
+                return OptionalLong.empty();
+            }
+            created.add(member);
+            return OptionalLong.of(created.size());
+        }
+
+        @Override
+        public OptionalLong findMemberIdByEmail(String email) {
+            for (int i = 0; i < created.size(); i++) {
+                if (created.get(i).email().equals(email)) {
+                    return OptionalLong.of(i + 1);
+                }
+            }
             return OptionalLong.empty();
         }
-        created.add(member);
-        return OptionalLong.of(created.size());
     };
     private final PasswordHasher hasher = new PasswordHasher() {
         @Override
@@ -104,8 +117,10 @@ class MemberRegistrationTest {
         assertThat(created).hasSize(1);
         assertThat(outboundStore.rows).hasSize(2);
         assertThat(outboundStore.rows.values()).filteredOn(r -> r.payload().contains("M-00002"))
-            .singleElement().satisfies(r -> assertThat(r.payload())
-                .contains("\"to\":\"taro@example.com\"").doesNotContain("Passw0rd!"));
+            .singleElement().satisfies(r -> {
+                assertThat(r.requestKey()).startsWith("member-notice:1:").doesNotContain("taro@example.com");
+                assertThat(r.payload()).contains("\"to\":\"taro@example.com\"").doesNotContain("Passw0rd!");
+            });
         assertThat(hashed).hasSize(2);
         assertThat(auditLines).hasSize(2);
     }

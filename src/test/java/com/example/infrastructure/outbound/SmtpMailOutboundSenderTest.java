@@ -65,6 +65,27 @@ class SmtpMailOutboundSenderTest {
     }
 
     @Test
+    @Tag("REQ-22004")
+    @Tag("S-26-004/D-15001/9")
+    @DisplayName("退会受付メールは宛先以外の会員情報なしで本文にアドレスを載せない")
+    void withdrawalMailContainsNoMemberInformation() throws Exception {
+        String payload = objectMapper.writeValueAsString(Map.of(
+            "template", "M-00012", "to", "member@example.com"));
+
+        assertThat(sender.send(request(payload))).isEqualTo(new SendResult.Succeeded("MAIL_ACCEPTED"));
+        var message = capturedMessage();
+        assertThat(message.getAllRecipients()).extracting(Object::toString).containsExactly("member@example.com");
+        assertThat(message.getSubject()).isEqualTo("【ツアー予約】退会を受け付けました");
+        assertThat(message.getContent()).isEqualTo(
+            "ツアー予約をご利用いただき、ありがとうございました。\n"
+                + "退会の手続きを受け付け、会員情報を削除しました。これからは、このメールアドレスと"
+                + "パスワードでログインできません。\n"
+                + "ご予約の記録は、決まった期間保管したあとに削除します。\n"
+                + "退会の手続きにお心当たりがない場合は、お手数ですがsupport@example.comまでご連絡ください。");
+        assertThat(message.getContent().toString()).doesNotContain("member@example.com");
+    }
+
+    @Test
     @Tag("S-26-006/D-15001/1")
     @Tag("S-17-001/D-14006/1")
     @DisplayName("振込予約メールに予約情報とダミー振込先を差し込む")

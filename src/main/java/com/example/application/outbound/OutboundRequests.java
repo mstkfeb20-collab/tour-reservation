@@ -66,6 +66,12 @@ public final class OutboundRequests {
         return store.hasRecentRegistrationNotice(email, clock.instant().minus(Duration.ofHours(24)));
     }
 
+    /** 退会と同じトランザクションで会員あてメールを抑止し、個人情報を消す。 */
+    public int withdrawMemberMailRequests(long memberId, String email, String actor) {
+        tx.requireTransaction();
+        return store.withdrawMemberMailRequests(memberId, email, clock.instant(), actor);
+    }
+
     /** 要求を1件送る。送信できる状態でなければ何もせず false。トランザクションの外から呼ぶ。 */
     public boolean dispatch(UUID requestId, String actor) {
         tx.requireNoTransaction();
@@ -108,6 +114,11 @@ public final class OutboundRequests {
             case CONFIRMED_NOT_ACCEPTED -> tx.required(() -> store.resolveUnknownAsRetry(requestId, now, actor));
             case STILL_UNKNOWN -> false;
         };
+    }
+
+    /** 上限停止・結果不明の要求を運用対応済みにする。 */
+    public boolean markHandled(UUID requestId, String actor) {
+        return tx.required(() -> store.markHandled(requestId, clock.instant(), actor));
     }
 
     private void dispatchQuietly(UUID id, String actor) {
