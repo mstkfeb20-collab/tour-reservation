@@ -297,10 +297,27 @@ class JobRunnerTest {
     void 再実行の対象がないか正常終了済みなら異常で記録しない() {
         assertThat(runner(JobId.J110).run(JobRequest.rerun(JobId.J110, YESTERDAY))).isEqualTo(JobExitCode.ABNORMAL);
         assertThat(runs.rows).isEmpty();
-        runs.add(JobId.J110, YESTERDAY, 1, JobExecutionStatus.SUCCEEDED, null, 0);
-        assertThat(runner(JobId.J110).run(JobRequest.rerun(JobId.J110, YESTERDAY))).isEqualTo(JobExitCode.ABNORMAL);
+        runs.add(JobId.J120, YESTERDAY, 1, JobExecutionStatus.SUCCEEDED, null, 0);
+        assertThat(runner(JobId.J120).run(JobRequest.rerun(JobId.J120, YESTERDAY))).isEqualTo(JobExitCode.ABNORMAL);
         assertThat(runs.rows).hasSize(1);
         assertThat(leases.releaseCalls).isEqualTo(2);
+    }
+
+    @Test
+    @Tag("REQ-23001")
+    @Tag("S-23-001/D-08005/3")
+    void J110は正常終了済みの同じ業務日付を再実行して帳票を作り直せる() {
+        runs.add(JobId.J110, YESTERDAY, 1, JobExecutionStatus.SUCCEEDED, null, 0);
+
+        assertThat(runner(JobId.J110).run(JobRequest.rerun(JobId.J110, YESTERDAY))).isEqualTo(JobExitCode.NORMAL);
+
+        assertThat(seen).singleElement().satisfies(context -> {
+            assertThat(context.businessDate()).isEqualTo(YESTERDAY);
+            assertThat(context.runNo()).isEqualTo(2);
+            assertThat(context.resumePoint()).isEmpty();
+        });
+        assertThat(runs.latest(JobId.J110, YESTERDAY).orElseThrow().status())
+            .isEqualTo(JobExecutionStatus.SUCCEEDED);
     }
 
     @Test
