@@ -62,7 +62,7 @@ class BankTransferPaymentRulesTest {
         assertThat(result.paidAmount()).isEqualTo(200);
         assertThat(result.paymentStatus()).isEqualTo(PaymentStatus.UNPAID);
         assertThat(result.refundAmount()).isEqualTo(300);
-        assertThat(result.refundReason()).isEqualTo(RefundReason.REFUND_PARTIAL_PAYMENT_EXPIRED);
+        assertThat(result.refundReason()).isEqualTo(RefundReason.REFUND_CANCELLED_DEPOSIT);
     }
 
     @Test
@@ -73,6 +73,20 @@ class BankTransferPaymentRulesTest {
         BankTransferPaymentDecision result = decide(300, 0, 1000, ReservationStatus.RESERVATION_CANCELLED,
             CancelReason.CANCEL_PAYMENT_EXPIRED, PaymentStatus.UNPAID);
 
+        assertThat(result.refundAmount()).isEqualTo(300);
+        assertThat(result.refundReason()).isEqualTo(RefundReason.REFUND_CANCELLED_DEPOSIT);
+    }
+
+    @Test
+    @Tag("S-22-009/D-04003/5")
+    @DisplayName("一部入金後に取消した予約への新しい入金は取消済入金として返金する")
+    void refundsNewDepositToCancelledReservationAfterPartialPayment() {
+        BankTransferPaymentDecision result = decide(300, 200, 1000, ReservationStatus.RESERVATION_CANCELLED,
+            CancelReason.CUSTOMER_CANCEL, PaymentStatus.UNPAID);
+
+        assertThat(result.matchResult()).isEqualTo(MatchResult.MATCH_CANCELLED_DEPOSIT);
+        assertThat(result.paidAmount()).isEqualTo(200);
+        assertThat(result.paymentStatus()).isEqualTo(PaymentStatus.UNPAID);
         assertThat(result.refundAmount()).isEqualTo(300);
         assertThat(result.refundReason()).isEqualTo(RefundReason.REFUND_CANCELLED_DEPOSIT);
     }

@@ -32,13 +32,8 @@ public final class BankTransferPaymentRules {
         }
 
         if (reservationStatus == ReservationStatus.RESERVATION_CANCELLED) {
-            RefundReason reason = switch (cancelReason) {
-                case CANCEL_PAYMENT_EXPIRED -> previouslyPaid > 0
-                    ? RefundReason.REFUND_PARTIAL_PAYMENT_EXPIRED : RefundReason.REFUND_CANCELLED_DEPOSIT;
-                default -> previouslyPaid > 0
-                    ? RefundReason.REFUND_PARTIAL_PAYMENT_CANCEL : RefundReason.REFUND_CANCELLED_DEPOSIT;
-            };
-            return refund(MatchResult.MATCH_CANCELLED_DEPOSIT, previouslyPaid, paymentStatus, depositAmount, reason);
+            return refund(MatchResult.MATCH_CANCELLED_DEPOSIT, previouslyPaid, paymentStatus, depositAmount,
+                RefundReason.REFUND_CANCELLED_DEPOSIT);
         }
         if (paymentStatus == PaymentStatus.PAID) {
             RefundReason reason = depositDate.isAfter(departureDate)
