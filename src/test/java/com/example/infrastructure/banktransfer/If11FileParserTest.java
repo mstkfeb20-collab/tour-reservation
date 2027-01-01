@@ -66,6 +66,83 @@ class If11FileParserTest {
         assertThatThrownBy(() -> parser.parse(wrongTrailer)).isInstanceOf(IllegalArgumentException.class);
     }
 
+    @Test
+    @Tag("S-26-009/D-15001/28")
+    @DisplayName("複数組の口座と件数・金額をそれぞれ検証する")
+    void parsesMultipleGroups() {
+        byte[] first = file(1250, 300, true, true);
+        byte[] second = file(500, 100, true, true);
+        put(second, 60, "0000456");
+
+        If11FileParser.ParsedFile parsed = parser.parse(combine(first, second));
+
+        assertThat(parsed.details()).extracting(If11FixedWidthParser.If11Detail::accountNumber)
+            .containsExactly("0000123", "0000123", "0000456", "0000456");
+        assertThat(parsed.details()).extracting(If11FixedWidthParser.If11Detail::amount)
+            .containsExactly(1250L, 300L, 500L, 100L);
+    }
+
+    @Test
+    @Tag("S-26-009/D-15001/28")
+    @DisplayName("振込3件と取消1件をそれぞれのトレーラ合計で検証する")
+    void checksSeparateRegularAndCancellationTotals() {
+        byte[] base = file(1250, 300, true, true);
+        byte[] expanded = new byte[base.length + 2 * 202];
+        int trailerOffset = 3 * 202;
+        System.arraycopy(base, 0, expanded, 0, trailerOffset);
+        for (int i = 0; i < 2; i++) {
+            System.arraycopy(base, 202, expanded, trailerOffset + i * 202, 202);
+        }
+        System.arraycopy(base, trailerOffset, expanded, trailerOffset + 2 * 202, base.length - trailerOffset);
+        put(expanded, trailerOffset + 2 * 202 + 1, "000003");
+        put(expanded, trailerOffset + 2 * 202 + 7, "000000003750");
+
+        assertThat(parser.parse(expanded).details()).hasSize(4);
+    }
+
+    @Test
+    @Tag("S-26-009/D-15001/29")
+    @DisplayName("どの組でもトレーラが不一致ならファイル全体を拒否する")
+    void rejectsAnyInvalidGroup() {
+        byte[] valid = file(1250, 300, true, true);
+        byte[] invalidCount = file(500, 100, false, true);
+        byte[] invalidAmount = file(500, 100, true, false);
+
+        assertThatThrownBy(() -> parser.parse(combine(invalidCount, valid)))
+            .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> parser.parse(combine(valid, invalidCount)))
+            .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> parser.parse(combine(valid, invalidAmount)))
+            .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @Tag("S-26-009/D-15001/28")
+    @DisplayName("エンドレコードの後のデータや途中のエンドレコードを拒否する")
+    void rejectsRecordsAfterEnd() {
+        byte[] valid = file(1250, 300, true, true);
+        byte[] afterEnd = Arrays.copyOf(valid, valid.length + 202);
+        afterEnd[valid.length] = '\r';
+        afterEnd[valid.length + 1] = '\n';
+        System.arraycopy(record(), 0, afterEnd, valid.length + 2, 200);
+        assertThatThrownBy(() -> parser.parse(afterEnd)).isInstanceOf(IllegalArgumentException.class);
+
+        byte[] earlyEnd = combine(valid, valid);
+        earlyEnd[4 * 202] = '9';
+        assertThatThrownBy(() -> parser.parse(earlyEnd)).isInstanceOf(IllegalArgumentException.class);
+
+        byte[] missingTrailer = file(1250, 300, true, true);
+        missingTrailer[3 * 202] = '2';
+        assertThatThrownBy(() -> parser.parse(missingTrailer)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    private static byte[] combine(byte[] first, byte[] second) {
+        int firstWithoutEnd = first.length - 200;
+        byte[] result = Arrays.copyOf(first, firstWithoutEnd + second.length);
+        System.arraycopy(second, 0, result, firstWithoutEnd, second.length);
+        return result;
+    }
+
     private static byte[] file(
         long regularAmount, long cancellationAmount, boolean matchingCount, boolean matchingAmounts) {
         byte[] header = record();
