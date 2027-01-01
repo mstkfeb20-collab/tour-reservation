@@ -28,12 +28,21 @@ class R02FileStoreTest {
     @Test
     @DisplayName("注入された時刻と設定された権限で保存する")
     void usesConfiguredClockAndPermissions() throws Exception {
-        R02FileStore store = new R02FileStore(tempDir, CLOCK, "rw-r-----");
+        R02FileStore store = new R02FileStore(tempDir, CLOCK, "r--r-----");
         store.write(LocalDate.of(2027, 3, 1), List.of(), () -> { });
 
         Path report = tempDir.resolve("R-02_入金不一致リスト_20270301_20270301120405.csv");
         assertThat(report).exists();
-        assertThat(Files.getPosixFilePermissions(report)).isEqualTo(PosixFilePermissions.fromString("rw-r-----"));
+        assertThat(Files.getPosixFilePermissions(report)).isEqualTo(PosixFilePermissions.fromString("r--r-----"));
+    }
+
+    @Test
+    @DisplayName("予約担当が読めない権限や他の人が読める権限を拒否する")
+    void rejectsUnsafePermissions() {
+        assertThatThrownBy(() -> new R02FileStore(tempDir, CLOCK, "rw-------"))
+            .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new R02FileStore(tempDir, CLOCK, "rw-r--r--"))
+            .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
