@@ -10,4 +10,6 @@ public interface MemberStore {
      * 同時の登録でも、メールアドレスの一意制約により1件だけが作られる。
      */
     OptionalLong createIfEmailAbsent(NewMember member, String passwordHash, String actor);
+
+    OptionalLong findMemberIdByEmail(String email);
 }

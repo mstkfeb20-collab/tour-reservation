@@ -370,9 +370,9 @@ public class FoundationConfig {
     }
 
     @Bean
-    public MemberWithdrawal memberWithdrawal(MemberWithdrawalStore store, PasswordHasher hasher,
+    public MemberWithdrawal memberWithdrawal(MemberWithdrawalStore store, OutboundRequests outbound, PasswordHasher hasher,
                                              TransactionBoundary tx, RowLocker locker, Clock clock) {
-        return new MemberWithdrawal(store, hasher, tx, locker, clock);
+        return new MemberWithdrawal(store, outbound, hasher, tx, locker, clock);
     }
 
     @Bean
