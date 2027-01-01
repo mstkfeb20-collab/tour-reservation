@@ -79,14 +79,24 @@ public final class BankTransferImportJob implements JobBody {
     }
 
     private void importDetail(If11Detail detail) {
-        List<Account> accounts = jdbc.query("""
-            SELECT virtual_account_id, status FROM virtual_account WHERE account_number = ? FOR UPDATE
-            """, (rs, row) -> new Account(rs.getLong("virtual_account_id"), rs.getString("status")),
-            detail.accountNumber());
-        Account account = accounts.isEmpty() ? null : accounts.getFirst();
+        Boolean imported = jdbc.queryForObject("""
+            SELECT EXISTS (SELECT 1 FROM bank_deposit
+                WHERE deposit_date = ? AND account_number = ? AND inquiry_no = ?)
+            """, Boolean.class, detail.depositDate(), detail.accountNumber(), detail.inquiryNo());
+        if (Boolean.TRUE.equals(imported)) {
+            return;
+        }
+        Account account = account(detail.accountNumber(), false);
         Assignment assignment = account == null ? null : assignment(account, detail.depositDate());
         Reservation payment = assignment == null || assignment.reservationId() == null
             ? null : reservation(assignment.reservationId());
+        if (account != null) {
+            Account locked = account(detail.accountNumber(), true);
+            if (!account.equals(locked) || !java.util.Objects.equals(assignment,
+                assignment(locked, detail.depositDate()))) {
+                throw new IllegalStateException("口座の割り当てが変わりました");
+            }
+        }
         BankTransferPaymentDecision decision = payment == null ? null : BankTransferPaymentRules.decide(
             detail.depositDate(), payment.departureDate(), detail.amount(), payment.paidAmount(), payment.totalPrice(),
             payment.reservationStatus(), payment.cancelReason(), payment.paymentStatus());
@@ -119,12 +129,22 @@ public final class BankTransferImportJob implements JobBody {
                 ACTOR, ACTOR);
         }
         if (becamePaid) {
+            if (payment.representativeName() == null || payment.representativeName().isBlank()) {
+                throw new IllegalStateException("予約代表者が見つかりません");
+            }
             outbound.register(NewOutboundRequest.mail("payment-confirmed:" + payment.paymentId(),
                 OutboundMailPayload.json("template", "M-00005", "reservationId", payment.reservationId(),
                     "to", payment.email(), "representativeName", payment.representativeName(),
                     "reservationNo", payment.reservationNo(), "tourName", payment.tourName(),
                     "departureDate", payment.departureDate().toString(), "amount", decision.paidAmount())), ACTOR);
         }
+    }
+
+    private Account account(String number, boolean lock) {
+        String sql = "SELECT virtual_account_id, status FROM virtual_account WHERE account_number = ?";
+        List<Account> accounts = jdbc.query(lock ? sql + " FOR UPDATE" : sql,
+            (rs, row) -> new Account(rs.getLong("virtual_account_id"), rs.getString("status")), number);
+        return accounts.isEmpty() ? null : accounts.getFirst();
     }
 
     private Assignment assignment(Account account, LocalDate date) {

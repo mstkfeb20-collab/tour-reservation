@@ -146,24 +146,164 @@ class BankTransferImportJobDbTest extends PostgresTestBase {
         assertThat(runner(missing).run(JobRequest.scheduled(JobId.J110))).isEqualTo(JobExitCode.ABNORMAL);
     }
 
+    @Test
+    @DisplayName("メール要求を作れない明細は入金と支払を取り消し、修復後の再実行で取り込む")
+    void rollsBackDetailAndRetries() throws Exception {
+        long reservationId = savedReservation(null);
+        PaymentEntity payment = payments.saveAndFlush(bankTransferPayment(reservationId).build());
+        String number = String.format("%07d", next());
+        VirtualAccountEntity account = virtualAccounts.saveAndFlush(VirtualAccountEntity.builder()
+            .accountNumber(number).status("ASSIGNED").reservationId(reservationId).audit(Audit.by(ACTOR)).build());
+        accountAssignments.saveAndFlush(AccountAssignmentEntity.builder()
+            .virtualAccountId(account.getVirtualAccountId()).reservationId(reservationId)
+            .assignedAt(DATE.minusDays(1).atStartOfDay(BusinessTime.JST).toInstant()).audit(Audit.by(ACTOR)).build());
+        Files.createDirectories(INPUT);
+        Files.write(properties.inputFile(DATE), file(number, 30000, 50000));
+        JobRunner runner = runner(DATE);
+
+        assertThat(runner.run(JobRequest.scheduled(JobId.J110))).isEqualTo(JobExitCode.ABNORMAL);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM bank_deposit WHERE account_number = ?",
+            Integer.class, number)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT paid_amount FROM payment WHERE payment_id = ?",
+            Integer.class, payment.getPaymentId())).isEqualTo(30000);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM outbound_request WHERE request_key = ?",
+            Integer.class, "payment-confirmed:" + payment.getPaymentId())).isZero();
+
+        participants.saveAndFlush(participant(reservationId, 1).build());
+        assertThat(runner.run(JobRequest.rerun(JobId.J110, DATE))).isEqualTo(JobExitCode.NORMAL);
+        assertThat(jdbc.queryForObject("SELECT paid_amount FROM payment WHERE payment_id = ?",
+            Integer.class, payment.getPaymentId())).isEqualTo(80000);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM bank_deposit WHERE account_number = ?",
+            Integer.class, number)).isEqualTo(2);
+    }
+
+    @Test
+    @Tag("S-26-009/D-15001/12")
+    @DisplayName("同じ照会番号でも勘定日か口座が異なる入金を別々に記録する")
+    void distinguishesDetailsByDateAndAccount() throws Exception {
+        long reservationId = savedReservation(null);
+        participants.saveAndFlush(participant(reservationId, 1).build());
+        PaymentEntity payment = payments.saveAndFlush(bankTransferPayment(reservationId).build());
+        String number = String.format("%07d", next());
+        VirtualAccountEntity account = virtualAccounts.saveAndFlush(VirtualAccountEntity.builder()
+            .accountNumber(number).status("ASSIGNED").reservationId(reservationId).audit(Audit.by(ACTOR)).build());
+        accountAssignments.saveAndFlush(AccountAssignmentEntity.builder()
+            .virtualAccountId(account.getVirtualAccountId()).reservationId(reservationId)
+            .assignedAt(DATE.minusDays(1).atStartOfDay(BusinessTime.JST).toInstant()).audit(Audit.by(ACTOR)).build());
+        byte[] firstGroup = file(number, 40000, 40000);
+        put(firstGroup, 2 * 202 + 1, "000001");
+        put(firstGroup, 2 * 202 + 7, "270302");
+        String otherNumber = String.format("%07d", next());
+        byte[] secondGroup = file(otherNumber, 1000);
+        byte[] file = Arrays.copyOf(firstGroup, firstGroup.length - 200 + secondGroup.length);
+        System.arraycopy(secondGroup, 0, file, firstGroup.length - 200, secondGroup.length);
+        Files.createDirectories(INPUT);
+        Files.write(properties.inputFile(DATE), file);
+        JobRunner runner = runner(DATE);
+
+        assertThat(runner.run(JobRequest.scheduled(JobId.J110))).isEqualTo(JobExitCode.NORMAL);
+        assertThat(runner.run(JobRequest.rerun(JobId.J110, DATE))).isEqualTo(JobExitCode.NORMAL);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM bank_deposit WHERE account_number = ?",
+            Integer.class, number)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM bank_deposit WHERE account_number = ?",
+            Integer.class, otherNumber)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT paid_amount FROM payment WHERE payment_id = ?",
+            Integer.class, payment.getPaymentId())).isEqualTo(80000);
+    }
+
+    @Test
+    @Tag("S-26-009/D-15001/8")
+    @DisplayName("分割入金の累計が代金を超えたとき超過分だけ返金対象になる")
+    void partialThenOverpayment() throws Exception {
+        long reservationId = savedReservation(null);
+        participants.saveAndFlush(participant(reservationId, 1).build());
+        PaymentEntity payment = payments.saveAndFlush(bankTransferPayment(reservationId).build());
+        String number = String.format("%07d", next());
+        VirtualAccountEntity account = virtualAccounts.saveAndFlush(VirtualAccountEntity.builder()
+            .accountNumber(number).status("ASSIGNED").reservationId(reservationId).audit(Audit.by(ACTOR)).build());
+        accountAssignments.saveAndFlush(AccountAssignmentEntity.builder()
+            .virtualAccountId(account.getVirtualAccountId()).reservationId(reservationId)
+            .assignedAt(DATE.minusDays(1).atStartOfDay(BusinessTime.JST).toInstant()).audit(Audit.by(ACTOR)).build());
+        Files.createDirectories(INPUT);
+        Files.write(properties.inputFile(DATE), file(number, 79999, 2));
+        JobRunner runner = runner(DATE);
+
+        assertThat(runner.run(JobRequest.scheduled(JobId.J110))).isEqualTo(JobExitCode.NORMAL);
+        assertThat(jdbc.queryForList("SELECT match_result FROM bank_deposit WHERE account_number = ? "
+            + "ORDER BY bank_deposit_id", String.class, number)).containsExactly("UNDERPAID", "OVERPAID");
+        assertThat(jdbc.queryForObject("SELECT paid_amount FROM payment WHERE payment_id = ?",
+            Integer.class, payment.getPaymentId())).isEqualTo(80001);
+        assertThat(jdbc.queryForObject("SELECT status FROM payment WHERE payment_id = ?",
+            String.class, payment.getPaymentId())).isEqualTo("PAID");
+        assertThat(jdbc.queryForObject("SELECT amount FROM refund WHERE payment_id = ?",
+            Integer.class, payment.getPaymentId())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT reason FROM refund WHERE payment_id = ?",
+            String.class, payment.getPaymentId())).isEqualTo("OVERPAYMENT");
+        assertThat(runner.run(JobRequest.rerun(JobId.J110, DATE))).isEqualTo(JobExitCode.NORMAL);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM refund WHERE payment_id = ?",
+            Integer.class, payment.getPaymentId())).isEqualTo(1);
+    }
+
+    @Test
+    @Tag("S-26-009/D-15003/2")
+    @DisplayName("再割当日の前日・同日・翌日を前の予約・不一致・次の予約に振り分ける")
+    void assignsByAccountingDate() throws Exception {
+        long previous = savedReservation(null);
+        long next = savedReservation(null);
+        PaymentEntity firstPayment = payments.saveAndFlush(bankTransferPayment(previous).build());
+        PaymentEntity secondPayment = payments.saveAndFlush(bankTransferPayment(next).build());
+        String number = String.format("%07d", next());
+        VirtualAccountEntity account = virtualAccounts.saveAndFlush(VirtualAccountEntity.builder()
+            .accountNumber(number).status("ASSIGNED").reservationId(next).audit(Audit.by(ACTOR)).build());
+        accountAssignments.saveAndFlush(AccountAssignmentEntity.builder()
+            .virtualAccountId(account.getVirtualAccountId()).reservationId(previous)
+            .assignedAt(DATE.minusMonths(1).atStartOfDay(BusinessTime.JST).toInstant())
+            .releasedOn(DATE.minusDays(1)).audit(Audit.by(ACTOR)).build());
+        accountAssignments.saveAndFlush(AccountAssignmentEntity.builder()
+            .virtualAccountId(account.getVirtualAccountId()).reservationId(next)
+            .assignedAt(DATE.atStartOfDay(BusinessTime.JST).toInstant()).audit(Audit.by(ACTOR)).build());
+        byte[] file = file(number, 30000, 30000, 30000);
+        put(file, 202 + 7, "270228");
+        put(file, 3 * 202 + 7, "270302");
+        Files.createDirectories(INPUT);
+        Files.write(properties.inputFile(DATE), file);
+
+        assertThat(runner(DATE).run(JobRequest.scheduled(JobId.J110))).isEqualTo(JobExitCode.NORMAL);
+        assertThat(jdbc.queryForList("SELECT match_result FROM bank_deposit WHERE account_number = ? "
+            + "ORDER BY inquiry_no", String.class, number))
+            .containsExactly("UNDERPAID", "REASSIGNMENT_DAY_DEPOSIT", "UNDERPAID");
+        assertThat(jdbc.queryForList("SELECT reservation_id FROM bank_deposit WHERE account_number = ? "
+            + "ORDER BY inquiry_no", Long.class, number)).containsExactly(previous, null, next);
+        assertThat(jdbc.queryForObject("SELECT paid_amount FROM payment WHERE payment_id = ?",
+            Integer.class, firstPayment.getPaymentId())).isEqualTo(30000);
+        assertThat(jdbc.queryForObject("SELECT paid_amount FROM payment WHERE payment_id = ?",
+            Integer.class, secondPayment.getPaymentId())).isEqualTo(30000);
+    }
+
     private JobRunner runner(LocalDate date) {
         Clock clock = Clock.fixed(date.atTime(3, 0).atZone(BusinessTime.JST).toInstant(), BusinessTime.JST);
         return new JobRunner(leases, runs, tx, clock, log, LeasePolicy.STANDARD, scheduler,
             error -> false, () -> UUID.randomUUID().toString(), () -> UUID.randomUUID().toString(), List.of(body));
     }
 
-    private static byte[] file(String accountNumber) {
-        byte[][] records = new byte[4][200];
+    private static byte[] file(String accountNumber, long... suppliedAmounts) {
+        long[] amounts = suppliedAmounts.length == 0 ? new long[] {80000} : suppliedAmounts;
+        byte[][] records = new byte[amounts.length + 3][200];
         for (byte[] record : records) {
             Arrays.fill(record, (byte) ' ');
         }
         put(records[0], 0, "101");
         put(records[0], 60, accountNumber);
-        put(records[1], 0, "2000001270301");
-        put(records[1], 19, "0000080000");
-        put(records[1], 49, "TEST");
-        put(records[2], 0, "8000001000000080000000000000000000000");
-        put(records[3], 0, "9");
+        long total = 0;
+        for (int i = 0; i < amounts.length; i++) {
+            put(records[i + 1], 0, String.format("2%06d270301", i + 1));
+            put(records[i + 1], 19, String.format("%010d", amounts[i]));
+            put(records[i + 1], 49, "TEST");
+            total += amounts[i];
+        }
+        put(records[amounts.length + 1], 0,
+            String.format("8%06d%012d000000000000000000", amounts.length, total));
+        put(records[amounts.length + 2], 0, "9");
         byte[] file = new byte[records.length * 202 - 2];
         for (int i = 0; i < records.length; i++) {
             System.arraycopy(records[i], 0, file, i * 202, 200);
