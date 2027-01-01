@@ -1,0 +1,6 @@
+# 点検した範囲の指紋: 756c8526dc0c（比べる元 origin/main。変えた行 2・範囲 4 行）
+# 差分の点検: origin/main..HEAD（変えた行 2: S-22-009/D-01005/3・S-26-009/D-15001/31）
+種別	根拠の行ID	指摘	扱い
+試験へ	S-22-009/D-01005/3,S-26-009/D-15008	入金の記録・支払状態の更新と M-00005 の送信要求を同じトランザクションで記録する保証に、途中で落ちたとき（要求の記録で失敗したら入金も支払状態も残らず、再実行で入金と要求が1件ずつできる）の結合の観点がない。PR #215 には DB テスト rollsBackDetailAndRetries がある。案: D-15008 に1行足す	
+実装へ	S-22-009/D-01005/3,S-26-009/D-15001/31	PR #215 の BankTransferImportJobDbTest.importsPaymentAndRecordsMail に @Tag S-26-009/D-15001/31 がない。取消済の予約への入金・割り当てのない口座の入金・入金済の予約への追加入金で payment-confirmed の要求が作られないこと、一部入金では作られず旅行代金に達した入金で1件作られることを確かめるテストがない（一部入金は rollsBackDetailAndRetries で間接的に見るだけ）。場面: それぞれの入金のファイルで J110 を動かし、outbound_request の request_key=payment-confirmed:<支払ID> が0件・1件	
+実装へ	S-13-001/D-10001/19,S-20-001/D-05018/10	PR #215 は M-00005 の〔代表者氏名〕を participant の display_order 先頭から取るが、予約時点の代表者氏名は reservation.representative_name にある。M-00003（ConfirmBankReservation）・M-00010（CardPaymentResultProcessor）も同じ取り方なので、揃えるかは実装で決める。場面: 先頭の参加者が代表者と違う予約で入金済にし、要求の representativeName が代表者の氏名になる	
