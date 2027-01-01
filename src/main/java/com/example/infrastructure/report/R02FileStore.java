@@ -43,7 +43,7 @@ public final class R02FileStore {
             Files.setPosixFilePermissions(temporary, permissions);
             ensureActive.run();
             try {
-                publish(businessDate, temporary);
+                publish(businessDate, temporary, ensureActive);
             } catch (FileAlreadyExistsException e) {
                 try {
                     Thread.sleep(FILE_NAME_RESOLUTION_MILLIS);
@@ -52,7 +52,7 @@ public final class R02FileStore {
                     throw new IllegalStateException("R-02の出力待ちが中断されました", interrupted);
                 }
                 ensureActive.run();
-                publish(businessDate, temporary);
+                publish(businessDate, temporary, ensureActive);
             }
         } catch (IOException e) {
             throw new UncheckedIOException(e);
@@ -67,7 +67,7 @@ public final class R02FileStore {
         }
     }
 
-    private void publish(LocalDate businessDate, Path temporary) throws IOException {
+    private void publish(LocalDate businessDate, Path temporary, Runnable ensureActive) throws IOException {
         Path destination = directory.resolve(writer.fileName(businessDate,
             LocalDateTime.ofInstant(clock.instant(), BusinessTime.JST)));
         String name = destination.getFileName().toString();
@@ -81,6 +81,7 @@ public final class R02FileStore {
                 }
             }
         }
+        ensureActive.run();
         Files.createLink(destination, temporary);
     }
 }

@@ -66,7 +66,7 @@ public final class R02FilePurgeTarget implements FilePurgeTarget {
     }
 
     @Override
-    public void delete(String id) {
+    public boolean delete(String id, Instant asOf) {
         if (!valid(id)) {
             throw new IllegalArgumentException("R-02 file name is invalid");
         }
@@ -79,12 +79,17 @@ public final class R02FilePurgeTarget implements FilePurgeTarget {
             try {
                 attributes = Files.readAttributes(file, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
             } catch (NoSuchFileException e) {
-                return;
+                return true;
             }
             if (!attributes.isRegularFile()) {
                 throw new IllegalStateException("R-02 is not a regular file");
             }
+            LocalDate threshold = asOf.atZone(BusinessTime.JST).toLocalDate().minusDays(retentionDays);
+            if (!LocalDate.parse(id.substring(0, 8), DateTimeFormatter.BASIC_ISO_DATE).isBefore(threshold)) {
+                return false;
+            }
             Files.delete(file);
+            return true;
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

@@ -13,6 +13,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -73,6 +74,21 @@ class R02FileStoreTest {
             .write(LocalDate.of(2027, 2, 28), List.of(), () -> { });
 
         assertThat(tempDir.resolve("R-02_入金不一致リスト_20270228_20270301110405.csv")).exists();
+    }
+
+    @Test
+    @DisplayName("版を調べた後に実行権を失っていれば出力しない")
+    void checksLeaseAgainBeforePublishing() throws Exception {
+        R02FileStore store = new R02FileStore(tempDir, CLOCK, "rw-r-----");
+        AtomicInteger checks = new AtomicInteger();
+        assertThatThrownBy(() -> store.write(LocalDate.of(2027, 3, 1), List.of(), () -> {
+            if (checks.incrementAndGet() == 2) {
+                throw new IllegalStateException("実行権喪失");
+            }
+        })).isInstanceOf(IllegalStateException.class);
+        try (var files = Files.list(tempDir)) {
+            assertThat(files.toList()).isEmpty();
+        }
     }
 
     @Test

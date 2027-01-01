@@ -104,8 +104,8 @@ class R02RetentionPurgeJobTest {
                 return actual.expired(asOf, limit);
             }
 
-            public void delete(String file) {
-                actual.delete(file);
+            public boolean delete(String file, Instant asOf) {
+                actual.delete(file, asOf);
                 throw new IllegalStateException("interrupted");
             }
         };
@@ -115,6 +115,32 @@ class R02RetentionPurgeJobTest {
 
         assertThat(run(actual, JobRequest.rerun(JobId.J160, TODAY))).as("ログ: %s", logs).isEqualTo(JobExitCode.NORMAL);
         assertThat(runs.latest(JobId.J160, TODAY).orElseThrow().deletedCount()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("再開前に保持期間が延びたファイルは削除しない")
+    void rechecksChangedRetentionBeforeDeletingPendingFile() throws Exception {
+        predecessorDone();
+        Path old = report("20260907", "20261206090000");
+        FilePurgeTarget actual = new R02FilePurgeTarget(directory, 90);
+        FilePurgeTarget interrupted = new FilePurgeTarget() {
+            public String name() {
+                return actual.name();
+            }
+
+            public List<String> expired(Instant asOf, int limit) {
+                return actual.expired(asOf, limit);
+            }
+
+            public boolean delete(String file, Instant asOf) {
+                throw new IllegalStateException("interrupted");
+            }
+        };
+        assertThat(run(interrupted, JobRequest.scheduled(JobId.J160))).isEqualTo(JobExitCode.ABNORMAL);
+        assertThat(run(new R02FilePurgeTarget(directory, 100), JobRequest.rerun(JobId.J160, TODAY)))
+            .isEqualTo(JobExitCode.NORMAL);
+        assertThat(old).exists();
+        assertThat(runs.latest(JobId.J160, TODAY).orElseThrow().deletedCount()).isZero();
     }
 
     @Test
@@ -130,7 +156,7 @@ class R02RetentionPurgeJobTest {
         assertThatThrownBy(() -> new R02FilePurgeTarget(directory, 0))
             .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new R02FilePurgeTarget(directory.resolve("missing"), 2)
-            .delete("20261204_20261206090000")).isInstanceOf(java.io.UncheckedIOException.class);
+            .delete("20261204_20261206090000", CLOCK.instant())).isInstanceOf(java.io.UncheckedIOException.class);
     }
 
     @Test
@@ -160,9 +186,10 @@ class R02RetentionPurgeJobTest {
                 return actual.expired(asOf, limit);
             }
 
-            public void delete(String file) {
-                actual.delete(file);
+            public boolean delete(String file, Instant asOf) {
+                boolean deleted = actual.delete(file, asOf);
                 clock.advance(Duration.ofSeconds(1));
+                return deleted;
             }
         };
         assertThat(run(slow, JobRequest.scheduled(JobId.J160), clock)).isEqualTo(JobExitCode.RETRYABLE);

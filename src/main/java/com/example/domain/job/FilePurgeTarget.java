@@ -9,5 +9,5 @@ public interface FilePurgeTarget {
 
     List<String> expired(Instant asOf, int limit);
 
-    void delete(String file);
+    boolean delete(String file, Instant asOf);
 }

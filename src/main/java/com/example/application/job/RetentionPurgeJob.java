@@ -115,16 +115,19 @@ public final class RetentionPurgeJob implements JobBody {
                 context.checkpoint(fileResume(pending), total);
             }
             int processed = 0;
+            int deleted = 0;
             for (String file : pending) {
                 context.ensureActive();
                 if (deadline != null && !clock.instant().isBefore(deadline)) {
-                    context.checkpoint(fileResume(pending.subList(processed, pending.size())), total + processed);
+                    context.checkpoint(fileResume(pending.subList(processed, pending.size())), total + deleted);
                     return false;
                 }
-                files.delete(file);
+                if (files.delete(file, asOf)) {
+                    deleted++;
+                }
                 processed++;
             }
-            total += processed;
+            total += deleted;
             pending = List.of();
             context.checkpoint(fileResume(pending), total);
         }
