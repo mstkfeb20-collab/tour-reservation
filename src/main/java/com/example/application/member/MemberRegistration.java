@@ -64,7 +64,9 @@ public final class MemberRegistration {
             RegistrationResult result;
             if (memberId.isEmpty()) {
                 if (!outbound.hasRecentRegistrationNotice(member.email())) {
-                    outbound.record(NewOutboundRequest.mail("member-notice:" + UUID.randomUUID(),
+                    long existingMemberId = members.findMemberIdByEmail(member.email()).orElseThrow(
+                        () -> new IllegalStateException("登録済みメールアドレスの会員が見つかりません"));
+                    outbound.record(NewOutboundRequest.mail("member-notice:" + existingMemberId + ":" + UUID.randomUUID(),
                         OutboundMailPayload.json("template", "M-00002", "to", member.email())), ACTOR);
                 }
                 result = new RegistrationResult.AlreadyRegistered();
