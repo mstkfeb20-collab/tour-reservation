@@ -119,7 +119,7 @@ class SmtpMailOutboundSenderTest {
                 Map.entry("firstName", "太郎"), Map.entry("representativeName", "山田太郎"),
                 Map.entry("reservationNo", "ABC234567890"), Map.entry("tourName", "京都の旅"),
                 Map.entry("departureDate", "2030-01-19"), Map.entry("participantCount", 2),
-                Map.entry("totalPrice", 123456), Map.entry("amount", 123456),
+                Map.entry("totalPrice", 123456), Map.entry("amount", 123456), Map.entry("excessAmount", 0),
                 Map.entry("cancellationFee", 0), Map.entry("penaltyFee", 0),
                 Map.entry("accountNumber", "1234567890"), Map.entry("paymentDueDate", "2029-12-01"),
                 Map.entry("refundClaimNotice", "返金についての案内"),
@@ -173,7 +173,8 @@ class SmtpMailOutboundSenderTest {
                 + reservationEnd,
             reservationStart + "お支払い方法: クレジットカード（決済は完了しています）\n\n" + reservationEnd,
             "山田太郎様\n\n次のご予約について、ご入金を確認しました。ありがとうございます。\n\n"
-                + summary + "ご入金額: 123,456円\n\nご予約の確認: https://tour.example.com",
+                + summary + "ご入金額（累計）: 123,456円\n旅行代金（税込）: 123,456円\n\n"
+                + "ご予約の確認: https://tour.example.com",
             "山田太郎様\n\n次のご予約を取り消しました。\n\n"
                 + summary + "取消料: 0円\n返金についての案内\n\nまたのご利用をお待ちしております。",
             "山田太郎様\n\n次のご予約は、お支払期限（2029年12月1日（土））までに"
@@ -198,7 +199,7 @@ class SmtpMailOutboundSenderTest {
                 Map.entry("firstName", "太郎"), Map.entry("representativeName", "山田太郎"),
                 Map.entry("reservationNo", "ABC234567890"), Map.entry("tourName", "京都の旅"),
                 Map.entry("departureDate", "2030-01-19"), Map.entry("participantCount", 2),
-                Map.entry("totalPrice", 123456), Map.entry("amount", 123456),
+                Map.entry("totalPrice", 123456), Map.entry("amount", 123456), Map.entry("excessAmount", 0),
                 Map.entry("cancellationFee", 0), Map.entry("penaltyFee", 0),
                 Map.entry("accountNumber", "1234567890"), Map.entry("paymentDueDate", "2029-12-01"),
                 Map.entry("refundClaimNotice", "返金についての案内"),
@@ -211,6 +212,39 @@ class SmtpMailOutboundSenderTest {
             assertThat(captor.getAllValues().get(i).getSubject()).as(templates[i]).isEqualTo(subjects[expected[i]]);
             assertThat(captor.getAllValues().get(i).getContent()).as(templates[i]).isEqualTo(bodies[expected[i]]);
         }
+    }
+
+    @Test
+    @Tag("REQ-22009")
+    @Tag("S-26-009/D-15001/32")
+    @DisplayName("過入金の確認には累計と旅行代金と超過分の返金案内を載せる")
+    void paymentConfirmationIncludesOverpayment() throws Exception {
+        String payload = paymentConfirmationPayload(110000, 100000, 10000);
+
+        assertThat(sender.send(request(payload))).isEqualTo(new SendResult.Succeeded("MAIL_ACCEPTED"));
+        assertThat(capturedMessage().getContent()).asString().contains(
+            "ご入金額（累計）: 110,000円\n旅行代金（税込）: 100,000円\n"
+                + "旅行代金を超えた分（10,000円）は返金します。\n\nご予約の確認:");
+    }
+
+    @Test
+    @Tag("REQ-22009")
+    @Tag("S-26-009/D-15001/32")
+    @DisplayName("ちょうどの入金の確認には返金案内の行を載せない")
+    void paymentConfirmationOmitsRefundForExactPayment() throws Exception {
+        String payload = paymentConfirmationPayload(100000, 100000, 0);
+
+        assertThat(sender.send(request(payload))).isEqualTo(new SendResult.Succeeded("MAIL_ACCEPTED"));
+        assertThat(capturedMessage().getContent()).asString()
+            .contains("ご入金額（累計）: 100,000円\n旅行代金（税込）: 100,000円\n\nご予約の確認:")
+            .doesNotContain("返金");
+    }
+
+    private String paymentConfirmationPayload(int amount, int totalPrice, int excessAmount) throws Exception {
+        return objectMapper.writeValueAsString(Map.of(
+            "template", "M-00005", "to", "member@example.com", "representativeName", "山田太郎",
+            "reservationNo", "ABC234567890", "tourName", "京都の旅", "departureDate", "2030-01-19",
+            "amount", amount, "totalPrice", totalPrice, "excessAmount", excessAmount));
     }
 
     @Test

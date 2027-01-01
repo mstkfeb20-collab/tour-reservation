@@ -129,6 +129,7 @@ class BankTransferImportJobDbTest extends PostgresTestBase {
     long savedReservation(Long memberId) {
         long id = super.savedReservation(memberId);
         reservationIds.add(id);
+        jdbc.update("UPDATE reservation SET representative_name = ? WHERE reservation_id = ?", "予約代表者", id);
         return id;
     }
 
@@ -172,6 +173,7 @@ class BankTransferImportJobDbTest extends PostgresTestBase {
     }
 
     @Test
+    @Tag("S-26-009/D-15001/31")
     @DisplayName("ファイルの入金を予約に結び付け、入金済とメール送信要求を記録する")
     void importsPaymentAndRecordsMail() throws Exception {
         long reservationId = savedReservation(null);
@@ -200,6 +202,10 @@ class BankTransferImportJobDbTest extends PostgresTestBase {
         assertThat(jdbc.queryForObject("""
             SELECT payload ->> 'to' FROM outbound_request WHERE request_key = ?
             """, String.class, "payment-confirmed:" + payment.getPaymentId())).isEqualTo("contact@example.com");
+        assertThat(jdbc.queryForObject("""
+            SELECT payload ->> 'representativeName' FROM outbound_request WHERE request_key = ?
+            """, String.class, "payment-confirmed:" + payment.getPaymentId())).isEqualTo("予約代表者");
+        assertMailAmounts(payment.getPaymentId(), 80000, 80000, 0);
         assertThat(runner.run(JobRequest.rerun(JobId.J110, DATE))).isEqualTo(JobExitCode.NORMAL);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM bank_deposit WHERE account_number = ?",
             Integer.class, number)).isEqualTo(1);
@@ -207,6 +213,63 @@ class BankTransferImportJobDbTest extends PostgresTestBase {
             payment.getPaymentId())).isEqualTo(80000);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM outbound_request WHERE request_key = ?",
             Integer.class, "payment-confirmed:" + payment.getPaymentId())).isEqualTo(1);
+    }
+
+    @Test
+    @Tag("S-26-009/D-15001/31")
+    @Tag("S-26-009/D-15001/32")
+    @DisplayName("一部入金では送らず累計が旅行代金に達したときに送信要求を1件記録する")
+    void recordsMailOnlyWhenPartialPaymentsReachTotal() throws Exception {
+        long reservationId = savedReservation(null);
+        PaymentEntity payment = payments.saveAndFlush(bankTransferPayment(reservationId).build());
+        String number = assignedAccount(reservationId);
+        Files.createDirectories(INPUT);
+        Files.write(properties.inputFile(DATE), file(number, 30000));
+        JobRunner runner = runner(DATE);
+
+        assertThat(runner.run(JobRequest.scheduled(JobId.J110))).isEqualTo(JobExitCode.NORMAL);
+        assertThat(mailCount(payment.getPaymentId())).isZero();
+        byte[] second = file(number, 50000);
+        put(second, 202 + 1, "000002");
+        Files.write(properties.inputFile(DATE), second);
+        assertThat(runner.run(JobRequest.rerun(JobId.J110, DATE))).isEqualTo(JobExitCode.NORMAL);
+        assertThat(mailCount(payment.getPaymentId())).isEqualTo(1);
+        assertMailAmounts(payment.getPaymentId(), 80000, 80000, 0);
+    }
+
+    @Test
+    @Tag("S-26-009/D-15001/31")
+    @DisplayName("取消済・入金済の予約と割り当てのない口座への入金では送信要求を作らない")
+    void doesNotSendForCancelledPaidOrUnassignedDeposits() throws Exception {
+        long cancelled = savedReservation(null);
+        jdbc.update("""
+            UPDATE reservation SET status = 'RESERVATION_CANCELLED', cancel_reason = 'CUSTOMER_CANCEL',
+                cancelled_at = clock_timestamp() WHERE reservation_id = ?
+            """, cancelled);
+        PaymentEntity cancelledPayment = payments.saveAndFlush(bankTransferPayment(cancelled).build());
+        long paid = savedReservation(null);
+        PaymentEntity paidPayment = payments.saveAndFlush(bankTransferPayment(paid)
+            .status("PAID").paidAmount(80000).build());
+        String cancelledAccount = assignedAccount(cancelled);
+        String paidAccount = assignedAccount(paid);
+        String unassignedAccount = accountNumber();
+        int before = jdbc.queryForObject("SELECT count(*) FROM outbound_request WHERE request_key LIKE "
+            + "'payment-confirmed:%'", Integer.class);
+        Files.createDirectories(INPUT);
+        JobRunner runner = runner(DATE);
+        String[] accounts = {cancelledAccount, paidAccount, unassignedAccount};
+        for (int i = 0; i < accounts.length; i++) {
+            Files.write(properties.inputFile(DATE), file(accounts[i], 1000));
+            JobRequest request = i == 0 ? JobRequest.scheduled(JobId.J110) : JobRequest.rerun(JobId.J110, DATE);
+            assertThat(runner.run(request)).isEqualTo(JobExitCode.NORMAL);
+        }
+        assertThat(mailCount(cancelledPayment.getPaymentId())).isZero();
+        assertThat(mailCount(paidPayment.getPaymentId())).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM outbound_request WHERE request_key LIKE "
+            + "'payment-confirmed:%'", Integer.class)).isEqualTo(before);
+        assertThat(jdbc.queryForList("SELECT match_result FROM bank_deposit WHERE account_number IN (?, ?, ?) "
+            + "ORDER BY bank_deposit_id", String.class, cancelledAccount, paidAccount, unassignedAccount))
+            .containsExactly("MATCH_CANCELLED_DEPOSIT", "MATCH_PAID_ACCOUNT_DEPOSIT", "UNASSIGNED_ACCOUNT");
     }
 
     @Test
@@ -262,9 +325,11 @@ class BankTransferImportJobDbTest extends PostgresTestBase {
     }
 
     @Test
+    @Tag("S-26-009/D-15008/6")
     @DisplayName("メール要求を作れない明細は入金と支払を取り消し、修復後の再実行で取り込む")
     void rollsBackDetailAndRetries() throws Exception {
         long reservationId = savedReservation(null);
+        jdbc.update("UPDATE reservation SET representative_name = NULL WHERE reservation_id = ?", reservationId);
         PaymentEntity payment = payments.saveAndFlush(bankTransferPayment(reservationId).build());
         String number = accountNumber();
         VirtualAccountEntity account = virtualAccounts.saveAndFlush(VirtualAccountEntity.builder()
@@ -284,12 +349,46 @@ class BankTransferImportJobDbTest extends PostgresTestBase {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM outbound_request WHERE request_key = ?",
             Integer.class, "payment-confirmed:" + payment.getPaymentId())).isZero();
 
-        participants.saveAndFlush(participant(reservationId, 1).build());
+        jdbc.update("UPDATE reservation SET representative_name = ? WHERE reservation_id = ?", "予約代表者",
+            reservationId);
         assertThat(runner.run(JobRequest.rerun(JobId.J110, DATE))).isEqualTo(JobExitCode.NORMAL);
         assertThat(jdbc.queryForObject("SELECT paid_amount FROM payment WHERE payment_id = ?",
             Integer.class, payment.getPaymentId())).isEqualTo(80000);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM bank_deposit WHERE account_number = ?",
             Integer.class, number)).isEqualTo(2);
+        assertThat(mailCount(payment.getPaymentId())).isEqualTo(1);
+    }
+
+    @Test
+    @Tag("S-26-009/D-15008/6")
+    @DisplayName("送信要求の登録後に失敗した明細は入金・支払・要求を戻して再実行できる")
+    void rollsBackWhenMailRegistrationFails() throws Exception {
+        long reservationId = savedReservation(null);
+        PaymentEntity payment = payments.saveAndFlush(bankTransferPayment(reservationId).build());
+        String number = assignedAccount(reservationId);
+        Files.createDirectories(INPUT);
+        Files.write(properties.inputFile(DATE), file(number));
+        OutboundRequestStore failing = org.mockito.Mockito.mock(OutboundRequestStore.class);
+        org.mockito.Mockito.when(failing.register(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
+            .thenAnswer(invocation -> {
+                outbound.register(invocation.getArgument(0), invocation.getArgument(1));
+                throw new IllegalStateException("test failure after registration");
+            });
+        JobBody failingBody = new BankTransferImportJob(properties, parser, calendar, jdbc, failing, rows -> { });
+
+        assertThat(runner(DATE, failingBody).run(JobRequest.scheduled(JobId.J110))).isEqualTo(JobExitCode.ABNORMAL);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM bank_deposit WHERE account_number = ?",
+            Integer.class, number)).isZero();
+        assertThat(jdbc.queryForObject("SELECT paid_amount FROM payment WHERE payment_id = ?",
+            Integer.class, payment.getPaymentId())).isZero();
+        assertThat(jdbc.queryForObject("SELECT status FROM payment WHERE payment_id = ?",
+            String.class, payment.getPaymentId())).isEqualTo("UNPAID");
+        assertThat(mailCount(payment.getPaymentId())).isZero();
+        assertThat(runner(DATE).run(JobRequest.rerun(JobId.J110, DATE))).isEqualTo(JobExitCode.NORMAL);
+        assertThat(mailCount(payment.getPaymentId())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM bank_deposit WHERE account_number = ?",
+            Integer.class, number)).isEqualTo(1);
+        assertMailAmounts(payment.getPaymentId(), 80000, 80000, 0);
     }
 
     @Test
@@ -328,6 +427,8 @@ class BankTransferImportJobDbTest extends PostgresTestBase {
 
     @Test
     @Tag("S-26-009/D-15001/8")
+    @Tag("S-26-009/D-15001/31")
+    @Tag("S-26-009/D-15001/32")
     @DisplayName("分割入金の累計が代金を超えたとき超過分だけ返金対象になる")
     void partialThenOverpayment() throws Exception {
         long reservationId = savedReservation(null);
@@ -354,9 +455,12 @@ class BankTransferImportJobDbTest extends PostgresTestBase {
             Integer.class, payment.getPaymentId())).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT reason FROM refund WHERE payment_id = ?",
             String.class, payment.getPaymentId())).isEqualTo("OVERPAYMENT");
+        assertThat(mailCount(payment.getPaymentId())).isEqualTo(1);
+        assertMailAmounts(payment.getPaymentId(), 80001, 80000, 1);
         assertThat(runner.run(JobRequest.rerun(JobId.J110, DATE))).isEqualTo(JobExitCode.NORMAL);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM refund WHERE payment_id = ?",
             Integer.class, payment.getPaymentId())).isEqualTo(1);
+        assertThat(mailCount(payment.getPaymentId())).isEqualTo(1);
     }
 
     @Test
@@ -463,6 +567,31 @@ class BankTransferImportJobDbTest extends PostgresTestBase {
 
     private JobRunner runner(LocalDate date) {
         return runner(date, body);
+    }
+
+    private String assignedAccount(long reservationId) {
+        String number = accountNumber();
+        VirtualAccountEntity account = virtualAccounts.saveAndFlush(VirtualAccountEntity.builder()
+            .accountNumber(number).status("ASSIGNED").reservationId(reservationId).audit(Audit.by(ACTOR)).build());
+        accountAssignments.saveAndFlush(AccountAssignmentEntity.builder()
+            .virtualAccountId(account.getVirtualAccountId()).reservationId(reservationId)
+            .assignedAt(DATE.minusDays(1).atStartOfDay(BusinessTime.JST).toInstant()).audit(Audit.by(ACTOR)).build());
+        return number;
+    }
+
+    private int mailCount(long paymentId) {
+        return jdbc.queryForObject("SELECT count(*) FROM outbound_request WHERE request_key = ?",
+            Integer.class, "payment-confirmed:" + paymentId);
+    }
+
+    private void assertMailAmounts(long paymentId, int amount, int totalPrice, int excessAmount) {
+        assertThat(jdbc.queryForList("""
+            SELECT payload ->> 'amount' AS amount, payload ->> 'totalPrice' AS total_price,
+                payload ->> 'excessAmount' AS excess_amount
+            FROM outbound_request WHERE request_key = ?
+            """, "payment-confirmed:" + paymentId)).singleElement().satisfies(values ->
+                assertThat(values.values()).containsExactly(
+                    Integer.toString(amount), Integer.toString(totalPrice), Integer.toString(excessAmount)));
     }
 
     private JobRunner runner(LocalDate date, JobBody jobBody) {

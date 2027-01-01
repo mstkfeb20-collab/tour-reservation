@@ -6,6 +6,7 @@ ${representativeName}様
 予約番号: ${reservationNo}
 ツアー: ${tourName}
 出発日: ${departureDate}
-ご入金額: ${amount}円
-
+ご入金額（累計）: ${amount}円
+旅行代金（税込）: ${totalPrice}円
+${refundNotice}
 ご予約の確認: ${siteUrl}

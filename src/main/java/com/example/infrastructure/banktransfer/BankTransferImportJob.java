@@ -226,7 +226,8 @@ public final class BankTransferImportJob implements JobBody {
                 OutboundMailPayload.json("template", "M-00005", "reservationId", payment.reservationId(),
                     "to", payment.email(), "representativeName", payment.representativeName(),
                     "reservationNo", payment.reservationNo(), "tourName", payment.tourName(),
-                    "departureDate", payment.departureDate().toString(), "amount", decision.paidAmount())), ACTOR);
+                    "departureDate", payment.departureDate().toString(), "amount", decision.paidAmount(),
+                    "totalPrice", payment.totalPrice(), "excessAmount", decision.refundAmount())), ACTOR);
         }
     }
 
@@ -267,9 +268,7 @@ public final class BankTransferImportJob implements JobBody {
         return jdbc.queryForObject("""
             SELECT r.reservation_id, r.reservation_no, r.status AS reservation_status, r.cancel_reason,
                 r.total_price, r.contact_email, d.departure_date, t.tour_name, p.payment_id, p.paid_amount,
-                p.status AS payment_status,
-                (SELECT last_name || first_name FROM participant WHERE reservation_id = r.reservation_id
-                    ORDER BY display_order LIMIT 1) AS representative_name
+                p.status AS payment_status, r.representative_name
             FROM reservation r JOIN departure d ON d.departure_id = r.departure_id
             JOIN tour t ON t.tour_id = d.tour_id
             JOIN payment p ON p.reservation_id = r.reservation_id AND p.payment_method = ?
