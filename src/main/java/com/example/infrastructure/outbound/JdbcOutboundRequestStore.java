@@ -83,11 +83,10 @@ public final class JdbcOutboundRequestStore implements OutboundRequestStore {
             WHERE request_type = ? AND payload ->> 'template' IN ('M-00001', 'M-00002')
               AND ((payload ->> 'template' = 'M-00001' AND payload ->> 'memberId' = ?)
                 OR (payload ->> 'template' = 'M-00002'
-                  AND (request_key LIKE ? OR payload ->> 'to' = ?)))
+                  AND (request_key LIKE CONCAT('member-notice:', ?, ':%') OR payload ->> 'to' = ?)))
             ORDER BY request_id
             FOR UPDATE
-            """, UUID.class, OutboundRequestType.MAIL.code(), Long.toString(memberId),
-            "member-notice:" + memberId + ":%", email);
+            """, UUID.class, OutboundRequestType.MAIL.code(), Long.toString(memberId), Long.toString(memberId), email);
         int changed = 0;
         for (UUID id : ids) {
             changed += jdbc.update("""
@@ -133,9 +132,13 @@ public final class JdbcOutboundRequestStore implements OutboundRequestStore {
 
     @Override
     public boolean markDone(UUID requestId, Instant now, String resultCode, String actor) {
-        return jdbc.update("UPDATE outbound_request SET status = ?, completed_at = ?, result_code = ?, "
-            + "payload = CASE WHEN payload ->> 'template' = 'M-00012' THEN payload - 'to' ELSE payload END"
-            + UPDATE_TAIL, OutboundRequestStatus.DONE.code(), ts(now), resultCode, actor, requestId,
+        return jdbc.update("""
+            UPDATE outbound_request
+            SET status = ?, completed_at = ?, result_code = ?,
+                payload = CASE WHEN payload ->> 'template' = 'M-00012' THEN payload - 'to' ELSE payload END,
+                updated_at = clock_timestamp(), updated_by = ?
+            WHERE request_id = ? AND status = ?
+            """, OutboundRequestStatus.DONE.code(), ts(now), resultCode, actor, requestId,
             OutboundRequestStatus.SENDING.code()) == 1;
     }
 
@@ -162,18 +165,25 @@ public final class JdbcOutboundRequestStore implements OutboundRequestStore {
 
     @Override
     public boolean resolveUnknownAsDone(UUID requestId, Instant now, String actor) {
-        return jdbc.update("UPDATE outbound_request SET status = ?, completed_at = ?, "
-            + "payload = CASE WHEN payload ->> 'template' = 'M-00012' THEN payload - 'to' ELSE payload END"
-            + UPDATE_TAIL, OutboundRequestStatus.DONE.code(), ts(now), actor, requestId,
+        return jdbc.update("""
+            UPDATE outbound_request
+            SET status = ?, completed_at = ?,
+                payload = CASE WHEN payload ->> 'template' = 'M-00012' THEN payload - 'to' ELSE payload END,
+                updated_at = clock_timestamp(), updated_by = ?
+            WHERE request_id = ? AND status = ?
+            """, OutboundRequestStatus.DONE.code(), ts(now), actor, requestId,
             OutboundRequestStatus.UNKNOWN.code()) == 1;
     }
 
     @Override
     public boolean markHandled(UUID requestId, Instant now, String actor) {
-        return jdbc.update("UPDATE outbound_request SET handled_at = ?, "
-            + "payload = CASE WHEN payload ->> 'template' = 'M-00012' THEN payload - 'to' ELSE payload END"
-            + ", updated_at = clock_timestamp(), updated_by = ? "
-            + "WHERE request_id = ? AND status IN (?, ?) AND handled_at IS NULL",
+        return jdbc.update("""
+            UPDATE outbound_request
+            SET handled_at = ?,
+                payload = CASE WHEN payload ->> 'template' = 'M-00012' THEN payload - 'to' ELSE payload END,
+                updated_at = clock_timestamp(), updated_by = ?
+            WHERE request_id = ? AND status IN (?, ?) AND handled_at IS NULL
+            """,
             ts(now), actor, requestId, OutboundRequestStatus.STOPPED.code(),
             OutboundRequestStatus.UNKNOWN.code()) == 1;
     }
