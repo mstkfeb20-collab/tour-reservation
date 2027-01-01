@@ -7,6 +7,7 @@ import com.example.domain.reservation.ReservationEntryStore;
 import com.example.domain.reservation.ReservationParty;
 import com.example.domain.reservation.ReservationParameters;
 import com.example.domain.reservation.ReservationPrice;
+import com.example.domain.reservation.ReservationQuote;
 import com.example.domain.session.SessionIds;
 import com.example.domain.time.BankCalendar;
 import java.nio.charset.StandardCharsets;
@@ -31,6 +32,10 @@ public final class ResumeReservationEntry {
     }
 
     public ReservationEntryResult resume(String sessionId, long memberId, int infants) {
+        return resume(sessionId, memberId, infants, null);
+    }
+
+    public ReservationEntryResult resume(String sessionId, long memberId, int infants, ReservationQuote quote) {
         if (sessionId == null || memberId < 1 || infants < 0 || infants > parameters.maxPartySize()) {
             return new ReservationEntryResult.Rejected(ReservationEntryResult.Reason.INVALID_REQUEST, 0);
         }
@@ -70,8 +75,14 @@ public final class ResumeReservationEntry {
                 return new ReservationEntryResult.Rejected(
                     ReservationEntryResult.Reason.INVALID_REQUEST, hold.departureId());
             }
-            ReservationPrice price = ReservationPrice.calculate(
-                departure.adultPrice(), departure.childPrice(), party);
+            if (quote != null && (quote.holdId() != hold.reservationHoldId()
+                || quote.departureId() != departure.departureId() || !quote.party().equals(party))) {
+                return new ReservationEntryResult.Rejected(
+                    ReservationEntryResult.Reason.INVALID_REQUEST, hold.departureId());
+            }
+            ReservationPrice price = quote == null
+                ? ReservationPrice.calculate(departure.adultPrice(), departure.childPrice(), party)
+                : new ReservationPrice(quote.amounts().inclusive());
             return view.started(hold.reservationHoldId(), hold.expiresAt(), member, memberType, departure, party, price);
         });
     }

@@ -101,6 +101,7 @@ public final class SmtpMailOutboundSender implements OutboundSender {
             case "M-00007" -> "M-00007";
             case "M-00008" -> "M-00008";
             case "M-00009" -> "M-00009";
+            case "M-00012" -> "M-00012";
             default -> throw new IllegalArgumentException("未対応のメール文面です");
         };
         Map<String, String> values = new HashMap<>();
@@ -113,7 +114,7 @@ public final class SmtpMailOutboundSender implements OutboundSender {
                 values.put("firstName", text(payload, "firstName"));
                 values.put("email", text(payload, "email"));
             }
-            case "M-00002" -> { }
+            case "M-00002", "M-00012" -> { }
             default -> {
                 values.put("reservationNo", text(payload, "reservationNo"));
                 values.put("representativeName", text(payload, "representativeName"));

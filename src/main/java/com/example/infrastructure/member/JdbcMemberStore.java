@@ -38,6 +38,13 @@ public final class JdbcMemberStore implements MemberStore, MemberProfileStore {
     }
 
     @Override
+    public OptionalLong findMemberIdByEmail(String email) {
+        List<Long> ids = jdbc.query("SELECT member_id FROM member WHERE email = ?",
+            (rs, row) -> rs.getLong("member_id"), email);
+        return ids.isEmpty() ? OptionalLong.empty() : OptionalLong.of(ids.get(0));
+    }
+
+    @Override
     public Optional<StoredMember> findById(long memberId) {
         return jdbc.query(
             "SELECT member_id, last_name, first_name, last_name_kana, first_name_kana, birth_date, gender, "

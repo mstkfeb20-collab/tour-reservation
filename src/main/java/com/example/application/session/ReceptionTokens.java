@@ -3,6 +3,7 @@ package com.example.application.session;
 import com.example.application.tx.TransactionBoundary;
 import com.example.domain.security.ReceptionTokenStore;
 import com.example.domain.session.SessionIds;
+import com.example.domain.reservation.ReservationQuote;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -11,6 +12,7 @@ import java.util.Base64;
 import java.util.HexFormat;
 import java.util.Optional;
 import java.util.function.Supplier;
+import java.util.function.Function;
 
 /** Issues session- and action-bound, single-use request tokens. */
 public final class ReceptionTokens {
@@ -29,6 +31,10 @@ public final class ReceptionTokens {
     }
 
     public String issue(String sessionId, String action) {
+        return issue(sessionId, action, null);
+    }
+
+    public String issue(String sessionId, String action, ReservationQuote quote) {
         requireAction(action);
         byte[] bytes = new byte[TOKEN_BYTES];
         RANDOM.nextBytes(bytes);
@@ -36,10 +42,29 @@ public final class ReceptionTokens {
         String tokenHash = hash(token);
         String sessionHash = SessionIds.hash(sessionId);
         tx.required(() -> {
-            store.issue(tokenHash, sessionHash, action);
+            if (quote == null) {
+                store.issue(tokenHash, sessionHash, action);
+            } else {
+                store.issueQuote(tokenHash, sessionHash, action, quote);
+            }
             return null;
         });
         return token;
+    }
+
+    public Optional<ReservationQuote> quote(String sessionId, String action, String token) {
+        if (token == null || token.length() != TOKEN_LENGTH || !validAction(action)) {
+            return Optional.empty();
+        }
+        return store.findQuote(hash(token), SessionIds.hash(sessionId), action);
+    }
+
+    public <T> Optional<T> executeQuoted(String sessionId, String action, String token,
+                                         Function<ReservationQuote, T> work) {
+        return execute(sessionId, action, token, () -> {
+            ReservationQuote quote = quote(sessionId, action, token).orElseThrow(TokenAlreadyUsed::new);
+            return work.apply(quote);
+        });
     }
 
     public boolean consume(String sessionId, String action, String token) {

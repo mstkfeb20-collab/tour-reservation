@@ -21,8 +21,8 @@ public final class JdbcMemberWithdrawalStore implements MemberWithdrawalStore {
     @Override
     public Optional<Snapshot> snapshot(long memberId) {
         List<Member> account = jdbc.query(
-            "SELECT last_name, first_name, password_hash FROM member WHERE member_id = ?",
-            (rs, row) -> new Member(rs.getString("last_name"), rs.getString("first_name"),
+            "SELECT last_name, first_name, email, password_hash FROM member WHERE member_id = ?",
+            (rs, row) -> new Member(rs.getString("last_name"), rs.getString("first_name"), rs.getString("email"),
                 rs.getString("password_hash")), memberId);
         if (account.isEmpty()) {
             return Optional.empty();

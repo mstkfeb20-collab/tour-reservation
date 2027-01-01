@@ -87,7 +87,7 @@ class ReservationConfirmationRulesTest {
         Fixture f = new Fixture();
         f.departure(TODAY.plusDays(20), DepartureStatus.RECRUITING);
         assertThat(f.confirm()).isEqualTo(new ReservationConfirmationResult.TransferUnavailable("E-00011"));
-        verify(f.store, never()).createReservation(anyString(), anyLong(), anyLong(), any(), anyInt(),
+        verify(f.store, never()).createReservation(anyString(), anyLong(), anyLong(), any(), any(),
             any(), any(), any(), anyString());
         verify(f.store, never()).releaseHoldAndRestoreSeats(anyLong(), anyLong(), anyInt(), anyString());
     }
@@ -128,6 +128,15 @@ class ReservationConfirmationRulesTest {
         Fixture f = new Fixture();
         when(f.tokens.consume(anyString(), anyString(), anyString())).thenReturn(false);
         assertThat(f.confirm()).isEqualTo(rejected(ReservationConfirmationResult.Reason.REQUEST_ALREADY_USED));
+    }
+
+    @Test
+    @Tag("S-16-004/D-05001/3")
+    @DisplayName("振込の確定内容に支払期限がなければ受け付けない")
+    void transferRequiresConfirmedDeadline() {
+        Fixture f = new Fixture();
+        assertThat(f.bank.confirmBankTransfer(SESSION, 1, f.booking(null), TOKEN))
+            .isEqualTo(rejected(ReservationConfirmationResult.Reason.INVALID_REQUEST));
     }
 
     @Test
@@ -448,6 +457,9 @@ class ReservationConfirmationRulesTest {
             new ReservationBooking.Participant(
                 2, ParticipantType.CHILD, "山田", "花子", "ヤマダ", "ハナコ", Gender.FEMALE, BIRTH))) {
             Fixture f = new Fixture();
+            when(f.tokens.findQuote(anyString(), anyString(), anyString())).thenReturn(Optional.of(
+                com.example.domain.reservation.ReservationQuote.calculate(3, 2, new ReservationParty(1, 1, 0),
+                    30000, 20000, new java.math.BigDecimal("0.10"))));
             when(f.store.findActiveHold(1)).thenReturn(Optional.of(new ReservationEntryStore.ActiveHold(
                 3, 2, 1, 1, SessionIds.hash(SESSION), NOW.plusSeconds(600), false)));
             ReservationBooking booking = new ReservationBooking(3, 2, new ReservationParty(1, 1, 0), CONTACT,
@@ -495,6 +507,9 @@ class ReservationConfirmationRulesTest {
 
         Fixture() {
             when(tokens.consume(anyString(), anyString(), anyString())).thenReturn(true);
+            when(tokens.findQuote(anyString(), anyString(), anyString())).thenReturn(Optional.of(
+                com.example.domain.reservation.ReservationQuote.calculate(3, 2, PARTY, 30000, 20000,
+                    new java.math.BigDecimal("0.10"))));
             when(locker.lock(any())).thenReturn(true);
             when(store.findActiveHold(1)).thenReturn(Optional.of(hold(SessionIds.hash(SESSION), false)));
             when(sessions.lockForRequest(anyString())).thenReturn(Optional.of(new SessionStore.LockedSession(

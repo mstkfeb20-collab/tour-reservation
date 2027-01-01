@@ -26,6 +26,8 @@ abstract class ReservationInputTestSupport {
         registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
         registry.add("spring.datasource.username", POSTGRES::getUsername);
         registry.add("spring.datasource.password", POSTGRES::getPassword);
+        registry.add("spring.datasource.hikari.maximum-pool-size", () -> 3);
+        registry.add("spring.datasource.hikari.minimum-idle", () -> 0);
     }
 
     @Autowired JdbcTemplate jdbc;

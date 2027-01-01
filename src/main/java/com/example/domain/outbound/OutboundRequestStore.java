@@ -16,6 +16,9 @@ public interface OutboundRequestStore {
 
     boolean hasRecentRegistrationNotice(String email, Instant since);
 
+    /** 退会対象の会員あてメールを要求ID順にロックし、完了・抑止状態へ更新して個人情報を消す。 */
+    int withdrawMemberMailRequests(long memberId, String email, Instant now, String actor);
+
     Optional<OutboundRequest> find(UUID requestId);
 
     /** 送信してよい要求（未送信、または次回予定に達した再送待ち）を送信中にして試行回数を1増やす。取れなければ空。 */
@@ -34,6 +37,9 @@ public interface OutboundRequestStore {
 
     /** 結果不明の要求を、確認できた結果で完了にする。 */
     boolean resolveUnknownAsDone(UUID requestId, Instant now, String actor);
+
+    /** 上限停止または結果不明の要求を運用対応済みにし、退会受付メールの宛先を消す。 */
+    boolean markHandled(UUID requestId, Instant now, String actor);
 
     /** 結果不明の要求を、未成立と確認できたので再送待ち（次回予定＝now）に戻す。 */
     boolean resolveUnknownAsRetry(UUID requestId, Instant now, String actor);

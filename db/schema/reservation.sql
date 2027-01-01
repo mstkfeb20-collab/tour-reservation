@@ -9,6 +9,9 @@ CREATE TABLE reservation (
     child_count      SMALLINT    NOT NULL,
     infant_count     SMALLINT    NOT NULL,
     total_price      INTEGER     NOT NULL,
+    exclusive_price  INTEGER     NOT NULL,
+    tax_amount       INTEGER     NOT NULL,
+    tax_rate         NUMERIC     NOT NULL,
     status           VARCHAR(24) NOT NULL DEFAULT 'RESERVED',
     cancel_reason    VARCHAR(24),
     cancel_fee       INTEGER,
@@ -34,6 +37,8 @@ CREATE TABLE reservation (
     CONSTRAINT ck_reservation_child_count CHECK (child_count >= 0 AND adult_count + child_count <= 9),
     CONSTRAINT ck_reservation_infant_count CHECK (infant_count >= 0 AND infant_count <= adult_count),
     CONSTRAINT ck_reservation_total_price CHECK (total_price >= 0),
+    CONSTRAINT ck_reservation_tax_breakdown CHECK (exclusive_price >= 0 AND tax_amount >= 0
+        AND tax_rate >= 0 AND total_price::BIGINT = exclusive_price::BIGINT + tax_amount::BIGINT),
     CONSTRAINT ck_reservation_status CHECK (status IN ('RESERVED', 'RESERVATION_CANCELLED')),
     CONSTRAINT ck_reservation_cancel_reason CHECK (cancel_reason IN ('CUSTOMER_CANCEL', 'CANCEL_PAYMENT_EXPIRED', 'CANCEL_TOUR_CANCELLED')),
     CONSTRAINT ck_reservation_cancel_fee CHECK (cancel_fee IS NULL OR cancel_fee >= 0),
@@ -57,6 +62,9 @@ COMMENT ON COLUMN reservation.adult_count IS '大人の人数（1〜9）';
 COMMENT ON COLUMN reservation.child_count IS '子供の人数。大人との合計は9以下';
 COMMENT ON COLUMN reservation.infant_count IS '幼児の人数。大人の人数以下。席数・料金に数えない（上流01 5.2）';
 COMMENT ON COLUMN reservation.total_price IS '旅行代金（円）。予約時点の値';
+COMMENT ON COLUMN reservation.exclusive_price IS '税抜合計（円）。予約時点の値';
+COMMENT ON COLUMN reservation.tax_amount IS '消費税額（円）。予約時点の値';
+COMMENT ON COLUMN reservation.tax_rate IS '出発日に適用した税率。予約時点の値';
 COMMENT ON COLUMN reservation.status IS '予約状態。値の意味は S-15-001/D-05005/1';
 COMMENT ON COLUMN reservation.cancel_reason IS '取消理由。取消済のときだけ入る。値の意味は S-15-001/D-05005/2';
 COMMENT ON COLUMN reservation.cancel_fee IS '取消料（円）。取消済のとき';

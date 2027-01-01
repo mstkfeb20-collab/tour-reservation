@@ -77,6 +77,11 @@ abstract class ReservationConfirmationTestSupport extends ReservationInputTestSu
 
     ReservationFlow confirmationForDeparture(PaymentMethod paymentMethod, boolean withAccount, LocalDate departureDate,
                                                LongConsumer beforeConfirmation) throws Exception {
+        return confirmationForParty(paymentMethod, withAccount, departureDate, beforeConfirmation, 0);
+    }
+
+    ReservationFlow confirmationForParty(PaymentMethod paymentMethod, boolean withAccount, LocalDate departureDate,
+                                          LongConsumer beforeConfirmation, int children) throws Exception {
         long memberId = member();
         testMemberIds.add(memberId);
         long departureId = departure(departureDate, 30_000, 20_000, 5, "RECRUITING");
@@ -88,18 +93,26 @@ abstract class ReservationConfirmationTestSupport extends ReservationInputTestSu
         String inputBody = mvc.perform(post("/reservations/new").cookie(session)
                 .param("_csrf", startFields.get("_csrf")).param("_receiptToken", startFields.get("_receiptToken"))
                 .param("departureId", Long.toString(departureId))
-                .param("adultCount", "1").param("childCount", "0").param("infantCount", "0"))
+                .param("adultCount", "1").param("childCount", Integer.toString(children)).param("infantCount", "0"))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         beforeConfirmation.accept(memberId);
         Map<String, String> confirmFields = fields(inputBody, INPUT_FORM);
-        String confirmationBody = mvc.perform(post("/reservations/confirm").cookie(session)
+        var confirm = post("/reservations/confirm").cookie(session)
                 .param("_csrf", confirmFields.get("_csrf"))
                 .param("_receiptToken", confirmFields.get("_receiptToken"))
                 .param("departureId", Long.toString(departureId))
-                .param("adultCount", "1").param("childCount", "0").param("infantCount", "0")
+                .param("adultCount", "1").param("childCount", Integer.toString(children)).param("infantCount", "0")
                 .param("contactPhone", "09012345678").param("contactEmail", "booking@example.com")
-                .param("paymentMethod", paymentMethod.name()))
-            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+                .param("paymentMethod", paymentMethod.name());
+        for (int i = 0; i < children; i++) {
+            String prefix = "participants[" + i + "].";
+            confirm.param(prefix + "lastName", "山田").param(prefix + "firstName", "花子")
+                .param(prefix + "lastNameKana", "ヤマダ").param(prefix + "firstNameKana", "ハナコ")
+                .param(prefix + "gender", "FEMALE")
+                .param(prefix + "birthDate", departureDate.minusYears(8 + i).toString());
+        }
+        String confirmationBody = mvc.perform(confirm).andExpect(status().isOk()).andReturn()
+            .getResponse().getContentAsString();
         long holdId = jdbc.queryForObject("""
             SELECT reservation_hold_id FROM reservation_hold
              WHERE member_id = ? AND status = 'ACTIVE'

@@ -1,6 +1,8 @@
 package com.example.application.member;
 
 import com.example.application.tx.TransactionBoundary;
+import com.example.application.outbound.OutboundMailPayload;
+import com.example.application.outbound.OutboundRequests;
 import com.example.domain.auth.LoginPassword;
 import com.example.domain.auth.PasswordHasher;
 import com.example.domain.code.ReservationStatus;
@@ -10,6 +12,7 @@ import com.example.domain.lock.LockTarget;
 import com.example.domain.lock.RowLocker;
 import com.example.domain.member.MemberWithdrawalStore;
 import com.example.domain.member.MemberWithdrawalStore.Reservation;
+import com.example.domain.outbound.NewOutboundRequest;
 import com.example.domain.time.BusinessTime;
 import java.time.Clock;
 import java.util.ArrayList;
@@ -19,14 +22,16 @@ import java.util.List;
 public final class MemberWithdrawal {
 
     private final MemberWithdrawalStore members;
+    private final OutboundRequests outbound;
     private final PasswordHasher hasher;
     private final TransactionBoundary tx;
     private final RowLocker locker;
     private final Clock clock;
 
-    public MemberWithdrawal(MemberWithdrawalStore members, PasswordHasher hasher, TransactionBoundary tx,
-                            RowLocker locker, Clock clock) {
+    public MemberWithdrawal(MemberWithdrawalStore members, OutboundRequests outbound, PasswordHasher hasher,
+                            TransactionBoundary tx, RowLocker locker, Clock clock) {
         this.members = members;
+        this.outbound = outbound;
         this.hasher = hasher;
         this.tx = tx;
         this.locker = locker;
@@ -97,6 +102,10 @@ public final class MemberWithdrawal {
         if (!members.deleteMember(memberId)) {
             return result(MemberWithdrawalResult.Status.RETRY, current.member().name(), List.of());
         }
+        String actor = Long.toString(memberId);
+        outbound.withdrawMemberMailRequests(memberId, current.member().email(), actor);
+        outbound.record(NewOutboundRequest.mail("member-withdrawn:" + memberId,
+            OutboundMailPayload.json("template", "M-00012", "to", current.member().email())), actor);
         return result(MemberWithdrawalResult.Status.WITHDRAWN, current.member().name(), List.of());
     }
 
