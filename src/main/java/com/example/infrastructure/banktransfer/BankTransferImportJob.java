@@ -24,6 +24,7 @@ import com.example.infrastructure.report.R02FileStore;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -45,8 +46,8 @@ public final class BankTransferImportJob implements JobBody {
     private final ReportOutput reportRows;
 
     public BankTransferImportJob(If11Properties properties, If11FileParser parser, BankCalendar calendar,
-                                 JdbcTemplate jdbc, OutboundRequestStore outbound) {
-        this(properties, parser, calendar, jdbc, outbound, output(properties));
+                                 JdbcTemplate jdbc, OutboundRequestStore outbound, Clock clock) {
+        this(properties, parser, calendar, jdbc, outbound, output(properties, clock));
     }
 
     public BankTransferImportJob(If11Properties properties, If11FileParser parser, BankCalendar calendar,
@@ -111,8 +112,8 @@ public final class BankTransferImportJob implements JobBody {
         return JobExecutionStatus.SUCCEEDED;
     }
 
-    private static ReportOutput output(If11Properties properties) {
-        R02FileStore store = new R02FileStore(properties.reportDirectoryPath());
+    private static ReportOutput output(If11Properties properties, Clock clock) {
+        R02FileStore store = new R02FileStore(properties.reportDirectoryPath(), clock, properties.reportPermissions());
         return (context, rows) -> store.write(context.businessDate(), rows, context::ensureActive);
     }
 
