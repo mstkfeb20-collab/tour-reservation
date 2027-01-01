@@ -173,7 +173,7 @@
 - 共有セッションはトランザクションとする（S-20-001/D-05014/2）。（S-16-019/D-05014/1・マスタとトランザクションの区別）
 <!-- tazuna:design S-16-019 end -->
 
-<!-- tazuna:design S-17-001 begin src=dc4648e4a542（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-17-001 begin src=bce3a956e35f（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-17-001 共通部品設計書：共通部品設計書
 
 - 共通部品と使う処理は次のとおりとする。「—」はこの表で使う処理を列挙していないことを示す。（S-17-001/D-14006/1・共通部品の一覧）
@@ -428,7 +428,7 @@
 - J150が予約一覧表、返金対象リスト、請求対象リストを出力し、予約担当・経理・添乗員へ渡す。（S-22-013/D-01002/1・処理の目的・利用者）
 <!-- tazuna:design S-22-013 end -->
 
-<!-- tazuna:design S-22-014 begin src=8bc89087d93b（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-22-014 begin src=1f3eaaeb8eb2（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-22-014 処理設計書：保持期間切れの削除
 
 - J160は保持期間を過ぎたデータを削除し、削除件数を運用担当が確認できるよう記録する（上流01 6・上流03 J160）。（S-22-014/D-01002/1・処理の目的・利用者）
