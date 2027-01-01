@@ -102,11 +102,15 @@ public final class CardPaymentResultProcessor {
             }
             CardReservationSnapshot snapshot = snapshotCodec.decode(order.reservationInput());
             ReservationBooking booking = snapshot.booking();
+            var quote = snapshot.quote();
             ReservationEntryStore.ActiveHold hold = order.reservationHoldId() == null ? null
                 : store.findActiveHoldById(order.reservationHoldId()).orElse(null);
             var member = store.findMember(snapshot.memberId()).orElse(null);
             var departure = store.findDeparture(booking.departureId()).orElse(null);
-            boolean canComplete = CardReservationEligibility.canComplete(order.status(), hold, member, departure,
+            boolean canComplete = quote != null && quote.holdId() == booking.reservationHoldId()
+                && quote.departureId() == booking.departureId() && quote.party().equals(booking.party())
+                && quote.amounts().inclusive() == order.amount()
+                && CardReservationEligibility.canComplete(order.status(), hold, member, departure,
                 booking.party(), participants(booking), order.amount(),
                 parameters.adultMinAge(), parameters.childMinAge(), parameters.maxPartySize());
             if (!canComplete) {
@@ -118,7 +122,7 @@ public final class CardPaymentResultProcessor {
             ReservationEntryStore.Reservation reservation = null;
             for (int attempt = 0; attempt < 5 && reservation == null; attempt++) {
                 reservation = store.createReservation(ReservationNumbers.generate(), snapshot.memberId(),
-                    departure.departureId(), booking.party(), order.amount(), booking.contact(), PaymentMethod.CARD,
+                    departure.departureId(), booking.party(), quote, booking.contact(), PaymentMethod.CARD,
                     null, actor).orElse(null);
             }
             if (reservation == null) {

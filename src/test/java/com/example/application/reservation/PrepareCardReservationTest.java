@@ -62,6 +62,7 @@ class PrepareCardReservationTest {
         var hold = new ReservationEntryStore.ActiveHold(3, 2, 1, 0, hash, NOW.plusSeconds(600), false);
         when(locker.lock(any())).thenReturn(true);
         when(tokenStore.consume(anyString(), anyString(), anyString())).thenReturn(true);
+        when(tokenStore.findQuote(anyString(), anyString(), anyString())).thenReturn(Optional.of(quote()));
         when(sessions.lockForRequest(hash)).thenReturn(Optional.of(new SessionStore.LockedSession(
             hash, 1L, SessionStatus.ACTIVE, NOW, NOW, NOW)));
         when(store.findActiveHold(1)).thenReturn(Optional.of(hold));
@@ -105,6 +106,7 @@ class PrepareCardReservationTest {
             3, 2, 1, 0, hash, holdCreatedAt.plusSeconds(600), false);
         when(locker.lock(any())).thenReturn(true);
         when(tokenStore.consume(anyString(), anyString(), anyString())).thenReturn(true);
+        when(tokenStore.findQuote(anyString(), anyString(), anyString())).thenReturn(Optional.of(quote()));
         when(sessions.lockForRequest(hash)).thenReturn(Optional.of(new SessionStore.LockedSession(
             hash, 1L, SessionStatus.ACTIVE, confirmationAt, confirmationAt, confirmationAt)));
         when(store.findActiveHold(1)).thenReturn(Optional.of(hold));
@@ -153,6 +155,7 @@ class PrepareCardReservationTest {
                 "山田", "太郎", "ヤマダ", "タロウ", Gender.MALE, LocalDate.of(1990, 1, 1))));
         when(locker.lock(any())).thenReturn(true);
         when(tokenStore.consume(anyString(), anyString(), anyString())).thenReturn(true);
+        when(tokenStore.findQuote(anyString(), anyString(), anyString())).thenReturn(Optional.of(quote()));
         when(sessions.lockForRequest(sessionHash)).thenReturn(Optional.of(new SessionStore.LockedSession(
             sessionHash, 1L, SessionStatus.ACTIVE, NOW, NOW, NOW)));
         when(store.findActiveHold(1)).thenReturn(Optional.of(hold));
@@ -175,5 +178,10 @@ class PrepareCardReservationTest {
         order.verify(store).setHoldInPayment(3, true, "member:1");
         order.verify(paymentOrders).create(any(), anyString());
         order.verify(tokenStore).consume(anyString(), anyString(), anyString());
+    }
+
+    private static com.example.domain.reservation.ReservationQuote quote() {
+        return com.example.domain.reservation.ReservationQuote.calculate(3, 2, new ReservationParty(1, 0, 0),
+            30000, 20000, new java.math.BigDecimal("0.10"));
     }
 }

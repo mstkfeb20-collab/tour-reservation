@@ -9,6 +9,7 @@ import jakarta.persistence.Table;
 import com.example.domain.code.ReservationStatus;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.math.BigDecimal;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -37,6 +38,9 @@ public class ReservationEntity {
     private Short childCount;
     private Short infantCount;
     private Integer totalPrice;
+    private Integer exclusivePrice;
+    private Integer taxAmount;
+    private BigDecimal taxRate;
     @Builder.Default
     private String status = ReservationStatus.RESERVED.code();
     private String cancelReason;

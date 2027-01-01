@@ -12,7 +12,13 @@ import com.example.domain.lock.LockTarget;
 import com.example.domain.lock.RowLocker;
 import com.example.application.member.MemberWithdrawal;
 import com.example.application.member.MemberWithdrawalResult;
+import com.example.application.member.MemberRegistration;
+import com.example.application.member.RegistrationResult;
+import com.example.application.outbound.OutboundMailPayload;
 import com.example.application.tx.TransactionBoundary;
+import com.example.domain.member.RegistrationInput;
+import com.example.domain.outbound.NewOutboundRequest;
+import com.example.domain.outbound.OutboundRequestStore;
 import com.example.infrastructure.web.VisitorSession;
 import jakarta.servlet.http.Cookie;
 import java.time.LocalDate;
@@ -48,6 +54,8 @@ class MemberWithdrawalFlowTest extends LoginWebTestSupport {
     private static final AtomicLong RESERVATION_SEQUENCE = new AtomicLong();
 
     @Autowired MemberWithdrawal withdrawal;
+    @Autowired MemberRegistration registration;
+    @Autowired OutboundRequestStore outboundRequests;
     @Autowired TransactionBoundary tx;
     @Autowired RowLocker locker;
 
@@ -114,8 +122,9 @@ class MemberWithdrawalFlowTest extends LoginWebTestSupport {
             """, Long.class, tourId, departureDate);
         return jdbc.queryForObject("""
             INSERT INTO reservation (reservation_no, member_id, departure_id, adult_count, child_count,
-                infant_count, total_price, contact_phone, contact_email, payment_method, created_by, updated_by)
-            VALUES (?, ?, ?, 1, 0, 0, 30000, '0312345678', 'contact@example.com', 'CARD',
+                infant_count, total_price, exclusive_price, tax_amount, tax_rate,
+                contact_phone, contact_email, payment_method, created_by, updated_by)
+            VALUES (?, ?, ?, 1, 0, 0, 30000, 30000, 0, 0, '0312345678', 'contact@example.com', 'CARD',
                 'withdrawal-test', 'withdrawal-test')
             RETURNING reservation_id
             """, Long.class, reservationNo(), memberId, departureId);
@@ -138,8 +147,9 @@ class MemberWithdrawalFlowTest extends LoginWebTestSupport {
     private void book(long memberId, long departureId) {
         jdbc.update("""
             INSERT INTO reservation (reservation_no, member_id, departure_id, adult_count, child_count,
-                infant_count, total_price, contact_phone, contact_email, payment_method, created_by, updated_by)
-            VALUES (?, ?, ?, 1, 0, 0, 30000, '0312345678', 'contact@example.com', 'CARD',
+                infant_count, total_price, exclusive_price, tax_amount, tax_rate,
+                contact_phone, contact_email, payment_method, created_by, updated_by)
+            VALUES (?, ?, ?, 1, 0, 0, 30000, 30000, 0, 0, '0312345678', 'contact@example.com', 'CARD',
                 'withdrawal-test', 'withdrawal-test')
             """, reservationNo(), memberId, departureId);
     }
@@ -312,6 +322,57 @@ class MemberWithdrawalFlowTest extends LoginWebTestSupport {
         Visit login = open(null);
         assertThat(mvc.perform(login(login, address, PASSWORD)).andExpect(status().isOk()).andReturn()
             .getResponse().getContentAsString()).contains("メールアドレスまたはパスワードが違います。");
+    }
+
+    @Test
+    @Tag("S-26-004/D-15001/11")
+    @Tag("S-26-004/D-15001/12")
+    @Tag("S-26-004/D-15001/10")
+    @Tag("S-26-004/D-15001/9")
+    @DisplayName("会員登録後に完了メールを送って退会すると受付要求を記録し完了要求の個人情報を消す")
+    void withdrawalRecordsAcknowledgementAndScrubsSentRegistrationMail() {
+        String address = email("withdraw-mail");
+        var registered = registration.register(new RegistrationInput("山田", "太郎", "ヤマダ", "タロウ",
+            "1980-01-31", "MALE", "100-0001", "東京都千代田区", "03-1234-5678", address,
+            PASSWORD, PASSWORD, true, true));
+        assertThat(registered).isInstanceOf(RegistrationResult.Registered.class);
+        long memberId = ((RegistrationResult.Registered) registered).memberId();
+        var sentMailId = ((RegistrationResult.Registered) registered).mailRequestId();
+
+        jdbc.update("""
+            UPDATE outbound_request
+            SET status = 'DONE', attempt_count = 1, completed_at = clock_timestamp(),
+                payload = ?::jsonb
+            WHERE request_id = ?
+            """, OutboundMailPayload.json("template", "M-00001", "memberId", memberId,
+            "to", address, "lastName", "山田", "firstName", "太郎", "email", address), sentMailId);
+        var pendingNotice = tx.required(() -> outboundRequests.register(NewOutboundRequest.mail(
+            "member-notice:" + memberId + ":test",
+            "{\"template\":\"M-00002\",\"memberId\":" + memberId + ",\"to\":\"" + address
+                + "\",\"lastName\":\"山田\",\"firstName\":\"太郎\",\"email\":\"" + address + "\"}"),
+            Long.toString(memberId)));
+
+        var result = withdrawal.withdraw(memberId, true, PASSWORD);
+
+        assertThat(result.status()).isEqualTo(MemberWithdrawalResult.Status.WITHDRAWN);
+        var withdrawalMail = jdbc.queryForMap("SELECT * FROM outbound_request WHERE request_key = ?",
+            "member-withdrawn:" + memberId);
+        assertThat(withdrawalMail.get("request_type")).isEqualTo("MAIL");
+        assertThat(withdrawalMail.get("request_key").toString()).doesNotContain(address);
+        if ("DONE".equals(withdrawalMail.get("status"))) {
+            assertThat(withdrawalMail.get("payload").toString()).doesNotContain(address);
+        } else {
+            assertThat(withdrawalMail.get("payload").toString()).contains("\"template\": \"M-00012\"",
+                "\"to\": \"" + address + "\"");
+        }
+        var sentMail = jdbc.queryForMap("SELECT * FROM outbound_request WHERE request_id = ?", sentMailId);
+        assertThat(sentMail.toString()).doesNotContain(address, "山田", "太郎");
+        assertThat(sentMail.get("status")).isEqualTo("DONE");
+        var skippedNotice = jdbc.queryForMap("SELECT * FROM outbound_request WHERE request_id = ?",
+            pendingNotice.requestId());
+        assertThat(skippedNotice.toString()).doesNotContain(address, "山田", "太郎");
+        assertThat(skippedNotice.get("status")).isEqualTo("DONE");
+        assertThat(skippedNotice.get("result_code")).isEqualTo("SKIPPED_WITHDRAWN");
     }
 
     @Test

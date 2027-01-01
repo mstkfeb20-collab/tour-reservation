@@ -27,7 +27,7 @@ public interface ReservationEntryStore {
     boolean accountAvailable(long virtualAccountId);
 
     Optional<Reservation> createReservation(String reservationNo, long memberId, long departureId,
-                                             ReservationParty party, int totalPrice, ReservationContact contact,
+                                             ReservationParty party, ReservationQuote quote, ReservationContact contact,
                                              PaymentMethod paymentMethod, LocalDate paymentDueDate, String actor);
 
     void createParticipants(long reservationId, List<Participant> participants, String actor);

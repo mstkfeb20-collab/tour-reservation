@@ -5,6 +5,7 @@
 <header th:replace="~{fragments/common :: public-header}"></header>
 <main>
   <h1>予約内容の確認</h1>
+  <p th:if="${termsChangedMessage != null}" class="error" role="alert" th:text="${termsChangedMessage}"></p>
   <div th:if="${transferUnavailableMessage != null}" class="error" role="alert">
     <p th:text="${transferUnavailableMessage}">振込では予約できません。</p>
     <p>仮押さえを保ったままカードに切り替えるか、予約をやめてください。</p>
@@ -16,7 +17,7 @@
     <dt>大人</dt><dd th:text="|${confirmation.reservation().party().adults()}名|">大人</dd>
     <dt>子供</dt><dd th:text="|${confirmation.reservation().party().children()}名|">子供</dd>
     <dt>幼児</dt><dd th:text="|${confirmation.reservation().party().infants()}名|">幼児</dd>
-    <dt>旅行代金</dt><dd th:text="|${confirmation.reservation().price().yen()}円|">旅行代金</dd>
+    <dt>旅行代金</dt><dd th:text="|${confirmation.quote().amounts().inclusive()}円（税込）／税抜 ${confirmation.quote().amounts().exclusive()}円／消費税 ${confirmation.quote().amounts().tax()}円（税率 ${confirmation.quote().percent()}%）|">旅行代金</dd>
     <dt>支払方法</dt><dd th:text="${confirmation.paymentMethod().label()}">支払方法</dd>
     <dt>代表者の電話番号</dt><dd th:text="${confirmation.contact().phone()}">電話番号</dd>
     <dt>代表者のメールアドレス</dt><dd th:text="${confirmation.contact().email()}">メール</dd>

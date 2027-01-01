@@ -49,8 +49,8 @@ class ReservationBookingValidationTest {
             () -> new ReservationBooking(1, 2, null, CONTACT, DATE, List.of(participant())));
         assertThatIllegalArgumentException().isThrownBy(
             () -> new ReservationBooking(1, 2, PARTY, null, DATE, List.of(participant())));
-        assertThatIllegalArgumentException().isThrownBy(
-            () -> new ReservationBooking(1, 2, PARTY, CONTACT, null, List.of(participant())));
+        assertThat(new ReservationBooking(1, 2, PARTY, CONTACT, null, List.of(participant()))
+            .confirmedPaymentDeadline()).isNull();
         assertThatIllegalArgumentException().isThrownBy(
             () -> new ReservationBooking(1, 2, PARTY, CONTACT, DATE, null));
     }

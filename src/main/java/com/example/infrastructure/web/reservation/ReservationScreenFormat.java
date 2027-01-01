@@ -18,6 +18,9 @@ final class ReservationScreenFormat {
         appendSigned(content, reservation.adultPrice());
         appendSigned(content, reservation.childPrice());
         appendSigned(content, reservation.price().yen());
+        appendSigned(content, confirmation.quote().amounts().exclusive());
+        appendSigned(content, confirmation.quote().amounts().tax());
+        appendSigned(content, confirmation.quote().rate().toPlainString());
         appendSigned(content, reservation.party().adults());
         appendSigned(content, reservation.party().children());
         appendSigned(content, reservation.party().infants());
@@ -43,7 +46,7 @@ final class ReservationScreenFormat {
     }
 
     private static void appendSigned(StringBuilder target, Object value) {
-        String text = value.toString();
+        String text = String.valueOf(value);
         target.append(text.length()).append(':').append(text);
     }
 }
