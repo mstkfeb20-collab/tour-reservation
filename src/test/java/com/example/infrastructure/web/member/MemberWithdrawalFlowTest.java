@@ -14,6 +14,7 @@ import com.example.application.member.MemberWithdrawal;
 import com.example.application.member.MemberWithdrawalResult;
 import com.example.application.member.MemberRegistration;
 import com.example.application.member.RegistrationResult;
+import com.example.application.outbound.OutboundMailPayload;
 import com.example.application.tx.TransactionBoundary;
 import com.example.domain.member.RegistrationInput;
 import com.example.domain.outbound.NewOutboundRequest;
@@ -336,10 +337,13 @@ class MemberWithdrawalFlowTest extends LoginWebTestSupport {
         long memberId = ((RegistrationResult.Registered) registered).memberId();
         var sentMailId = ((RegistrationResult.Registered) registered).mailRequestId();
 
-        jdbc.update("UPDATE outbound_request SET status = 'SENDING', attempt_count = 1 WHERE request_id = ?",
-            sentMailId);
-        tx.required(() -> outboundRequests.markDone(sentMailId, java.time.Instant.now(), "MAIL_ACCEPTED",
-            Long.toString(memberId)));
+        jdbc.update("""
+            UPDATE outbound_request
+            SET status = 'DONE', attempt_count = 1, completed_at = clock_timestamp(),
+                payload = ?::jsonb
+            WHERE request_id = ?
+            """, OutboundMailPayload.json("template", "M-00001", "memberId", memberId,
+            "to", address, "lastName", "山田", "firstName", "太郎", "email", address), sentMailId);
         var pendingNotice = tx.required(() -> outboundRequests.register(NewOutboundRequest.mail(
             "member-notice:" + memberId + ":test",
             "{\"template\":\"M-00002\",\"memberId\":" + memberId + ",\"to\":\"" + address
