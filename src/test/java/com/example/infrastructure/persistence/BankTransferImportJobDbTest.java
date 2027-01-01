@@ -13,10 +13,15 @@ import com.example.domain.job.JobExitCode;
 import com.example.domain.job.JobId;
 import com.example.domain.job.LeaseStore;
 import com.example.domain.job.RunStore;
+import com.example.domain.outbound.OutboundRequestStore;
+import com.example.domain.time.BankCalendar;
 import com.example.domain.time.BusinessTime;
+import com.example.infrastructure.banktransfer.BankTransferImportJob;
+import com.example.infrastructure.banktransfer.If11FileParser;
 import com.example.infrastructure.banktransfer.If11Properties;
 import com.example.infrastructure.config.BatchConfig;
 import com.example.infrastructure.config.FoundationConfig;
+import com.example.infrastructure.report.R02CsvWriter;
 import com.example.infrastructure.session.JdbcReceptionTokenStore;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -24,6 +29,7 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -60,6 +66,9 @@ class BankTransferImportJobDbTest extends PostgresTestBase {
     @Autowired AppLogger log;
     @Autowired HeartbeatScheduler scheduler;
     @Autowired If11Properties properties;
+    @Autowired If11FileParser parser;
+    @Autowired BankCalendar calendar;
+    @Autowired OutboundRequestStore outbound;
     @Autowired @Qualifier("bankTransferImportJob") JobBody body;
 
     @BeforeEach
@@ -280,10 +289,77 @@ class BankTransferImportJobDbTest extends PostgresTestBase {
             Integer.class, secondPayment.getPaymentId())).isEqualTo(30000);
     }
 
+    @Test
+    @Tag("S-26-009/D-15001/19")
+    @Tag("S-26-009/D-15001/20")
+    @Tag("S-26-009/D-15001/22")
+    @DisplayName("同じキーの取消明細を取り込まず、部分入金とともにR-02行を再実行でも作る")
+    void buildsMismatchRowsIncludingCancellationOnRerun() throws Exception {
+        long reservationId = savedReservation(null);
+        PaymentEntity payment = payments.saveAndFlush(bankTransferPayment(reservationId).build());
+        String number = String.format("%07d", next());
+        VirtualAccountEntity account = virtualAccounts.saveAndFlush(VirtualAccountEntity.builder()
+            .accountNumber(number).status("ASSIGNED").reservationId(reservationId).audit(Audit.by(ACTOR)).build());
+        accountAssignments.saveAndFlush(AccountAssignmentEntity.builder()
+            .virtualAccountId(account.getVirtualAccountId()).reservationId(reservationId)
+            .assignedAt(DATE.minusDays(1).atStartOfDay(BusinessTime.JST).toInstant()).audit(Audit.by(ACTOR)).build());
+        byte[] normal = file(number, 30000);
+        byte[] input = new byte[normal.length + 202];
+        int trailer = 2 * 202;
+        System.arraycopy(normal, 0, input, 0, trailer);
+        System.arraycopy(normal, 202, input, trailer, 202);
+        input[trailer + 127] = '1';
+        System.arraycopy(normal, trailer, input, trailer + 202, normal.length - trailer);
+        put(input, trailer + 202 + 19, "000001");
+        put(input, trailer + 202 + 25, "000000030000");
+        Files.createDirectories(INPUT);
+        Files.write(properties.inputFile(DATE), input);
+        List<List<R02CsvWriter.Row>> reports = new ArrayList<>();
+        List<String> logs = new ArrayList<>();
+        JobBody reportingBody = new BankTransferImportJob(properties, parser, calendar, jdbc, outbound, reports::add);
+        JobRunner runner = runner(DATE, reportingBody,
+            new AppLogger((level, line) -> logs.add(line), Clock.systemUTC()));
+
+        assertThat(runner.run(JobRequest.scheduled(JobId.J110))).isEqualTo(JobExitCode.NORMAL);
+        assertThat(runner.run(JobRequest.rerun(JobId.J110, DATE))).isEqualTo(JobExitCode.NORMAL);
+        assertThat(reports).hasSize(2);
+        assertThat(reports.get(1)).isEqualTo(reports.get(0));
+        assertThat(reports.get(0)).hasSize(2);
+        R02CsvWriter.Row partial = reports.get(0).get(0);
+        R02CsvWriter.Row correction = reports.get(0).get(1);
+        assertThat(partial.reason()).isEqualTo("金額不足");
+        assertThat(partial.paidAmount()).isEqualTo(30000);
+        assertThat(partial.shortage()).isEqualTo(50000);
+        assertThat(correction.reason()).isEqualTo("取消・訂正の明細");
+        assertThat(correction.reservationNo()).isEqualTo(partial.reservationNo());
+        assertThat(correction.savedTotalPrice()).isEqualTo(80000);
+        assertThat(correction.paidAmount()).isNull();
+        assertThat(correction.shortage()).isNull();
+        assertThat(new String(new R02CsvWriter().write(reports.get(0)), StandardCharsets.UTF_8))
+            .contains("合計,取消・訂正の明細,1,30000");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM bank_deposit WHERE account_number = ?",
+            Integer.class, number)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT paid_amount FROM payment WHERE payment_id = ?",
+            Integer.class, payment.getPaymentId())).isEqualTo(30000);
+        assertThat(jdbc.queryForObject("SELECT status FROM payment WHERE payment_id = ?",
+            String.class, payment.getPaymentId())).isEqualTo("UNPAID");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM refund WHERE payment_id = ?",
+            Integer.class, payment.getPaymentId())).isZero();
+        assertThat(logs).noneMatch(line -> line.contains("JOB_ABNORMAL"));
+    }
+
     private JobRunner runner(LocalDate date) {
+        return runner(date, body);
+    }
+
+    private JobRunner runner(LocalDate date, JobBody jobBody) {
+        return runner(date, jobBody, log);
+    }
+
+    private JobRunner runner(LocalDate date, JobBody jobBody, AppLogger logger) {
         Clock clock = Clock.fixed(date.atTime(3, 0).atZone(BusinessTime.JST).toInstant(), BusinessTime.JST);
-        return new JobRunner(leases, runs, tx, clock, log, LeasePolicy.STANDARD, scheduler,
-            error -> false, () -> UUID.randomUUID().toString(), () -> UUID.randomUUID().toString(), List.of(body));
+        return new JobRunner(leases, runs, tx, clock, logger, LeasePolicy.STANDARD, scheduler,
+            error -> false, () -> UUID.randomUUID().toString(), () -> UUID.randomUUID().toString(), List.of(jobBody));
     }
 
     private static byte[] file(String accountNumber, long... suppliedAmounts) {

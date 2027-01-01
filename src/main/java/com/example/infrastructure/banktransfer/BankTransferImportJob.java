@@ -4,6 +4,7 @@ import com.example.application.job.JobBody;
 import com.example.application.job.JobContext;
 import com.example.application.outbound.OutboundMailPayload;
 import com.example.domain.code.CancelReason;
+import com.example.domain.code.BankTransferMismatchReason;
 import com.example.domain.code.Codes;
 import com.example.domain.code.JobExecutionStatus;
 import com.example.domain.code.MatchResult;
@@ -19,11 +20,16 @@ import com.example.domain.payment.BankTransferPaymentRules;
 import com.example.domain.time.BankCalendar;
 import com.example.domain.time.BusinessTime;
 import com.example.infrastructure.banktransfer.If11FixedWidthParser.If11Detail;
+import com.example.infrastructure.report.R02CsvWriter;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.function.Consumer;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /** J110: ファイル全体を検証してから、明細ごとに実行権付きトランザクションで取り込む。 */
@@ -36,14 +42,22 @@ public final class BankTransferImportJob implements JobBody {
     private final BankCalendar calendar;
     private final JdbcTemplate jdbc;
     private final OutboundRequestStore outbound;
+    private final Consumer<List<R02CsvWriter.Row>> reportRows;
 
     public BankTransferImportJob(If11Properties properties, If11FileParser parser, BankCalendar calendar,
                                  JdbcTemplate jdbc, OutboundRequestStore outbound) {
+        this(properties, parser, calendar, jdbc, outbound, rows -> { });
+    }
+
+    public BankTransferImportJob(If11Properties properties, If11FileParser parser, BankCalendar calendar,
+                                 JdbcTemplate jdbc, OutboundRequestStore outbound,
+                                 Consumer<List<R02CsvWriter.Row>> reportRows) {
         this.properties = properties;
         this.parser = parser;
         this.calendar = calendar;
         this.jdbc = jdbc;
         this.outbound = outbound;
+        this.reportRows = java.util.Objects.requireNonNull(reportRows);
     }
 
     @Override
@@ -58,6 +72,7 @@ public final class BankTransferImportJob implements JobBody {
             throw new IllegalStateException("銀行営業日の暦がありません");
         }
         if (!calendar.isBusinessDay(date)) {
+            reportRows.accept(List.of());
             return JobExecutionStatus.SUCCEEDED;
         }
         byte[] file;
@@ -67,15 +82,62 @@ public final class BankTransferImportJob implements JobBody {
             throw new UncheckedIOException(e);
         }
         List<If11Detail> details = parser.parse(file).details();
+        List<R02CsvWriter.Row> rows = new ArrayList<>();
+        Set<DetailKey> reported = new HashSet<>();
         for (If11Detail detail : details) {
-            if (!detail.cancellationOrCorrection()) {
-                context.inTransaction(() -> {
+            R02CsvWriter.Row row = context.inTransaction(() -> {
+                if (detail.cancellationOrCorrection()) {
+                    return cancellationRow(detail);
+                }
+                if (reported.add(new DetailKey(detail.depositDate(), detail.accountNumber(), detail.inquiryNo()))) {
                     importDetail(detail);
-                    return null;
-                });
+                    return mismatchRow(detail);
+                }
+                return null;
+            });
+            if (row != null) {
+                rows.add(row);
             }
         }
+        reportRows.accept(List.copyOf(rows));
         return JobExecutionStatus.SUCCEEDED;
+    }
+
+    private R02CsvWriter.Row cancellationRow(If11Detail detail) {
+        Account account = account(detail.accountNumber(), true);
+        Assignment assignment = account == null ? null : assignment(account, detail.depositDate());
+        List<ReportReservation> reservations = assignment == null || assignment.reservationId() == null ? List.of()
+            : jdbc.query("SELECT reservation_no, total_price FROM reservation WHERE reservation_id = ?",
+                (rs, row) -> new ReportReservation(rs.getString("reservation_no"), rs.getLong("total_price")),
+                assignment.reservationId());
+        ReportReservation reservation = reservations.isEmpty() ? null : reservations.getFirst();
+        return new R02CsvWriter.Row(detail.depositDate(), detail.inquiryNo(), detail.accountNumber(),
+            detail.remitterName(), detail.amount(), reservation == null ? null : reservation.number(),
+            reservation == null ? null : reservation.totalPrice(), null, null,
+            BankTransferMismatchReason.CANCELLATION_OR_CORRECTION.label());
+    }
+
+    private R02CsvWriter.Row mismatchRow(If11Detail detail) {
+        return jdbc.queryForObject("""
+            SELECT b.match_result, r.reservation_no, r.total_price,
+                (SELECT COALESCE(SUM(prior.amount), 0) FROM bank_deposit prior
+                 WHERE prior.reservation_id = b.reservation_id AND prior.bank_deposit_id <= b.bank_deposit_id
+                   AND prior.match_result IN (?, ?, ?)) AS paid
+            FROM bank_deposit b LEFT JOIN reservation r ON r.reservation_id = b.reservation_id
+            WHERE b.deposit_date = ? AND b.account_number = ? AND b.inquiry_no = ?
+            """, (rs, row) -> {
+                MatchResult result = Codes.of(MatchResult.class, rs.getString("match_result"));
+                if (!result.isMismatch()) {
+                    return null;
+                }
+                long totalValue = rs.getLong("total_price");
+                Long total = rs.wasNull() ? null : totalValue;
+                Long paid = result == MatchResult.UNDERPAID ? rs.getLong("paid") : null;
+                return new R02CsvWriter.Row(detail.depositDate(), detail.inquiryNo(), detail.accountNumber(),
+                    detail.remitterName(), detail.amount(), rs.getString("reservation_no"), total, paid,
+                    paid == null ? null : Math.max(0, total - paid), result.label());
+            }, MatchResult.UNDERPAID.code(), MatchResult.MATCHED.code(), MatchResult.OVERPAID.code(),
+            detail.depositDate(), detail.accountNumber(), detail.inquiryNo());
     }
 
     private void importDetail(If11Detail detail) {
@@ -123,6 +185,15 @@ public final class BankTransferImportJob implements JobBody {
             """, Math.toIntExact(decision.paidAmount()), decision.paymentStatus().code(), becamePaid, ACTOR,
             payment.paymentId());
         if (decision.refundAmount() > 0) {
+            long recordedDeposits = jdbc.queryForObject("""
+                SELECT COALESCE(SUM(amount), 0) FROM bank_deposit WHERE reservation_id = ?
+                """, Long.class, payment.reservationId());
+            long recordedRefunds = jdbc.queryForObject("""
+                SELECT COALESCE(SUM(amount), 0) FROM refund WHERE payment_id = ?
+                """, Long.class, payment.paymentId());
+            if (Math.addExact(recordedRefunds, decision.refundAmount()) > recordedDeposits) {
+                throw new IllegalStateException("返金額の合計が入金額を超えています");
+            }
             jdbc.update("""
                 INSERT INTO refund (payment_id, amount, reason, created_by, updated_by) VALUES (?, ?, ?, ?, ?)
                 """, payment.paymentId(), Math.toIntExact(decision.refundAmount()), decision.refundReason().code(),
@@ -193,8 +264,10 @@ public final class BankTransferImportJob implements JobBody {
     }
 
     private record Account(long id, String status) { }
+    private record DetailKey(LocalDate date, String accountNumber, String inquiryNo) { }
     private record AssignmentDate(long reservationId, LocalDate date) { }
     private record Assignment(Long reservationId, boolean reassignmentDay) { }
+    private record ReportReservation(String number, long totalPrice) { }
     private record Reservation(long reservationId, String reservationNo, ReservationStatus reservationStatus,
                                CancelReason cancelReason, long totalPrice, String email, LocalDate departureDate,
                                String tourName, long paymentId, long paidAmount, PaymentStatus paymentStatus,
