@@ -18,9 +18,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 class ReservationConfirmationScreenTest extends ReservationConfirmationTestSupport {
 
     @Test
-    @Tag("S-21-008/D-02002/1")
+    @Tag("S-21-008/D-02002/6")
     @Tag("S-21-008/D-02006/1")
-    @Tag("S-21-008/D-02009/1")
     @Tag("S-26-006/D-15001/26")
     @DisplayName("確認内容・取消条件・振込期限と同意操作を表示する")
     void showsConfirmationDetailsAndRequiredConsent() throws Exception {
@@ -77,7 +76,6 @@ class ReservationConfirmationScreenTest extends ReservationConfirmationTestSuppo
     }
 
     @Test
-    @Tag("S-21-008/D-02001/1")
     @Tag("S-22-006/D-11002/1")
     @DisplayName("カード選択時は予約成立せずSC-09へ進む")
     void sendsCardSelectionToCardEntryWithoutCreatingReservation() throws Exception {

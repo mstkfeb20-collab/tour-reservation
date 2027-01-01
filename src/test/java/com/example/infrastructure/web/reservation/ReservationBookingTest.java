@@ -168,7 +168,7 @@ class ReservationBookingTest extends ReservationConfirmationTestSupport {
 
     @Test
     @Tag("S-26-006/D-15001/1")
-    @Tag("S-26-006/D-15001/3")
+    @Tag("S-26-006/D-15001/54")
     @Tag("S-26-006/D-15003/5")
     @DisplayName("振込を確定すると予約・参加者・未入金支払・口座履歴を一括記録する")
     void createsReservationAndShowsCompletionForBankTransfer() throws Exception {

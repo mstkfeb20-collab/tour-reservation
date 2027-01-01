@@ -238,7 +238,6 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
     }
 
     @Test
-    @Tag("S-26-006/D-15001/3")
     @Tag("S-26-006/D-15001/10")
     @DisplayName("決済成功後に入金済みカード予約を作り、トークンを永続化しない")
     void createsPaidCardReservationWithoutRetainingToken() throws Exception {
@@ -283,7 +282,6 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
     }
 
     @Test
-    @Tag("S-26-006/D-15001/3")
     @DisplayName("決済失敗後は仮押さえを保ち、同じ操作で再試行できる")
     void failureKeepsHoldAndRetryCompletes() throws Exception {
         gateway.chargeResult = new CardPaymentGateway.Result(CardPaymentGateway.Status.FAILED, null, "DECLINED");
@@ -433,7 +431,6 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
     }
 
     @Test
-    @Tag("S-26-006/D-15001/3")
     @Tag("S-22-006/D-06006/1")
     @DisplayName("同じ受付トークンを再送しても売上要求を重複させない")
     void replayDoesNotChargeTwice() throws Exception {
@@ -450,7 +447,6 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
     }
 
     @Test
-    @Tag("S-26-006/D-15001/3")
     @DisplayName("決済失敗後は振込に切り替えて仮押さえを使える")
     void failedCardCanSwitchToBankTransfer() throws Exception {
         gateway.chargeResult = new CardPaymentGateway.Result(CardPaymentGateway.Status.FAILED, null, "DECLINED");
@@ -477,7 +473,6 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
     }
 
     @Test
-    @Tag("S-26-006/D-15001/3")
     @DisplayName("カードの再試行は同じ操作で3件まで")
     void cardRetryLimitIsThreeOrders() throws Exception {
         ReservationFlow flow = confirmation(com.example.domain.code.PaymentMethod.CARD, false);
@@ -607,7 +602,6 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
     }
 
     @Test
-    @Tag("S-22-006/D-06005/1")
     @Tag("S-24-001/D-07005/1")
     @Tag("S-26-006/D-15001/8")
     @DisplayName("決済成功応答に決済番号がない間は結果不明として仮押さえを維持する")
@@ -631,8 +625,6 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
     }
 
     @Test
-    @Tag("S-22-006/D-06005/1")
-    @Tag("S-24-001/D-07007/1")
     @Tag("S-26-006/D-15001/8")
     @DisplayName("決済代行が応答を返さない場合は照会し結果不明のまま仮押さえを維持する")
     void nullChargeResponseIsInquiredAndRemainsPending() throws Exception {
@@ -653,8 +645,6 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
     }
 
     @Test
-    @Tag("S-22-006/D-06005/1")
-    @Tag("S-24-001/D-07007/1")
     @Tag("S-26-006/D-15001/8")
     @DisplayName("売上要求で例外が起きても注文番号で照会し失敗確定まで予約を作らない")
     void chargeExceptionIsResolvedByInquiry() throws Exception {
@@ -678,8 +668,6 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
     }
 
     @Test
-    @Tag("S-22-006/D-06005/1")
-    @Tag("S-24-001/D-07007/1")
     @Tag("S-26-006/D-15001/8")
     @DisplayName("IF-31照会がnullを返し続けても仮押さえを維持する")
     void nullInquiryResponseRemainsPending() throws Exception {
@@ -702,7 +690,6 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
 
     @Test
     @Tag("S-22-006/D-06005/3")
-    @Tag("S-24-001/D-07007/1")
     @Tag("S-26-006/D-15001/8")
     @DisplayName("取消APIが応答しない間は仮押さえを維持し、後の照会で取消完了する")
     void nullCancellationResponseKeepsHoldUntilConfirmed() throws Exception {
@@ -737,7 +724,7 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
     }
 
     @Test
-    @Tag("S-22-006/D-06003/4")
+    @Tag("S-11-001/D-06003/4")
     @Tag("S-26-006/D-15001/8")
     @DisplayName("催行中止後はカード決済を開始しない")
     void cancelledDepartureCannotStartCardPayment() throws Exception {
