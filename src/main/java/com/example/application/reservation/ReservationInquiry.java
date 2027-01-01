@@ -5,6 +5,8 @@ import com.example.domain.reservation.CancellationRates;
 import com.example.domain.reservation.ReservationInquiryStore;
 import com.example.domain.reservation.ReservationInquiryStore.Detail;
 import com.example.domain.reservation.ReservationInquiryStore.Summary;
+import com.example.domain.reservation.TaxAmounts;
+import com.example.domain.reservation.TaxRates;
 import com.example.domain.time.BusinessTime;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -15,15 +17,18 @@ import java.util.Optional;
 public final class ReservationInquiry {
     private final ReservationInquiryStore store;
     private final CancellationRates rates;
+    private final TaxRates taxRates;
     private final Clock clock;
     private final int pageSize;
 
-    public ReservationInquiry(ReservationInquiryStore store, CancellationRates rates, Clock clock, int pageSize) {
+    public ReservationInquiry(ReservationInquiryStore store, CancellationRates rates, TaxRates taxRates,
+                              Clock clock, int pageSize) {
         if (pageSize < 1 || pageSize == Integer.MAX_VALUE) {
             throw new IllegalArgumentException("ページ件数が不正です");
         }
         this.store = store;
         this.rates = rates;
+        this.taxRates = taxRates;
         this.clock = clock;
         this.pageSize = pageSize;
     }
@@ -48,7 +53,9 @@ public final class ReservationInquiry {
                     rates.forDaysBeforeDeparture(reservation.tourType(), days));
                 estimate = new Estimate(fee, CancellationAmounts.refund(reservation.paidAmount(), fee));
             }
-            return new DetailView(detail, reservation.showTransfer(), estimate);
+            var rate = taxRates.forDeparture(reservation.departureDate());
+            return new DetailView(detail, reservation.showTransfer(), estimate, detail.amounts().atRate(detail.taxRate(),
+                rate), rate.movePointRight(2).stripTrailingZeros().toPlainString());
         });
     }
 
@@ -58,6 +65,7 @@ public final class ReservationInquiry {
     public record Estimate(long fee, long refund) {
     }
 
-    public record DetailView(Detail detail, boolean showTransfer, Estimate estimate) {
+    public record DetailView(Detail detail, boolean showTransfer, Estimate estimate, TaxAmounts amounts,
+                             String taxPercent) {
     }
 }

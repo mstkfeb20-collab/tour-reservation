@@ -234,9 +234,10 @@ public class FoundationConfig {
     }
 
     @Bean
-    public ReservationInquiry reservationInquiry(JdbcTemplate jdbc, CancellationRates rates, Clock clock,
+    public ReservationInquiry reservationInquiry(JdbcTemplate jdbc, CancellationRates rates, TaxRates taxRates,
+                                                  Clock clock,
                                                   @Value("${app.reservation.inquiry-page-size}") int pageSize) {
-        return new ReservationInquiry(new JdbcReservationInquiryStore(jdbc), rates, clock, pageSize);
+        return new ReservationInquiry(new JdbcReservationInquiryStore(jdbc), rates, taxRates, clock, pageSize);
     }
 
     @Bean

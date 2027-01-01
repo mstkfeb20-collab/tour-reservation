@@ -57,6 +57,36 @@ class ReservationInquiryScreenTest extends ReservationConfirmationTestSupport {
     }
 
     @Test
+    @Tag("S-26-007/D-15001/3")
+    @Tag("S-26-007/D-15001/4")
+    @DisplayName("税率が変わっても税込の旅行代金を保ち内訳だけを出し直す")
+    void showsSavedOrRecalculatedTaxBreakdown() throws Exception {
+        ReservationFlow flow = confirmation(PaymentMethod.BANK_TRANSFER, true);
+        assertThat(complete(flow, true).getResponse().getStatus()).isEqualTo(302);
+        long reservationId = jdbc.queryForObject("SELECT reservation_id FROM reservation WHERE member_id = ?",
+            Long.class, flow.memberId());
+        String path = "/reservations/" + reservationId;
+
+        jdbc.update("""
+            UPDATE reservation SET total_price = 159, exclusive_price = 147, tax_amount = 12, tax_rate = 0.10
+             WHERE reservation_id = ?
+            """, reservationId);
+        String unchanged = mvc.perform(get(path).cookie(flow.session())).andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString();
+        assertThat(unchanged).contains("159円（税込）", "税抜 147円", "消費税 12円", "税率 10%");
+
+        jdbc.update("""
+            UPDATE reservation SET total_price = 108000, exclusive_price = 100000, tax_amount = 8000, tax_rate = 0.08
+             WHERE reservation_id = ?
+            """, reservationId);
+        String revised = mvc.perform(get(path).cookie(flow.session())).andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString();
+        assertThat(revised).contains("108000円（税込）", "税抜 98182円", "消費税 9818円", "税率 10%");
+        assertThat(jdbc.queryForObject("SELECT total_price FROM reservation WHERE reservation_id = ?",
+            Integer.class, reservationId)).isEqualTo(108000);
+    }
+
+    @Test
     @Tag("S-26-007/D-15003/2")
     @DisplayName("過去の予約が21件あっても出発当日と今後の予約を先頭ページに表示する")
     void upcomingReservationsPrecedePastBeforePaging() throws Exception {
