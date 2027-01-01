@@ -203,7 +203,7 @@ public final class BankTransferImportJob implements JobBody {
             if (payment.representativeName() == null || payment.representativeName().isBlank()) {
                 throw new IllegalStateException("予約代表者が見つかりません");
             }
-            outbound.register(NewOutboundRequest.mail("payment-confirmed:" + payment.paymentId(),
+            outbound.register(NewOutboundRequest.mail("payment-confirmed:%d".formatted(payment.paymentId()),
                 OutboundMailPayload.json("template", "M-00005", "reservationId", payment.reservationId(),
                     "to", payment.email(), "representativeName", payment.representativeName(),
                     "reservationNo", payment.reservationNo(), "tourName", payment.tourName(),
@@ -212,9 +212,11 @@ public final class BankTransferImportJob implements JobBody {
     }
 
     private Account account(String number, boolean lock) {
-        String sql = "SELECT virtual_account_id, status FROM virtual_account WHERE account_number = ?";
-        List<Account> accounts = jdbc.query(lock ? sql + " FOR UPDATE" : sql,
-            (rs, row) -> new Account(rs.getLong("virtual_account_id"), rs.getString("status")), number);
+        List<Account> accounts = lock
+            ? jdbc.query("SELECT virtual_account_id, status FROM virtual_account WHERE account_number = ? FOR UPDATE",
+                (rs, row) -> new Account(rs.getLong("virtual_account_id"), rs.getString("status")), number)
+            : jdbc.query("SELECT virtual_account_id, status FROM virtual_account WHERE account_number = ?",
+                (rs, row) -> new Account(rs.getLong("virtual_account_id"), rs.getString("status")), number);
         return accounts.isEmpty() ? null : accounts.getFirst();
     }
 
