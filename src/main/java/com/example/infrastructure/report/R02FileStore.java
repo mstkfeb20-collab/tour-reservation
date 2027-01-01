@@ -70,6 +70,17 @@ public final class R02FileStore {
     private void publish(LocalDate businessDate, Path temporary) throws IOException {
         Path destination = directory.resolve(writer.fileName(businessDate,
             LocalDateTime.ofInstant(clock.instant(), BusinessTime.JST)));
+        String name = destination.getFileName().toString();
+        String prefix = name.substring(0, name.length() - 18);
+        try (var files = Files.newDirectoryStream(directory, prefix + "*.csv")) {
+            for (Path file : files) {
+                String existing = file.getFileName().toString();
+                if (existing.matches(java.util.regex.Pattern.quote(prefix) + "[0-9]{14}\\.csv")
+                    && existing.compareTo(name) > 0) {
+                    throw new IllegalStateException("R-02の作成日時が前の版より前です");
+                }
+            }
+        }
         Files.createLink(destination, temporary);
     }
 }

@@ -46,6 +46,36 @@ class R02FileStoreTest {
     }
 
     @Test
+    @DisplayName("時計が戻ったときは古い時刻の版を出さず前の版を残す")
+    void rejectsClockRollbackWithoutPublishingAnOlderVersion() throws Exception {
+        LocalDate businessDate = LocalDate.of(2027, 3, 1);
+        R02FileStore store = new R02FileStore(tempDir, CLOCK, "rw-r-----");
+        store.write(businessDate, List.of(), () -> { });
+        Clock earlier = Clock.fixed(Instant.parse("2027-03-01T02:04:05Z"), ZoneOffset.UTC);
+
+        assertThatThrownBy(() -> new R02FileStore(tempDir, earlier, "rw-r-----")
+            .write(businessDate, List.of(), () -> { }))
+            .isInstanceOf(IllegalStateException.class);
+        try (var files = Files.list(tempDir)) {
+            assertThat(files.map(path -> path.getFileName().toString()).toList())
+                .containsExactly("R-02_入金不一致リスト_20270301_20270301120405.csv");
+        }
+    }
+
+    @Test
+    @DisplayName("別の業務日付の版は作成日時の判定に影響しない")
+    void ignoresVersionsOfOtherBusinessDates() throws Exception {
+        R02FileStore store = new R02FileStore(tempDir, CLOCK, "rw-r-----");
+        store.write(LocalDate.of(2027, 3, 1), List.of(), () -> { });
+        Clock earlier = Clock.fixed(Instant.parse("2027-03-01T02:04:05Z"), ZoneOffset.UTC);
+
+        new R02FileStore(tempDir, earlier, "rw-r-----")
+            .write(LocalDate.of(2027, 2, 28), List.of(), () -> { });
+
+        assertThat(tempDir.resolve("R-02_入金不一致リスト_20270228_20270301110405.csv")).exists();
+    }
+
+    @Test
     @DisplayName("ハードリンク非対応の保存先では一時ファイルを残さない")
     void unsupportedHardLinksLeaveNoTemporaryFile() throws Exception {
         Path archive = tempDir.resolve("reports.zip");
