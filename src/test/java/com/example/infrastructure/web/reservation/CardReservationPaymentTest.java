@@ -584,7 +584,6 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
     }
 
     @Test
-    @Tag("S-22-006/D-01010/1")
     @Tag("S-24-001/D-07005/1")
     @Tag("S-26-006/D-15001/8")
     @DisplayName("決済代行から取消結果が返った場合は予約を作らず仮押さえを解放する")
@@ -738,7 +737,6 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
     }
 
     @Test
-    @Tag("S-22-006/D-01010/2")
     @Tag("S-22-006/D-06003/4")
     @Tag("S-26-006/D-15001/8")
     @DisplayName("催行中止後はカード決済を開始しない")
@@ -842,7 +840,7 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
 
     @Test
     @Tag("S-21-009/D-03001/1")
-    @Tag("S-22-006/D-03001/1")
+    @Tag("S-21-008/D-03001/2")
     @DisplayName("カード決済操作は不正な引数と所有者不一致を拒否する")
     void cardOperationsRejectInvalidArguments() {
         ReservationBooking booking = new ReservationBooking(1, 1, new ReservationParty(1, 0, 0),
@@ -879,8 +877,7 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
     }
 
     @Test
-    @Tag("S-21-009/D-03001/1")
-    @Tag("S-22-006/D-03001/1")
+    @Tag("S-21-008/D-03001/2")
     @DisplayName("改ざんされたカード予約確認内容をカード入力前に拒否する")
     void cardInputRejectsInvalidConfirmationSignature() throws Exception {
         ReservationFlow flow = confirmation(com.example.domain.code.PaymentMethod.CARD, false);
