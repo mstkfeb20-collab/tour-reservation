@@ -138,6 +138,7 @@ class BankTransferImportJobDbTest extends PostgresTestBase {
     }
 
     @Test
+    @Tag("S-26-009/D-15001/24")
     @DisplayName("J110の不一致を設定された保存先に業務日付付きCSVで保存する")
     void savesMismatchReport() throws Exception {
         String number = accountNumber();
@@ -156,6 +157,16 @@ class BankTransferImportJobDbTest extends PostgresTestBase {
                     + "入金累計,不足額,不一致理由\r\n"
                     + "2027-03-01,000001," + number + ",TEST,30000,,,,,割り当てのない口座\r\n"
                     + "合計,割り当てのない口座,1,30000,,,,,,\r\n");
+            Path original = reports.getFirst();
+            String originalContent = Files.readString(original, StandardCharsets.UTF_8);
+            assertThat(runner(DATE).run(JobRequest.rerun(JobId.J110, DATE))).isEqualTo(JobExitCode.NORMAL);
+            try (var versions = Files.list(REPORT)) {
+                List<Path> sorted = versions.sorted().toList();
+                assertThat(sorted).hasSize(2);
+                assertThat(sorted.getFirst()).isEqualTo(original);
+                assertThat(Files.readString(original, StandardCharsets.UTF_8)).isEqualTo(originalContent);
+                assertThat(Files.readString(sorted.getLast(), StandardCharsets.UTF_8)).isEqualTo(originalContent);
+            }
         }
     }
 
