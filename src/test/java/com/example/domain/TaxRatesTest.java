@@ -19,6 +19,7 @@ class TaxRatesTest {
     private static final TaxRates.Rate NEW = new TaxRates.Rate(CHANGE, new BigDecimal("0.10"));
 
     @Test
+    @Tag("S-17-001/D-04010/39")
     @DisplayName("適用開始日の前日・当日・翌日で出発日の税率を選ぶ")
     void selectsRateByDepartureDate() {
         var rates = new TaxRates(List.of(NEW, OLD), LocalDate.of(2027, 1, 1));
@@ -30,11 +31,22 @@ class TaxRatesTest {
     }
 
     @Test
+    @Tag("S-17-001/D-04010/40")
     @DisplayName("開始日が重なる表や受付日をカバーしない表を拒否する")
     void rejectsInvalidTable() {
         var today = LocalDate.of(2027, 1, 1);
         assertThatThrownBy(() -> new TaxRates(List.of(), today)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new TaxRates(List.of(OLD, OLD), today)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new TaxRates(List.of(NEW), today)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new TaxRates(null, today)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new TaxRates(List.of(OLD), null)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new TaxRates(java.util.Arrays.asList((TaxRates.Rate) null), today))
+            .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new TaxRates(List.of(new TaxRates.Rate(null, BigDecimal.ZERO)), today))
+            .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new TaxRates(List.of(new TaxRates.Rate(today, null)), today))
+            .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new TaxRates(List.of(new TaxRates.Rate(today, new BigDecimal("-0.1"))), today))
+            .isInstanceOf(IllegalArgumentException.class);
     }
 }
