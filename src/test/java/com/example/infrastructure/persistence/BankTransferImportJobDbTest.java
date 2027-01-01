@@ -27,6 +27,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -61,6 +62,13 @@ class BankTransferImportJobDbTest extends PostgresTestBase {
     @Autowired If11Properties properties;
     @Autowired @Qualifier("bankTransferImportJob") JobBody body;
 
+    @BeforeEach
+    void setUp() {
+        jdbc.update("DELETE FROM job_execution WHERE job_id = ?", JobId.J110.name());
+        jdbc.update("INSERT INTO bank_holiday (holiday_date, holiday_name, created_by, updated_by) "
+            + "VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING", DATE.withDayOfYear(1), "元日", ACTOR, ACTOR);
+    }
+
     @AfterEach
     void cleanUp() throws Exception {
         Files.deleteIfExists(properties.inputFile(DATE));
@@ -71,9 +79,6 @@ class BankTransferImportJobDbTest extends PostgresTestBase {
     @Test
     @DisplayName("ファイルの入金を予約に結び付け、入金済とメール送信要求を記録する")
     void importsPaymentAndRecordsMail() throws Exception {
-        jdbc.update("DELETE FROM job_execution WHERE job_id = ?", JobId.J110.name());
-        jdbc.update("INSERT INTO bank_holiday (holiday_date, holiday_name, created_by, updated_by) "
-            + "VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING", DATE.withDayOfYear(1), "元日", ACTOR, ACTOR);
         long reservationId = savedReservation(null);
         participants.saveAndFlush(participant(reservationId, 1).build());
         PaymentEntity payment = payments.saveAndFlush(bankTransferPayment(reservationId).build());
@@ -86,10 +91,7 @@ class BankTransferImportJobDbTest extends PostgresTestBase {
         Files.createDirectories(INPUT);
         Files.write(properties.inputFile(DATE), file(number));
 
-        Clock clock = Clock.fixed(DATE.atTime(3, 0).atZone(BusinessTime.JST).toInstant(), BusinessTime.JST);
-        JobRunner runner = new JobRunner(leases, runs, tx, clock, log, LeasePolicy.STANDARD, scheduler,
-            error -> false, () -> UUID.randomUUID().toString(), () -> UUID.randomUUID().toString(), List.of(body));
-
+        JobRunner runner = runner(DATE);
         assertThat(runner.run(JobRequest.scheduled(JobId.J110))).isEqualTo(JobExitCode.NORMAL);
         assertThat(jdbc.queryForObject("SELECT status FROM payment WHERE payment_id = ?", String.class,
             payment.getPaymentId())).isEqualTo("PAID");
@@ -100,6 +102,54 @@ class BankTransferImportJobDbTest extends PostgresTestBase {
         assertThat(jdbc.queryForObject("""
             SELECT payload ->> 'template' FROM outbound_request WHERE request_key = ?
             """, String.class, "payment-confirmed:" + payment.getPaymentId())).isEqualTo("M-00005");
+        assertThat(jdbc.queryForObject("""
+            SELECT payload ->> 'to' FROM outbound_request WHERE request_key = ?
+            """, String.class, "payment-confirmed:" + payment.getPaymentId())).isEqualTo("contact@example.com");
+        assertThat(runner.run(JobRequest.rerun(JobId.J110, DATE))).isEqualTo(JobExitCode.NORMAL);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM bank_deposit WHERE account_number = ?",
+            Integer.class, number)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT paid_amount FROM payment WHERE payment_id = ?", Integer.class,
+            payment.getPaymentId())).isEqualTo(80000);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM outbound_request WHERE request_key = ?",
+            Integer.class, "payment-confirmed:" + payment.getPaymentId())).isEqualTo(1);
+    }
+
+    @Test
+    @Tag("S-26-009/D-15001/4")
+    @DisplayName("営業日のファイル未着は異常、休業日はファイルなしで正常に終わる")
+    void missingBusinessDayFileAndHoliday() {
+        assertThat(runner(DATE).run(JobRequest.scheduled(JobId.J110))).isEqualTo(JobExitCode.ABNORMAL);
+        LocalDate sunday = DATE.minusDays(1);
+        assertThat(runner(sunday).run(JobRequest.scheduled(JobId.J110))).isEqualTo(JobExitCode.NORMAL);
+    }
+
+    @Test
+    @Tag("S-26-009/D-15001/29")
+    @DisplayName("トレーラが不一致のファイルは入金を1件も記録せず異常終了する")
+    void rejectsTrailerMismatchBeforeImport() throws Exception {
+        String number = String.format("%07d", next());
+        byte[] invalid = file(number);
+        invalid[2 * 202 + 6] = '2';
+        Files.createDirectories(INPUT);
+        Files.write(properties.inputFile(DATE), invalid);
+
+        assertThat(runner(DATE).run(JobRequest.scheduled(JobId.J110))).isEqualTo(JobExitCode.ABNORMAL);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM bank_deposit WHERE account_number = ?",
+            Integer.class, number)).isZero();
+    }
+
+    @Test
+    @Tag("S-26-009/D-15001/17")
+    @DisplayName("業務日付の暦がなければ異常終了する")
+    void missingCalendarFails() {
+        LocalDate missing = LocalDate.of(2141, 3, 1);
+        assertThat(runner(missing).run(JobRequest.scheduled(JobId.J110))).isEqualTo(JobExitCode.ABNORMAL);
+    }
+
+    private JobRunner runner(LocalDate date) {
+        Clock clock = Clock.fixed(date.atTime(3, 0).atZone(BusinessTime.JST).toInstant(), BusinessTime.JST);
+        return new JobRunner(leases, runs, tx, clock, log, LeasePolicy.STANDARD, scheduler,
+            error -> false, () -> UUID.randomUUID().toString(), () -> UUID.randomUUID().toString(), List.of(body));
     }
 
     private static byte[] file(String accountNumber) {
