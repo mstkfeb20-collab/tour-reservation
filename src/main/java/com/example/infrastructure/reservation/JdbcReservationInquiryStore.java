@@ -12,6 +12,7 @@ import com.example.domain.code.VirtualAccountStatus;
 import com.example.domain.reservation.ReservationInquiryStore;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -24,7 +25,7 @@ public final class JdbcReservationInquiryStore implements ReservationInquiryStor
     }
 
     @Override
-    public List<Summary> list(long memberId, long offset, int limit) {
+    public List<Summary> list(long memberId, LocalDate today, long offset, int limit) {
         return jdbc.query("""
             SELECT r.reservation_id, r.reservation_no, t.tour_name, t.tour_type, d.departure_date,
                    r.adult_count, r.child_count, r.infant_count, r.total_price, r.status AS reservation_status,
@@ -35,9 +36,11 @@ public final class JdbcReservationInquiryStore implements ReservationInquiryStor
               JOIN payment p ON p.payment_id = (SELECT MAX(p2.payment_id) FROM payment p2
                                                  WHERE p2.reservation_id = r.reservation_id)
              WHERE r.member_id = ?
-             ORDER BY d.departure_date, r.reservation_id
+             ORDER BY CASE WHEN r.status = ? OR d.departure_date < ? THEN 1 ELSE 0 END,
+                      d.departure_date, r.reservation_id
              LIMIT ? OFFSET ?
-            """, (rs, row) -> summary(rs), memberId, limit, offset);
+            """, (rs, row) -> summary(rs), memberId, ReservationStatus.RESERVATION_CANCELLED.code(), today,
+            limit, offset);
     }
 
     @Override

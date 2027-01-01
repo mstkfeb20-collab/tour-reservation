@@ -14,7 +14,7 @@
       <tbody>
       <tr th:each="r : ${group == 'これからの予約' ? reservations.upcoming() : reservations.past()}">
         <td><a th:href="@{/reservations/{id}(id=${r.id()})}" th:text="${r.reservationNo()}">予約番号</a></td>
-        <td th:text="${r.tourName()}">ツアー</td><td th:text="${r.departureDate()}">出発日</td>
+        <td th:text="${r.tourName()}">ツアー</td><td th:text="${#temporals.format(r.departureDate(), 'yyyy/MM/dd')}">出発日</td>
         <td th:text="${r.adultCount() + r.childCount() + r.infantCount()}">人数</td>
         <td th:text="|${r.totalPrice()}円|">旅行代金</td><td th:text="${r.status().label()}">予約状態</td>
         <td th:text="${r.paymentStatus().label()}">支払状態</td>

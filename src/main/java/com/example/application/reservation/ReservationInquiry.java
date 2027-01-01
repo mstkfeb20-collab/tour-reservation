@@ -30,9 +30,9 @@ public final class ReservationInquiry {
 
     public Page list(long memberId, int page) {
         int currentPage = Math.max(0, page);
-        List<Summary> rows = store.list(memberId, (long) currentPage * pageSize, pageSize + 1);
-        List<Summary> visible = rows.subList(0, Math.min(rows.size(), pageSize));
         LocalDate today = BusinessTime.today(clock);
+        List<Summary> rows = store.list(memberId, today, (long) currentPage * pageSize, pageSize + 1);
+        List<Summary> visible = rows.subList(0, Math.min(rows.size(), pageSize));
         return new Page(visible.stream().filter(row -> !row.past(today)).toList(),
             visible.stream().filter(row -> row.past(today)).toList(), currentPage, rows.size() > pageSize);
     }

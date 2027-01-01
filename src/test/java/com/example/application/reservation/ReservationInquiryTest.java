@@ -32,7 +32,7 @@ class ReservationInquiryTest {
 
     @Test
     @Tag("S-26-007/D-15001/1")
-    @Tag("S-26-007/D-15003/1")
+    @Tag("S-26-007/D-15003/3")
     @DisplayName("出発前日23時59分は取消料と返金額を表示し当日0時に非表示とする")
     void estimateStopsAtMidnightJst() {
         ReservationInquiryStore store = mock(ReservationInquiryStore.class);
@@ -49,13 +49,14 @@ class ReservationInquiryTest {
 
     @Test
     @Tag("S-26-007/D-15001/2")
-    @Tag("S-26-007/D-15003/1")
+    @Tag("S-26-007/D-15003/3")
     @DisplayName("取消済と出発日経過を過去に分け当日はこれからの予約に含める")
     void separatesPastReservations() {
         ReservationInquiryStore store = mock(ReservationInquiryStore.class);
         var today = reservation(ReservationStatus.RESERVED, PaymentMethod.CARD, PaymentStatus.PAID);
         var cancelled = reservation(ReservationStatus.RESERVATION_CANCELLED, PaymentMethod.CARD, PaymentStatus.PAID);
-        when(store.list(7, 0, 21)).thenReturn(List.of(today, cancelled));
+        when(store.list(7, DEPARTURE, 0, 21)).thenReturn(List.of(today, cancelled));
+        when(store.list(7, DEPARTURE.plusDays(1), 0, 21)).thenReturn(List.of(today, cancelled));
         var page = inquiry(store, "2027-05-10T00:00:00Z").list(7, 0);
         assertThat(page.upcoming()).containsExactly(today);
         assertThat(page.past()).containsExactly(cancelled);
@@ -77,7 +78,7 @@ class ReservationInquiryTest {
     void pageBoundary() {
         ReservationInquiryStore store = mock(ReservationInquiryStore.class);
         var row = reservation(ReservationStatus.RESERVED, PaymentMethod.CARD, PaymentStatus.PAID);
-        when(store.list(7, 0, 21)).thenReturn(java.util.Collections.nCopies(21, row));
+        when(store.list(7, DEPARTURE.minusDays(1), 0, 21)).thenReturn(java.util.Collections.nCopies(21, row));
         var page = inquiry(store, "2027-05-09T14:59:00Z").list(7, 0);
         assertThat(page.upcoming()).hasSize(20);
         assertThat(page.hasNext()).isTrue();

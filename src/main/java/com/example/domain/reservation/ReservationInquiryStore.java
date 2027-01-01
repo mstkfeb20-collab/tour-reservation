@@ -13,7 +13,7 @@ import java.util.Optional;
 
 /** 会員本人の予約を読み取る。 */
 public interface ReservationInquiryStore {
-    List<Summary> list(long memberId, long offset, int limit);
+    List<Summary> list(long memberId, LocalDate today, long offset, int limit);
 
     Optional<Detail> find(long memberId, long reservationId);
 
