@@ -55,7 +55,7 @@ class SmallRulesTest {
     void matchResult() {
         for (MatchResult r : MatchResult.values()) {
             boolean expected = r == MatchResult.UNDERPAID || r == MatchResult.UNASSIGNED_ACCOUNT
-                || r == MatchResult.REASSIGNMENT_DAY_DEPOSIT;
+                || r == MatchResult.REASSIGNMENT_DAY_DEPOSIT || r == MatchResult.BANK_CORRECTION;
             assertThat(r.isMismatch()).as(r.name()).isEqualTo(expected);
         }
     }

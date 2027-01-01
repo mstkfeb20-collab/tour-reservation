@@ -26,45 +26,58 @@ public final class If11FileParser {
             throw invalidFile();
         }
 
-        byte[] header = records.getFirst();
-        byte[] trailer = records.get(records.size() - 2);
         byte[] end = records.getLast();
-        if (!field(header, layout.recordType()).equals(layout.headerRecordType())
-            || !field(header, layout.headerFormatCode()).equals(layout.headerFormatCodeValue())
-            || !field(trailer, layout.recordType()).equals(layout.trailerRecordType())
-            || !field(end, layout.recordType()).equals(layout.endRecordType())) {
-            throw invalidFile();
-        }
-
-        String accountNumber = field(header, layout.headerAccountNumber());
-        if (!accountNumber.matches("[0-9]+")) {
+        if (!field(end, layout.recordType()).equals(layout.endRecordType())) {
             throw invalidFile();
         }
 
         List<If11FixedWidthParser.If11Detail> details = new ArrayList<>();
-        long regularAmount = 0;
-        long cancellationAmount = 0;
-        int regularCount = 0;
-        int cancellationCount = 0;
-        for (byte[] record : records.subList(1, records.size() - 2)) {
-            If11FixedWidthParser.If11Detail detail = detailParser.parse(record, accountNumber);
-            details.add(detail);
-            if (detail.cancellationOrCorrection()) {
-                cancellationCount = Math.addExact(cancellationCount, 1);
-                cancellationAmount = Math.addExact(cancellationAmount, detail.amount());
-            } else {
-                regularCount = Math.addExact(regularCount, 1);
-                regularAmount = Math.addExact(regularAmount, detail.amount());
+        String firstAccountNumber = null;
+        int index = 0;
+        while (index < records.size() - 1) {
+            byte[] header = records.get(index++);
+            if (!field(header, layout.recordType()).equals(layout.headerRecordType())
+                || !field(header, layout.headerFormatCode()).equals(layout.headerFormatCodeValue())) {
+                throw invalidFile();
+            }
+            String accountNumber = field(header, layout.headerAccountNumber());
+            if (!accountNumber.matches("[0-9]+")) {
+                throw invalidFile();
+            }
+            if (firstAccountNumber == null) {
+                firstAccountNumber = accountNumber;
+            }
+            long regularAmount = 0;
+            long cancellationAmount = 0;
+            int regularCount = 0;
+            int cancellationCount = 0;
+            while (index < records.size() - 1
+                && !field(records.get(index), layout.recordType()).equals(layout.trailerRecordType())) {
+                If11FixedWidthParser.If11Detail detail = detailParser.parse(records.get(index++), accountNumber);
+                details.add(detail);
+                if (detail.cancellationOrCorrection()) {
+                    cancellationCount = Math.addExact(cancellationCount, 1);
+                    cancellationAmount = Math.addExact(cancellationAmount, detail.amount());
+                } else {
+                    regularCount = Math.addExact(regularCount, 1);
+                    regularAmount = Math.addExact(regularAmount, detail.amount());
+                }
+            }
+            if (index >= records.size() - 1) {
+                throw invalidFile();
+            }
+            byte[] trailer = records.get(index++);
+            if (regularCount != number(trailer, layout.regularCount())
+                || regularAmount != number(trailer, layout.regularAmount())
+                || cancellationCount != number(trailer, layout.cancellationCount())
+                || cancellationAmount != number(trailer, layout.cancellationAmount())) {
+                throw invalidFile();
             }
         }
-
-        if (regularCount != number(trailer, layout.regularCount())
-            || regularAmount != number(trailer, layout.regularAmount())
-            || cancellationCount != number(trailer, layout.cancellationCount())
-            || cancellationAmount != number(trailer, layout.cancellationAmount())) {
+        if (firstAccountNumber == null) {
             throw invalidFile();
         }
-        return new ParsedFile(accountNumber, details);
+        return new ParsedFile(firstAccountNumber, details);
     }
 
     private List<byte[]> records(byte[] bytes) {
@@ -164,6 +177,7 @@ public final class If11FileParser {
         }
     }
 
+    /** accountNumber は先頭の組の口座。各明細の口座は details の accountNumber を使う。 */
     public record ParsedFile(String accountNumber, List<If11FixedWidthParser.If11Detail> details) {
         public ParsedFile {
             Objects.requireNonNull(accountNumber);

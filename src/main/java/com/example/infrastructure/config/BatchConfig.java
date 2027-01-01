@@ -10,6 +10,9 @@ import com.example.application.tx.TransactionBoundary;
 import com.example.domain.job.LeaseStore;
 import com.example.domain.job.PurgeTarget;
 import com.example.domain.job.RunStore;
+import com.example.domain.outbound.OutboundRequestStore;
+import com.example.domain.time.BankCalendar;
+import com.example.infrastructure.banktransfer.BankTransferImportJob;
 import com.example.infrastructure.banktransfer.If11FileParser;
 import com.example.infrastructure.banktransfer.If11Properties;
 import com.example.infrastructure.job.ExecutorHeartbeatScheduler;
@@ -62,6 +65,12 @@ public class BatchConfig {
     @Bean
     public If11FileParser if11FileParser(If11Properties properties) {
         return properties.fileParser();
+    }
+
+    @Bean
+    public JobBody bankTransferImportJob(If11Properties properties, If11FileParser parser, BankCalendar calendar,
+                                        JdbcTemplate jdbc, OutboundRequestStore outbound) {
+        return new BankTransferImportJob(properties, parser, calendar, jdbc, outbound);
     }
 
     @Bean
