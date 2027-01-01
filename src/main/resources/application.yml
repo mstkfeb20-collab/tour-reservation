@@ -54,6 +54,34 @@ app:
     bank-branch: ${BANK_BRANCH:サンプル支店}
     account-type: ${BANK_ACCOUNT_TYPE:普通}
     account-holder: ${BANK_ACCOUNT_HOLDER:サンプルツアー}
+  bank-transfer:
+    if11:
+      charset: ${IF11_CHARSET:Shift_JIS}
+      record-length: ${IF11_RECORD_LENGTH:200}
+      allow-cr-lf: ${IF11_ALLOW_CR_LF:true}
+      input-directory: ${IF11_INPUT_DIRECTORY:./var/if11}
+      input-file-name-pattern: ${IF11_FILE_NAME_PATTERN:IF11_%s.dat}
+      report-directory: ${R02_OUTPUT_DIRECTORY:./var/reports/r02}
+      header-record-type: ${IF11_HEADER_RECORD_TYPE:1}
+      header-format-code-value: ${IF11_HEADER_FORMAT_CODE:01}
+      detail-record-type: ${IF11_DETAIL_RECORD_TYPE:2}
+      trailer-record-type: ${IF11_TRAILER_RECORD_TYPE:8}
+      end-record-type: ${IF11_END_RECORD_TYPE:9}
+      two-digit-year-base: ${IF11_TWO_DIGIT_YEAR_BASE:2000}
+      normal-entry-types: [" "]
+      cancellation-entry-types: ["1"]
+      record-type: {start: 0, end: 1}
+      header-format-code: {start: 1, end: 3}
+      header-account-number: {start: 60, end: 67}
+      detail-deposit-date: {start: 7, end: 13}
+      detail-amount: {start: 19, end: 29}
+      detail-remitter-name: {start: 49, end: 97}
+      detail-inquiry-no: {start: 1, end: 7}
+      detail-entry-type: {start: 127, end: 128}
+      trailer-regular-count: {start: 1, end: 7}
+      trailer-regular-amount: {start: 7, end: 19}
+      trailer-cancellation-count: {start: 19, end: 25}
+      trailer-cancellation-amount: {start: 25, end: 37}
   reservation:
     booking-days-before-departure: ${RESERVATION_BOOKING_DAYS_BEFORE_DEPARTURE:10}
     bank-transfer-days-before-departure: ${RESERVATION_BANK_TRANSFER_DAYS_BEFORE_DEPARTURE:21}

@@ -34,8 +34,10 @@ public record If11FixedWidthLayout(
         Objects.requireNonNull(remitterName);
         Objects.requireNonNull(inquiryNo);
         Objects.requireNonNull(entryType);
-        normalEntryTypes = Set.copyOf(normalEntryTypes);
-        cancellationEntryTypes = Set.copyOf(cancellationEntryTypes);
+        normalEntryTypes = normalEntryTypes.stream().map(String::strip)
+            .collect(java.util.stream.Collectors.toUnmodifiableSet());
+        cancellationEntryTypes = cancellationEntryTypes.stream().map(String::strip)
+            .collect(java.util.stream.Collectors.toUnmodifiableSet());
         if (recordLength <= 0 || detailRecordType.isBlank() || normalEntryTypes.isEmpty()
             || cancellationEntryTypes.isEmpty() || !java.util.Collections.disjoint(normalEntryTypes,
                 cancellationEntryTypes)) {
