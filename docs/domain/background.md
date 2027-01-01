@@ -394,7 +394,7 @@
 - 会員が出発日前日までに予約を取り消し、取消料・返金を確定する。支払いの前の取消は無料とする（D-04003/6）（S-22-008/D-01002/2・処理の目的・利用者）
 <!-- tazuna:design S-22-008 end -->
 
-<!-- tazuna:design S-22-009 begin src=b97fdad6e65c（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-22-009 begin src=2d85b4f5b8b2（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-22-009 処理設計書：振込データ取込
 
 - J110が銀行入金明細を取り込み、予約への突合・入金済判定・不一致/返金対象記録を行う。（S-22-009/D-01002/1・処理の目的・利用者）
