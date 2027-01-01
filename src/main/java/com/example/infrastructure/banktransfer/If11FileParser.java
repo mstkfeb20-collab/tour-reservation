@@ -177,6 +177,7 @@ public final class If11FileParser {
         }
     }
 
+    /** accountNumber は先頭の組の口座。各明細の口座は details の accountNumber を使う。 */
     public record ParsedFile(String accountNumber, List<If11FixedWidthParser.If11Detail> details) {
         public ParsedFile {
             Objects.requireNonNull(accountNumber);

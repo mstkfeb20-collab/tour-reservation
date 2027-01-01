@@ -76,6 +76,7 @@ class If11FileParserTest {
 
         If11FileParser.ParsedFile parsed = parser.parse(combine(first, second));
 
+        assertThat(parsed.accountNumber()).isEqualTo("0000123");
         assertThat(parsed.details()).extracting(If11FixedWidthParser.If11Detail::accountNumber)
             .containsExactly("0000123", "0000123", "0000456", "0000456");
         assertThat(parsed.details()).extracting(If11FixedWidthParser.If11Detail::amount)
