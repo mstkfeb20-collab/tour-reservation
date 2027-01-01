@@ -34,6 +34,10 @@ spring:
   lifecycle:
     timeout-per-shutdown-phase: ${SHUTDOWN_PHASE_TIMEOUT:30s}
 app:
+  tax:
+    rates:
+      - start-date: 2019-10-01
+        rate: 0.10
   retention:
     departure-years: ${RETENTION_DEPARTURE_YEARS:7}
     unmatched-deposit-years: ${RETENTION_UNMATCHED_DEPOSIT_YEARS:7}
