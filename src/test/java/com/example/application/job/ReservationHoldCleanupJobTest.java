@@ -1,6 +1,7 @@
 package com.example.application.job;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.example.application.reservation.CardPaymentResultInquiry;
 import com.example.application.reservation.ReservationConfirmationResult;
@@ -69,9 +70,9 @@ class ReservationHoldCleanupJobTest {
             new ReservationHoldCleanupStore.Candidate(20, false));
         holds.failFor = 19L;
 
-        JobExecutionStatus status = job(holds, new FakeOrders(), order -> null).run(new FakeContext());
+        assertThatThrownBy(() -> job(holds, new FakeOrders(), order -> null).run(new FakeContext()))
+            .isInstanceOf(IllegalStateException.class);
 
-        assertThat(status).isEqualTo(JobExecutionStatus.RETRYABLE);
         assertThat(holds.released).containsExactly(20L);
     }
 

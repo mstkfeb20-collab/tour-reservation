@@ -38,7 +38,7 @@ public final class ReservationHoldCleanupJob implements JobBody {
     @Override
     public JobExecutionStatus run(JobContext context) {
         Instant deadline = clock.instant().plus(RUN_LIMIT);
-        boolean failed = false;
+        RuntimeException failure = null;
         for (ReservationHoldCleanupStore.Candidate hold : holds.findExpired(clock.instant())) {
             context.ensureActive();
             if (!clock.instant().isBefore(deadline)) {
@@ -56,9 +56,14 @@ public final class ReservationHoldCleanupJob implements JobBody {
             } catch (LeaseLostException e) {
                 throw e;
             } catch (RuntimeException e) {
-                failed = true;
+                if (failure == null) {
+                    failure = e;
+                }
             }
         }
-        return failed ? JobExecutionStatus.RETRYABLE : JobExecutionStatus.SUCCEEDED;
+        if (failure != null) {
+            throw failure;
+        }
+        return JobExecutionStatus.SUCCEEDED;
     }
 }
