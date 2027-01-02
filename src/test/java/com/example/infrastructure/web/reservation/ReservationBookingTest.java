@@ -141,6 +141,51 @@ class ReservationBookingTest extends ReservationConfirmationTestSupport {
         assertThat((java.math.BigDecimal) saved.get("tax_rate")).isEqualByComparingTo("0.10");
     }
 
+    @Test
+    @Tag("REQ-22007")
+    @Tag("S-26-006/D-15001/29")
+    @Tag("S-26-007/D-15001/5")
+    @DisplayName("予約成立後に税率表が変わっても保存した金額と一覧の税込額は変わらない")
+    void preservesSavedAmountsAfterTaxRateChanges() throws Exception {
+        ReservationFlow flow = confirmation(PaymentMethod.BANK_TRANSFER, true);
+        assertThat(complete(flow, true).getResponse().getStatus()).isEqualTo(302);
+        var beforeInquiry = jdbc.queryForMap("""
+            SELECT reservation_id, total_price, exclusive_price, tax_amount, tax_rate
+              FROM reservation WHERE member_id = ?
+            """, flow.memberId());
+        assertThat(beforeInquiry.get("total_price")).isEqualTo(33000);
+        assertThat(beforeInquiry.get("exclusive_price")).isEqualTo(30000);
+        assertThat(beforeInquiry.get("tax_amount")).isEqualTo(3000);
+        assertThat((java.math.BigDecimal) beforeInquiry.get("tax_rate")).isEqualByComparingTo("0.10");
+
+        try (var node = new SpringApplicationBuilder(com.example.Application.class)
+            .initializers(context -> context.getEnvironment().getPropertySources().addFirst(
+                new org.springframework.core.env.MapPropertySource("node-test",
+                    java.util.Map.of("spring.datasource.password", dataSource.getPassword()))))
+            .run(
+                "--spring.datasource.url=" + dataSource.getJdbcUrl(),
+                "--spring.datasource.username=" + dataSource.getUsername(),
+                "--spring.datasource.hikari.maximum-pool-size=2", "--spring.datasource.hikari.minimum-idle=0",
+                "--app.security.csrf-secret=0123456789abcdef0123456789abcdef",
+                "--app.tax.rates[0].start-date=2019-10-01", "--app.tax.rates[0].rate=0.25",
+                "--spring.main.banner-mode=off")) {
+            assertThat(node.getBean(com.example.domain.reservation.TaxRates.class)
+                .forDeparture(today().plusDays(30))).isEqualByComparingTo("0.25");
+            var otherNode = MockMvcBuilders.webAppContextSetup((WebApplicationContext) node).build();
+            String list = otherNode.perform(get("/mypage").cookie(flow.session())).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+            assertThat(list).contains("33000円（税込）").doesNotContain("税抜", "消費税");
+            String detail = otherNode.perform(get("/reservations/{id}", beforeInquiry.get("reservation_id"))
+                    .cookie(flow.session())).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+            assertThat(detail).contains("33000円（税込）", "税抜 26400円", "消費税 6600円", "税率 25%");
+            assertThat(jdbc.queryForMap("""
+                SELECT reservation_id, total_price, exclusive_price, tax_amount, tax_rate
+                  FROM reservation WHERE member_id = ?
+                """, flow.memberId())).isEqualTo(beforeInquiry);
+        }
+    }
+
     @org.junit.jupiter.api.AfterEach
     void cleanMidnightTestHolidays() {
         jdbc.update("DELETE FROM bank_holiday WHERE holiday_name = 'reservation-midnight-test'");

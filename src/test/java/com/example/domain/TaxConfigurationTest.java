@@ -37,6 +37,7 @@ class TaxConfigurationTest {
     }
 
     @Test
+    @Tag("S-26-006/D-15003/8")
     @DisplayName("開始日の重複や対象日を含まない設定では起動しない")
     void invalidConfigurationStopsStartup() {
         context.withPropertyValues("app.tax.rates[0].start-date=2026-01-01", "app.tax.rates[0].rate=0.1",
