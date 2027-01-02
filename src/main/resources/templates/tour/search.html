@@ -75,7 +75,7 @@
              th:text="${tour.tourName()}">ツアー名</a>
         </h3>
         <p th:text="|${tour.destination()}・${tour.days()}日間・${tour.tourType()}|">目的地・日数・区分</p>
-        <p th:text="|大人料金 ${tour.lowestAdultPrice()}円〜 / 条件に合う出発日 ${tour.matchingDepartureCount()}件|">
+        <p th:text="|大人料金 ${tour.lowestAdultPrice()}円（税込）〜 / 条件に合う出発日 ${tour.matchingDepartureCount()}件|">
           最安料金・出発日数
         </p>
         <p>出発日:

@@ -35,6 +35,11 @@ public final class TaxRates {
         return entry.getValue();
     }
 
+    public List<Rate> entries() {
+        return rates.descendingMap().entrySet().stream()
+            .map(entry -> new Rate(entry.getKey(), entry.getValue())).toList();
+    }
+
     public record Rate(LocalDate startDate, BigDecimal rate) {
     }
 }

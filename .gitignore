@@ -5,3 +5,6 @@ target/
 .DS_Store
 __pycache__/
 .pit/
+
+# アプリの実行で出るログ（コミットしない）
+logs/

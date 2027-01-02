@@ -99,6 +99,30 @@ class ReservationInquiryScreenTest extends ReservationConfirmationTestSupport {
     }
 
     @Test
+    @Tag("S-26-008/D-15001/8")
+    @DisplayName("税率変更後も予約済み税込額から取消料の目安を計算する")
+    void estimatesCancellationFromSavedInclusivePriceAfterTaxChange() throws Exception {
+        ReservationFlow flow = confirmation(PaymentMethod.BANK_TRANSFER, true);
+        assertThat(complete(flow, true).getResponse().getStatus()).isEqualTo(302);
+        long reservationId = jdbc.queryForObject("SELECT reservation_id FROM reservation WHERE member_id = ?",
+            Long.class, flow.memberId());
+        jdbc.update("UPDATE departure SET departure_date = ? WHERE departure_id = ?",
+            today().plusDays(15), flow.departureId());
+        jdbc.update("""
+            UPDATE reservation SET total_price = 108000, exclusive_price = 100000, tax_amount = 8000, tax_rate = 0.08
+             WHERE reservation_id = ?
+            """, reservationId);
+        jdbc.update("UPDATE payment SET amount = ?, paid_amount = ?, status = ? WHERE reservation_id = ?",
+            108000, 108000, PaymentStatus.PAID.code(), reservationId);
+
+        String body = mvc.perform(get("/reservations/{id}", reservationId).cookie(flow.session()))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(body).contains("108000円（税込）", "税抜 98182円", "消費税 9818円", "税率 10%",
+            "取消料の目安: 21600円", "返金額の目安: 86400円");
+        assertThat(body).doesNotContain("取消料には消費税", "取消料の目安: 21600円（税込）");
+    }
+
+    @Test
     @Tag("S-26-007/D-15003/2")
     @DisplayName("過去の予約が21件あっても出発当日と今後の予約を先頭ページに表示する")
     void upcomingReservationsPrecedePastBeforePaging() throws Exception {
