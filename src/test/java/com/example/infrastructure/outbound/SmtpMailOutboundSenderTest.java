@@ -90,11 +90,12 @@ class SmtpMailOutboundSenderTest {
     @Tag("S-17-001/D-14006/1")
     @DisplayName("振込予約メールに予約情報とダミー振込先を差し込む")
     void reservationMailContainsAllRequiredInformation() throws Exception {
-        String payload = objectMapper.writeValueAsString(Map.of(
-            "template", "M-00003", "to", "member@example.com", "representativeName", "山田太郎",
-            "reservationNo", "ABC234567890", "tourName", "京都の旅", "departureDate", "2030-01-19",
-            "participantCount", 2, "totalPrice", 123456, "accountNumber", "1234567890",
-            "paymentDueDate", "2029-12-01"));
+        String payload = objectMapper.writeValueAsString(Map.ofEntries(
+            Map.entry("template", "M-00003"), Map.entry("to", "member@example.com"),
+            Map.entry("representativeName", "山田太郎"), Map.entry("reservationNo", "ABC234567890"),
+            Map.entry("tourName", "京都の旅"), Map.entry("departureDate", "2030-01-19"),
+            Map.entry("participantCount", 2), Map.entry("totalPrice", 123456), Map.entry("taxAmount", 11223),
+            Map.entry("accountNumber", "1234567890"), Map.entry("paymentDueDate", "2029-12-01")));
 
         SendResult result = sender.send(request(payload));
 
@@ -119,7 +120,8 @@ class SmtpMailOutboundSenderTest {
                 Map.entry("firstName", "太郎"), Map.entry("representativeName", "山田太郎"),
                 Map.entry("reservationNo", "ABC234567890"), Map.entry("tourName", "京都の旅"),
                 Map.entry("departureDate", "2030-01-19"), Map.entry("participantCount", 2),
-                Map.entry("totalPrice", 123456), Map.entry("amount", 123456), Map.entry("excessAmount", 0),
+                Map.entry("totalPrice", 123456), Map.entry("taxAmount", 11223),
+                Map.entry("amount", 123456), Map.entry("excessAmount", 0),
                 Map.entry("cancellationFee", 0), Map.entry("penaltyFee", 0),
                 Map.entry("accountNumber", "1234567890"), Map.entry("paymentDueDate", "2029-12-01"),
                 Map.entry("refundClaimNotice", "返金についての案内"),
@@ -137,12 +139,13 @@ class SmtpMailOutboundSenderTest {
     }
 
     @Test
+    @Tag("S-26-006/D-15001/32")
     @DisplayName("すべてのメールの件名と本文を改行まで維持する")
     void preservesCompleteMailContents() throws Exception {
         String summary = "予約番号: ABC234567890\nツアー: 京都の旅\n出発日: 2030年1月19日（土）\n";
         String reservationSubject = "【ツアー予約】ご予約を承りました（予約番号 ABC234567890）";
         String reservationStart = "山田太郎様\n\nご予約ありがとうございます。次の内容でご予約を承りました。\n\n"
-            + summary + "参加人数: 2名\nお支払い金額: 123,456円\n";
+            + summary + "参加人数: 2名\nお支払い金額（税込）: 123,456円（うち消費税 11,223円）\n";
         String reservationEnd = "ご予約の内容の変更はお受けしていません。変更をご希望の場合は、一度お取り消しのうえ、"
             + "あらためてご予約ください（取消料がかかります）。\nご予約の確認・お取り消し: https://tour.example.com";
         String[] subjects = {
@@ -199,7 +202,8 @@ class SmtpMailOutboundSenderTest {
                 Map.entry("firstName", "太郎"), Map.entry("representativeName", "山田太郎"),
                 Map.entry("reservationNo", "ABC234567890"), Map.entry("tourName", "京都の旅"),
                 Map.entry("departureDate", "2030-01-19"), Map.entry("participantCount", 2),
-                Map.entry("totalPrice", 123456), Map.entry("amount", 123456), Map.entry("excessAmount", 0),
+                Map.entry("totalPrice", 123456), Map.entry("taxAmount", 11223),
+                Map.entry("amount", 123456), Map.entry("excessAmount", 0),
                 Map.entry("cancellationFee", 0), Map.entry("penaltyFee", 0),
                 Map.entry("accountNumber", "1234567890"), Map.entry("paymentDueDate", "2029-12-01"),
                 Map.entry("refundClaimNotice", "返金についての案内"),
@@ -349,6 +353,7 @@ class SmtpMailOutboundSenderTest {
         if (participantCount != null) {
             payload.put("participantCount", participantCount);
         }
+        payload.put("taxAmount", 11223);
         return payload;
     }
 

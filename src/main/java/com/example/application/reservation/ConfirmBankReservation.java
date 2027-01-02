@@ -188,6 +188,7 @@ public final class ConfirmBankReservation {
                 representative.lastName() + representative.firstName(), "reservationNo", reservation.reservationNo(),
                 "tourName", departure.tourName(), "departureDate", departure.departureDate().toString(),
                 "participantCount", booking.party().totalParticipants(), "totalPrice", quote.amounts().inclusive(),
+                "taxAmount", quote.amounts().tax(),
                 "accountNumber", completion.accountNumber(), "paymentDueDate",
                 completion.paymentDueDate().toString())), actor);
         return new ReservationConfirmationResult.Completed(reservation.reservationNo());

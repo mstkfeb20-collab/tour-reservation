@@ -142,12 +142,12 @@ public final class CardPaymentResultProcessor {
                 .min(java.util.Comparator.comparingInt(ReservationBooking.Participant::order))
                 .orElseThrow(() -> new IllegalStateException("予約代表者が見つかりません"));
             outbound.record(NewOutboundRequest.mail("reservation-confirmed:" + reservation.reservationId(),
-                OutboundMailPayload.json("template", "M-00003", "reservationId", reservation.reservationId(),
+                OutboundMailPayload.json("template", "M-00004", "reservationId", reservation.reservationId(),
                     "to", booking.contact().email(), "representativeName",
                     representative.lastName() + representative.firstName(), "reservationNo",
                     reservation.reservationNo(), "tourName", departure.tourName(), "departureDate",
                     departure.departureDate().toString(), "participantCount", booking.party().totalParticipants(),
-                    "totalPrice", order.amount(), "accountNumber", null, "paymentDueDate", null)), actor);
+                    "totalPrice", order.amount(), "taxAmount", quote.amounts().tax())), actor);
             return CardFinalization.completed(reservation.reservationNo());
         });
         if (finalization.reservationNo() != null) {

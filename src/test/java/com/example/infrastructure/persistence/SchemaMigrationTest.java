@@ -4,10 +4,13 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -39,7 +42,7 @@ class SchemaMigrationTest extends PostgresTestBase {
         assertThat(ddl).hasSameSizeAs(TABLES);
 
         List<String> versions = jdbc.queryForList("SELECT script FROM flyway_schema_history WHERE success ORDER BY installed_rank", String.class);
-        assertThat(versions).hasSameSizeAs(TABLES);
+        assertThat(versions).hasSize(TABLES.size() + 2);
 
         for (Path file : ddl) {
             String table = file.getFileName().toString().replace(".sql", "");
@@ -47,6 +50,55 @@ class SchemaMigrationTest extends PostgresTestBase {
                 versions.stream().filter(v -> v.endsWith("__" + table + ".sql")).findFirst().orElseThrow());
             assertThat(Files.readString(migrated)).as(table).isEqualTo(Files.readString(file));
         }
+    }
+
+    @Test
+    @Tag("S-16-003/D-05001/1")
+    @DisplayName("出発日の料金は税抜単価と説明される")
+    void departurePriceCommentsDescribeTaxExclusiveUnitPrices() {
+        List<String> comments = jdbc.queryForList("""
+            SELECT col_description('departure'::regclass, ordinal_position)
+            FROM information_schema.columns
+            WHERE table_schema = 'public' AND table_name = 'departure'
+              AND column_name IN ('adult_price', 'child_price')
+            """, String.class);
+
+        assertThat(comments).hasSize(2).allSatisfy(comment -> assertThat(comment).contains("税抜単価"));
+    }
+
+    @Test
+    @Tag("S-26-006/D-15001/32")
+    @DisplayName("旧送信待ちメールに予約時の税額を補い、カード予約をカード用文面に直す")
+    void upgradesPendingConfirmationMail() {
+        var tour = tours.saveAndFlush(tour().build());
+        var departure = departures.saveAndFlush(departure(tour.getTourId()).build());
+        var reservation = reservations.saveAndFlush(reservation(null, departure.getDepartureId())
+            .totalPrice(33000).exclusivePrice(30000).taxAmount(3000)
+            .paymentMethod("CARD").paymentDueDate(null).build());
+        UUID requestId = UUID.randomUUID();
+        jdbc.update("""
+            INSERT INTO outbound_request (request_id, request_key, request_type, payload, created_by, updated_by)
+            VALUES (?, ?, 'MAIL', jsonb_build_object('template', 'M-00003', 'reservationNo', ?), ?, ?)
+            """, requestId, "migration-test:" + requestId, reservation.getReservationNo(), ACTOR, ACTOR);
+        UUID existingTaxId = UUID.randomUUID();
+        jdbc.update("""
+            INSERT INTO outbound_request (request_id, request_key, request_type, payload, created_by, updated_by)
+            VALUES (?, ?, 'MAIL', jsonb_build_object('template', 'M-00004', 'reservationNo', ?,
+                    'taxAmount', 123), ?, ?)
+            """, existingTaxId, "migration-test:" + existingTaxId, reservation.getReservationNo(), ACTOR, ACTOR);
+
+        new ResourceDatabasePopulator(new ClassPathResource("db/migration/V24__confirmation_mail_tax.sql"))
+            .execute(jdbc.getDataSource());
+
+        var payload = jdbc.queryForMap("""
+            SELECT payload ->> 'template' AS template, (payload ->> 'taxAmount')::integer AS tax
+            FROM outbound_request WHERE request_id = ?
+            """, requestId);
+        assertThat(payload.get("template")).isEqualTo("M-00004");
+        assertThat(payload.get("tax")).isEqualTo(3000);
+        assertThat(jdbc.queryForObject("""
+            SELECT (payload ->> 'taxAmount')::integer FROM outbound_request WHERE request_id = ?
+            """, Integer.class, existingTaxId)).isEqualTo(123);
     }
 
     @Test
