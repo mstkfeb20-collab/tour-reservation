@@ -5,6 +5,9 @@ import com.example.application.job.JobBody;
 import com.example.application.job.JobRunner;
 import com.example.application.job.LeasePolicy;
 import com.example.application.job.RetentionPurgeJob;
+import com.example.application.job.ReservationHoldCleanupJob;
+import com.example.application.reservation.CardPaymentResultInquiry;
+import com.example.application.reservation.CardPaymentResultProcessor;
 import com.example.application.log.AppLogger;
 import com.example.application.tx.TransactionBoundary;
 import com.example.domain.job.LeaseStore;
@@ -12,6 +15,8 @@ import com.example.domain.job.FilePurgeTarget;
 import com.example.domain.job.PurgeTarget;
 import com.example.domain.job.RunStore;
 import com.example.domain.outbound.OutboundRequestStore;
+import com.example.domain.reservation.CardPaymentOrderStore;
+import com.example.domain.reservation.ReservationHoldCleanupStore;
 import com.example.domain.time.BankCalendar;
 import com.example.infrastructure.banktransfer.BankTransferImportJob;
 import com.example.infrastructure.banktransfer.If11FileParser;
@@ -22,6 +27,8 @@ import com.example.infrastructure.job.JdbcRunStore;
 import com.example.infrastructure.job.JobCommandRunner;
 import com.example.infrastructure.job.JobExecutionPurgeTarget;
 import com.example.infrastructure.report.R02FilePurgeTarget;
+import com.example.infrastructure.reservation.JdbcReservationHoldCleanupStore;
+import com.example.domain.lock.RowLocker;
 import com.example.infrastructure.tx.RetryableErrors;
 import java.time.Clock;
 import java.util.List;
@@ -79,6 +86,18 @@ public class BatchConfig {
     public JobBody bankTransferImportJob(If11Properties properties, If11FileParser parser, BankCalendar calendar,
                                         JdbcTemplate jdbc, OutboundRequestStore outbound, Clock clock) {
         return new BankTransferImportJob(properties, parser, calendar, jdbc, outbound, clock);
+    }
+
+    @Bean
+    public ReservationHoldCleanupStore reservationHoldCleanupStore(JdbcTemplate jdbc, RowLocker locker) {
+        return new JdbcReservationHoldCleanupStore(jdbc, locker);
+    }
+
+    @Bean
+    public JobBody reservationHoldCleanupJob(ReservationHoldCleanupStore holds,
+                                              CardPaymentOrderStore paymentOrders,
+                                              CardPaymentResultInquiry paymentResults, Clock clock) {
+        return new ReservationHoldCleanupJob(holds, paymentOrders, paymentResults, clock);
     }
 
     @Bean
