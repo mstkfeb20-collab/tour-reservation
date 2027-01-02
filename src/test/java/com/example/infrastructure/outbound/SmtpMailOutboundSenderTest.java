@@ -139,6 +139,25 @@ class SmtpMailOutboundSenderTest {
     }
 
     @Test
+    @Tag("S-26-008/D-15001/15")
+    @DisplayName("取消メールは取消料だけを載せ、消費税の内訳・注記を載せない")
+    void cancellationMailOmitsTaxDetailsForSavedInclusivePrice() throws Exception {
+        String payload = objectMapper.writeValueAsString(Map.ofEntries(
+            Map.entry("template", "M-00006"), Map.entry("to", "member@example.com"),
+            Map.entry("representativeName", "山田太郎"), Map.entry("reservationNo", "ABC234567890"),
+            Map.entry("tourName", "京都の旅"), Map.entry("departureDate", "2030-01-19"),
+            Map.entry("totalPrice", 108000), Map.entry("exclusivePrice", 98182),
+            Map.entry("taxAmount", 9818), Map.entry("taxRate", 0.10),
+            Map.entry("cancellationFee", 21600), Map.entry("refundClaimNotice", "返金についての案内")));
+
+        assertThat(sender.send(request(payload))).isEqualTo(new SendResult.Succeeded("MAIL_ACCEPTED"));
+
+        assertThat(capturedMessage().getContent()).asString()
+            .contains("取消料: 21,600円")
+            .doesNotContain("税抜", "消費税", "税率", "税込");
+    }
+
+    @Test
     @Tag("S-26-006/D-15001/32")
     @DisplayName("すべてのメールの件名と本文を改行まで維持する")
     void preservesCompleteMailContents() throws Exception {

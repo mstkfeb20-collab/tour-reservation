@@ -100,6 +100,7 @@ class ReservationInquiryScreenTest extends ReservationConfirmationTestSupport {
 
     @Test
     @Tag("S-26-008/D-15001/8")
+    @Tag("S-26-008/D-15001/15")
     @DisplayName("税率変更後も予約済み税込額から取消料の目安を計算する")
     void estimatesCancellationFromSavedInclusivePriceAfterTaxChange() throws Exception {
         ReservationFlow flow = confirmation(PaymentMethod.BANK_TRANSFER, true);
