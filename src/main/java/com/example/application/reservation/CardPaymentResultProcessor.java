@@ -19,7 +19,7 @@ import com.example.domain.reservation.ReservationParticipants;
 import java.time.Clock;
 import java.util.List;
 
-public final class CardPaymentResultProcessor {
+public final class CardPaymentResultProcessor implements CardPaymentResultInquiry {
     private static final String ACTOR_PREFIX = "member:";
 
     private final ReservationEntryStore store;
@@ -48,6 +48,7 @@ public final class CardPaymentResultProcessor {
         this.parameters = parameters;
     }
 
+    @Override
     public ReservationConfirmationResult inquireAndHandle(String paymentOrderNo) {
         return handleCardResult(paymentOrderNo, inquire(paymentOrderNo));
     }
