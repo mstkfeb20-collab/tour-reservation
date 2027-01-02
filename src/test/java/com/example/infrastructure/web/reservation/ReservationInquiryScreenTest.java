@@ -21,6 +21,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 class ReservationInquiryScreenTest extends ReservationConfirmationTestSupport {
 
     @Test
+    @Tag("REQ-21011")
+    @Tag("REQ-21012")
     @Tag("S-26-007/D-15001/1")
     @Tag("S-26-007/D-15001/2")
     @Tag("S-26-007/D-15003/3")
@@ -123,6 +125,7 @@ class ReservationInquiryScreenTest extends ReservationConfirmationTestSupport {
     }
 
     @Test
+    @Tag("REQ-21011")
     @Tag("S-26-007/D-15003/2")
     @DisplayName("過去の予約が21件あっても出発当日と今後の予約を先頭ページに表示する")
     void upcomingReservationsPrecedePastBeforePaging() throws Exception {

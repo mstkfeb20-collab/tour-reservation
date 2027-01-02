@@ -33,6 +33,7 @@ class ReservationInquiryTest {
         new BigDecimal("0.4"), new BigDecimal("0.5"), BigDecimal.ONE);
 
     @Test
+    @Tag("REQ-21012")
     @Tag("S-26-007/D-15001/1")
     @Tag("S-26-007/D-15003/3")
     @DisplayName("出発前日23時59分は取消料と返金額を表示し当日0時に非表示とする")
@@ -51,6 +52,7 @@ class ReservationInquiryTest {
     }
 
     @Test
+    @Tag("REQ-21011")
     @Tag("S-26-007/D-15001/2")
     @Tag("S-26-007/D-15003/3")
     @DisplayName("取消済と出発日経過を過去に分け当日はこれからの予約に含める")
@@ -67,6 +69,7 @@ class ReservationInquiryTest {
     }
 
     @Test
+    @Tag("REQ-21012")
     @Tag("S-26-007/D-15001/2")
     @DisplayName("予約IDと認証会員IDの両方で検索し存在しない予約も参照できない")
     void scopesDetailToMember() {
@@ -76,6 +79,7 @@ class ReservationInquiryTest {
     }
 
     @Test
+    @Tag("REQ-21011")
     @Tag("S-26-007/D-15003/2")
     @DisplayName("20件を表示して21件目から次ページがあることを判定する")
     void pageBoundary() {
