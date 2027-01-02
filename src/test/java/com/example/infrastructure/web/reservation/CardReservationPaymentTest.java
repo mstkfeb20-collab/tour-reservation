@@ -239,6 +239,7 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
 
     @Test
     @Tag("S-26-006/D-15001/10")
+    @Tag("S-26-006/D-15001/32")
     @DisplayName("決済成功後に入金済みカード予約を作り、トークンを永続化しない")
     void createsPaidCardReservationWithoutRetainingToken() throws Exception {
         ReservationFlow flow = confirmation(com.example.domain.code.PaymentMethod.CARD, false);
@@ -251,6 +252,17 @@ class CardReservationPaymentTest extends ReservationConfirmationTestSupport {
             SELECT reservation_id FROM reservation
              WHERE member_id = ? AND payment_method = 'CARD' AND status = 'RESERVED'
             """, Long.class, flow.memberId());
+        var mail = jdbc.queryForMap("""
+            SELECT o.payload ->> 'template' AS template,
+                   (o.payload ->> 'totalPrice')::integer AS total,
+                   (o.payload ->> 'taxAmount')::integer AS tax,
+                   r.total_price, r.tax_amount
+              FROM outbound_request o JOIN reservation r ON r.reservation_id = ?
+             WHERE o.request_key = ?
+            """, reservationId, "reservation-confirmed:" + reservationId);
+        assertThat(mail.get("template")).isEqualTo("M-00004");
+        assertThat(mail.get("total")).isEqualTo(mail.get("total_price"));
+        assertThat(mail.get("tax")).isEqualTo(mail.get("tax_amount"));
         assertThat(jdbc.queryForObject("""
             SELECT count(*) FROM payment
              WHERE reservation_id = ? AND payment_method = 'CARD' AND status = 'PAID'

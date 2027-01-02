@@ -39,7 +39,7 @@ class SchemaMigrationTest extends PostgresTestBase {
         assertThat(ddl).hasSameSizeAs(TABLES);
 
         List<String> versions = jdbc.queryForList("SELECT script FROM flyway_schema_history WHERE success ORDER BY installed_rank", String.class);
-        assertThat(versions).hasSameSizeAs(TABLES);
+        assertThat(versions).hasSize(TABLES.size() + 1);
 
         for (Path file : ddl) {
             String table = file.getFileName().toString().replace(".sql", "");
@@ -47,6 +47,20 @@ class SchemaMigrationTest extends PostgresTestBase {
                 versions.stream().filter(v -> v.endsWith("__" + table + ".sql")).findFirst().orElseThrow());
             assertThat(Files.readString(migrated)).as(table).isEqualTo(Files.readString(file));
         }
+    }
+
+    @Test
+    @Tag("S-16-003/D-05001/1")
+    @DisplayName("出発日の料金は税抜単価と説明される")
+    void departurePriceCommentsDescribeTaxExclusiveUnitPrices() {
+        List<String> comments = jdbc.queryForList("""
+            SELECT col_description('departure'::regclass, ordinal_position)
+            FROM information_schema.columns
+            WHERE table_schema = 'public' AND table_name = 'departure'
+              AND column_name IN ('adult_price', 'child_price')
+            """, String.class);
+
+        assertThat(comments).hasSize(2).allSatisfy(comment -> assertThat(comment).contains("税抜単価"));
     }
 
     @Test

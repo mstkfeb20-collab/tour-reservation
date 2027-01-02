@@ -58,7 +58,8 @@ class TransferAccountSettingsTest extends ReservationConfirmationTestSupport {
         String payload = """
             {"template":"M-00003","to":"member@example.com","representativeName":"山田太郎",
              "reservationNo":"ABC234567890","tourName":"京都の旅","departureDate":"2030-01-19",
-             "participantCount":2,"totalPrice":123456,"accountNumber":"1234567890","paymentDueDate":"2029-12-01"}
+             "participantCount":2,"totalPrice":123456,"taxAmount":11223,
+             "accountNumber":"1234567890","paymentDueDate":"2029-12-01"}
             """;
         OutboundRequest request = new OutboundRequest(UUID.randomUUID(), "mail-test", OutboundRequestType.MAIL,
             null, null, payload, OutboundRequestStatus.PENDING, 0, Instant.EPOCH, null, null);

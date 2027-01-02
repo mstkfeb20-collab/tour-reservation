@@ -126,6 +126,7 @@ public final class SmtpMailOutboundSender implements OutboundSender {
             case "M-00003", "M-00004" -> {
                 values.put("participantCount", Integer.toString(integer(payload, "participantCount")));
                 values.put("totalPrice", yen(payload, "totalPrice"));
+                values.put("taxAmount", yen(payload, "taxAmount"));
                 if (template.equals("M-00003")) {
                     values.put("bankName", transferAccountSettings.bankName());
                     values.put("bankBranch", transferAccountSettings.bankBranch());

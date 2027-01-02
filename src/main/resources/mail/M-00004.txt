@@ -7,7 +7,7 @@ ${representativeName}様
 ツアー: ${tourName}
 出発日: ${departureDate}
 参加人数: ${participantCount}名
-お支払い金額: ${totalPrice}円
+お支払い金額（税込）: ${totalPrice}円（うち消費税 ${taxAmount}円）
 お支払い方法: クレジットカード（決済は完了しています）
 
 ご予約の内容の変更はお受けしていません。変更をご希望の場合は、一度お取り消しのうえ、あらためてご予約ください（取消料がかかります）。

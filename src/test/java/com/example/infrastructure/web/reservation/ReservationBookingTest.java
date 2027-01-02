@@ -170,6 +170,7 @@ class ReservationBookingTest extends ReservationConfirmationTestSupport {
     @Tag("S-26-006/D-15001/1")
     @Tag("S-26-006/D-15001/54")
     @Tag("S-26-006/D-15003/5")
+    @Tag("S-26-006/D-15001/32")
     @DisplayName("振込を確定すると予約・参加者・未入金支払・口座履歴を一括記録する")
     void createsReservationAndShowsCompletionForBankTransfer() throws Exception {
         jdbc.update("DELETE FROM virtual_account WHERE status = 'AVAILABLE'");
@@ -218,6 +219,7 @@ class ReservationBookingTest extends ReservationConfirmationTestSupport {
         assertThat(mailPayload).contains("\"template\": \"M-00003\"", "\"to\": \"booking@example.com\"",
             "\"representativeName\": \"山田太郎\"", "\"reservationNo\": \"" + reservationNo + "\"",
             "\"tourName\":", "\"departureDate\":", "\"participantCount\": 1", "\"totalPrice\": 33000",
+            "\"taxAmount\": 3000",
             "\"accountNumber\":", "\"paymentDueDate\":");
         assertThat(jdbc.queryForObject("""
             SELECT status FROM reservation_hold WHERE reservation_hold_id = ?
