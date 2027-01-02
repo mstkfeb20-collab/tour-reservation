@@ -58,6 +58,7 @@ class R02RetentionPurgeJobTest {
     }
 
     @Test
+    @Tag("REQ-23006")
     @Tag("S-26-014/D-15001/17")
     @DisplayName("90日を過ぎた業務日付の全版だけをJ160で消す")
     void deletesOnlyExpiredVersions() throws Exception {
@@ -170,6 +171,7 @@ class R02RetentionPurgeJobTest {
     }
 
     @Test
+    @Tag("REQ-23006")
     @DisplayName("削除中に07時になれば残りを記録し次の実行で続ける")
     void resumesRemainingFilesAfterDeadline() throws Exception {
         predecessorDone();
