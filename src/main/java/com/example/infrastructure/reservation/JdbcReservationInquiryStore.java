@@ -10,6 +10,7 @@ import com.example.domain.code.ReservationStatus;
 import com.example.domain.code.TourType;
 import com.example.domain.code.VirtualAccountStatus;
 import com.example.domain.reservation.ReservationInquiryStore;
+import com.example.domain.reservation.TaxAmounts;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
@@ -57,18 +58,21 @@ public final class JdbcReservationInquiryStore implements ReservationInquiryStor
              WHERE r.member_id = ? AND r.reservation_id = ?
             """, (rs, row) -> summary(rs), memberId, reservationId).stream().findFirst().map(reservation -> {
                 var details = jdbc.query("""
-                    SELECT r.contact_phone, r.contact_email, r.payment_due_date, va.account_number
+                    SELECT r.contact_phone, r.contact_email, r.payment_due_date, va.account_number,
+                           r.exclusive_price, r.tax_amount, r.tax_rate
                       FROM reservation r
                       LEFT JOIN virtual_account va ON va.reservation_id = r.reservation_id AND va.status = ?
                      WHERE r.member_id = ? AND r.reservation_id = ?
                     """, (rs, row) -> new Detail(reservation, rs.getString("contact_phone"),
                         rs.getString("contact_email"),
                         rs.getDate("payment_due_date") == null ? null : rs.getDate("payment_due_date").toLocalDate(),
-                        rs.getString("account_number"), List.of()),
+                        rs.getString("account_number"), List.of(),
+                        new TaxAmounts(reservation.totalPrice(), rs.getInt("exclusive_price"), rs.getInt("tax_amount")),
+                        rs.getBigDecimal("tax_rate")),
                     VirtualAccountStatus.ASSIGNED.code(), memberId, reservationId);
                 return details.stream().findFirst().map(detail -> new Detail(reservation, detail.contactPhone(),
                     detail.contactEmail(), detail.paymentDueDate(), detail.accountNumber(),
-                    participants(memberId, reservationId))).orElse(null);
+                    participants(memberId, reservationId), detail.amounts(), detail.taxRate())).orElse(null);
             });
     }
 

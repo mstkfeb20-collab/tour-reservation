@@ -41,6 +41,7 @@ class TourDetailScreenTest extends TourScreenTestSupport {
 
         assertThat(body).contains("detail-tour").contains(destination).contains("日帰り")
             .contains("行程").contains("含まれるもの").contains("30000").contains("20000")
+            .contains("33000円（税込）／税抜 30000円", "22000円（税込）／税抜 20000円")
             .contains(TourSearchResultView.format(today.plusDays(11)))
             .contains("受付中").contains("催行確定").contains("受付終了")
             .contains("max=\"9\"")

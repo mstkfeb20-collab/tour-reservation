@@ -10,7 +10,7 @@
     <dt>ツアー</dt><dd th:text="${completion.tourName()}">ツアー</dd>
     <dt>出発日</dt>
     <dd th:text="${#temporals.format(completion.departureDate(), 'yyyy/MM/dd')}">出発日</dd>
-    <dt>旅行代金</dt><dd th:text="|${completion.totalPrice()}円|">旅行代金</dd>
+    <dt>旅行代金</dt><dd th:text="|${completion.totalPrice()}円（税込）／税抜 ${completion.exclusivePrice()}円／消費税 ${completion.taxAmount()}円（税率 ${completion.taxPercent()}%）|">旅行代金</dd>
     <dt>支払方法</dt><dd th:text="${completion.paymentMethod().label()}">支払方法</dd>
   </dl>
   <section th:if="${completion.paymentMethod().name() == 'BANK_TRANSFER'}" aria-labelledby="transfer-heading">

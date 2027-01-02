@@ -44,8 +44,8 @@
       <tbody>
       <tr th:each="departure : ${departureRows}">
         <td th:text="${departure.departureDate()}">出発日</td>
-        <td th:text="|${departure.adultPrice()}円|">大人料金</td>
-        <td th:text="|${departure.childPrice()}円|">子供料金</td>
+        <td th:text="|${departure.adultPrice()}円（税込）／税抜 ${departure.adultExclusivePrice()}円|">大人料金</td>
+        <td th:text="|${departure.childPrice()}円（税込）／税抜 ${departure.childExclusivePrice()}円|">子供料金</td>
         <td th:text="${departure.remainingSeats()}">残席</td>
         <td th:text="${departure.displayStatus()}">状態</td>
         <td>

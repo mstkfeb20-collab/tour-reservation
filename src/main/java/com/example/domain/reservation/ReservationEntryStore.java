@@ -4,6 +4,7 @@ import com.example.domain.code.DepartureStatus;
 import com.example.domain.code.Gender;
 import com.example.domain.code.PaymentMethod;
 import com.example.domain.code.TourType;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -79,6 +80,9 @@ public interface ReservationEntryStore {
 
     record Completion(long memberId, String reservationNo, String tourName, LocalDate departureDate, int totalPrice,
                       PaymentMethod paymentMethod, LocalDate paymentDueDate, String accountNumber,
-                      boolean confirmationEmailSent) {
+                      boolean confirmationEmailSent, int exclusivePrice, int taxAmount, BigDecimal taxRate) {
+        public String taxPercent() {
+            return taxRate.movePointRight(2).stripTrailingZeros().toPlainString();
+        }
     }
 }

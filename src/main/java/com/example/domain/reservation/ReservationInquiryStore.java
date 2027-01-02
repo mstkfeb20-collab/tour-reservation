@@ -7,6 +7,7 @@ import com.example.domain.code.PaymentMethod;
 import com.example.domain.code.PaymentStatus;
 import com.example.domain.code.ReservationStatus;
 import com.example.domain.code.TourType;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -39,6 +40,6 @@ public interface ReservationInquiryStore {
     }
 
     record Detail(Summary reservation, String contactPhone, String contactEmail, LocalDate paymentDueDate,
-                  String accountNumber, List<Participant> participants) {
+                  String accountNumber, List<Participant> participants, TaxAmounts amounts, BigDecimal taxRate) {
     }
 }
