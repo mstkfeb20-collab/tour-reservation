@@ -173,7 +173,7 @@
 - 共有セッションはトランザクションとする（S-20-001/D-05014/2）。（S-16-019/D-05014/1・マスタとトランザクションの区別）
 <!-- tazuna:design S-16-019 end -->
 
-<!-- tazuna:design S-17-001 begin src=bce3a956e35f（scripts/design/transcribe.py が作る。手で直さない） -->
+<!-- tazuna:design S-17-001 begin src=00805435f2ac（scripts/design/transcribe.py が作る。手で直さない） -->
 ## S-17-001 共通部品設計書：共通部品設計書
 
 - 共通部品と使う処理は次のとおりとする。「—」はこの表で使う処理を列挙していないことを示す。（S-17-001/D-14006/1・共通部品の一覧）
