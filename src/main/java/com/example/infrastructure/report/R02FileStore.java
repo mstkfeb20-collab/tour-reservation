@@ -43,7 +43,7 @@ public final class R02FileStore {
             Files.setPosixFilePermissions(temporary, permissions);
             ensureActive.run();
             try {
-                publish(businessDate, temporary);
+                publish(businessDate, temporary, ensureActive);
             } catch (FileAlreadyExistsException e) {
                 try {
                     Thread.sleep(FILE_NAME_RESOLUTION_MILLIS);
@@ -52,7 +52,7 @@ public final class R02FileStore {
                     throw new IllegalStateException("R-02の出力待ちが中断されました", interrupted);
                 }
                 ensureActive.run();
-                publish(businessDate, temporary);
+                publish(businessDate, temporary, ensureActive);
             }
         } catch (IOException e) {
             throw new UncheckedIOException(e);
@@ -67,9 +67,21 @@ public final class R02FileStore {
         }
     }
 
-    private void publish(LocalDate businessDate, Path temporary) throws IOException {
+    private void publish(LocalDate businessDate, Path temporary, Runnable ensureActive) throws IOException {
         Path destination = directory.resolve(writer.fileName(businessDate,
             LocalDateTime.ofInstant(clock.instant(), BusinessTime.JST)));
+        String name = destination.getFileName().toString();
+        String prefix = name.substring(0, name.length() - 18);
+        try (var files = Files.newDirectoryStream(directory, prefix + "*.csv")) {
+            for (Path file : files) {
+                String existing = file.getFileName().toString();
+                if (existing.matches(java.util.regex.Pattern.quote(prefix) + "[0-9]{14}\\.csv")
+                    && existing.compareTo(name) > 0) {
+                    throw new IllegalStateException("R-02の作成日時が前の版より前です");
+                }
+            }
+        }
+        ensureActive.run();
         Files.createLink(destination, temporary);
     }
 }

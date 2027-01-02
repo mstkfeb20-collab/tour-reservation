@@ -9,12 +9,12 @@
   <dl>
     <dt>ツアー</dt><dd th:text="${reservation.tourName()}">ツアー</dd>
     <dt>出発日</dt><dd th:text="${#temporals.format(reservation.departureDate(), 'yyyy/MM/dd')}">出発日</dd>
-    <dt>大人料金</dt><dd th:text="|${reservation.adultPrice()}円|">大人料金</dd>
-    <dt>子供料金</dt><dd th:text="|${reservation.childPrice()}円|">子供料金</dd>
+    <dt>大人料金</dt><dd th:text="|${adultInclusivePrice}円（税込）／税抜 ${reservation.adultPrice()}円|">大人料金</dd>
+    <dt>子供料金</dt><dd th:text="|${childInclusivePrice}円（税込）／税抜 ${reservation.childPrice()}円|">子供料金</dd>
     <dt>大人</dt><dd th:text="|${reservation.party().adults()}名|">大人</dd>
     <dt>子供</dt><dd th:text="|${reservation.party().children()}名|">子供</dd>
     <dt>幼児</dt><dd th:text="|${reservation.party().infants()}名|">幼児</dd>
-    <dt>旅行代金</dt><dd th:text="|${reservation.price().yen()}円|">旅行代金</dd>
+    <dt>旅行代金</dt><dd th:text="|${inclusiveTotal}円（税込）|">旅行代金</dd>
   </dl>
   <section aria-labelledby="participants-heading">
     <h2 id="participants-heading">参加者</h2>

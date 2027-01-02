@@ -13,6 +13,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -43,6 +44,51 @@ class R02FileStoreTest {
             .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new R02FileStore(tempDir, CLOCK, "rw-r--r--"))
             .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @DisplayName("時計が戻ったときは古い時刻の版を出さず前の版を残す")
+    void rejectsClockRollbackWithoutPublishingAnOlderVersion() throws Exception {
+        LocalDate businessDate = LocalDate.of(2027, 3, 1);
+        R02FileStore store = new R02FileStore(tempDir, CLOCK, "rw-r-----");
+        store.write(businessDate, List.of(), () -> { });
+        Clock earlier = Clock.fixed(Instant.parse("2027-03-01T02:04:05Z"), ZoneOffset.UTC);
+
+        assertThatThrownBy(() -> new R02FileStore(tempDir, earlier, "rw-r-----")
+            .write(businessDate, List.of(), () -> { }))
+            .isInstanceOf(IllegalStateException.class);
+        try (var files = Files.list(tempDir)) {
+            assertThat(files.map(path -> path.getFileName().toString()).toList())
+                .containsExactly("R-02_入金不一致リスト_20270301_20270301120405.csv");
+        }
+    }
+
+    @Test
+    @DisplayName("別の業務日付の版は作成日時の判定に影響しない")
+    void ignoresVersionsOfOtherBusinessDates() throws Exception {
+        R02FileStore store = new R02FileStore(tempDir, CLOCK, "rw-r-----");
+        store.write(LocalDate.of(2027, 3, 1), List.of(), () -> { });
+        Clock earlier = Clock.fixed(Instant.parse("2027-03-01T02:04:05Z"), ZoneOffset.UTC);
+
+        new R02FileStore(tempDir, earlier, "rw-r-----")
+            .write(LocalDate.of(2027, 2, 28), List.of(), () -> { });
+
+        assertThat(tempDir.resolve("R-02_入金不一致リスト_20270228_20270301110405.csv")).exists();
+    }
+
+    @Test
+    @DisplayName("版を調べた後に実行権を失っていれば出力しない")
+    void checksLeaseAgainBeforePublishing() throws Exception {
+        R02FileStore store = new R02FileStore(tempDir, CLOCK, "rw-r-----");
+        AtomicInteger checks = new AtomicInteger();
+        assertThatThrownBy(() -> store.write(LocalDate.of(2027, 3, 1), List.of(), () -> {
+            if (checks.incrementAndGet() == 2) {
+                throw new IllegalStateException("実行権喪失");
+            }
+        })).isInstanceOf(IllegalStateException.class);
+        try (var files = Files.list(tempDir)) {
+            assertThat(files.toList()).isEmpty();
+        }
     }
 
     @Test

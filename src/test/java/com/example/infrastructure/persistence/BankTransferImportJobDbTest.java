@@ -173,6 +173,56 @@ class BankTransferImportJobDbTest extends PostgresTestBase {
     }
 
     @Test
+    @Tag("S-26-009/D-15001/23")
+    @DisplayName("同じ日の再実行は取消・訂正を含む新しい版を作り別の日には含めない")
+    void savesCorrectionInOnlyTheOriginalBusinessDateVersions() throws Exception {
+        String number = accountNumber();
+        byte[] normal = file(number, 30000);
+        byte[] input = new byte[normal.length + 202];
+        int trailer = 2 * 202;
+        System.arraycopy(normal, 0, input, 0, trailer);
+        System.arraycopy(normal, 202, input, trailer, 202);
+        input[trailer + 127] = '1';
+        System.arraycopy(normal, trailer, input, trailer + 202, normal.length - trailer);
+        put(input, trailer + 202 + 19, "000001");
+        put(input, trailer + 202 + 25, "000000030000");
+        Files.write(properties.inputFile(DATE), input);
+
+        assertThat(runner(DATE).run(JobRequest.scheduled(JobId.J110))).isEqualTo(JobExitCode.NORMAL);
+        assertThat(runner(DATE).run(JobRequest.rerun(JobId.J110, DATE))).isEqualTo(JobExitCode.NORMAL);
+        List<Path> versions;
+        try (var files = Files.list(REPORT)) {
+            versions = files.sorted().toList();
+        }
+        assertThat(versions).hasSize(2);
+        assertThat(versions.getFirst().getFileName().toString())
+            .matches("R-02_入金不一致リスト_20270301_\\d{14}\\.csv");
+        assertThat(versions.getLast().getFileName().toString())
+            .matches("R-02_入金不一致リスト_20270301_\\d{14}\\.csv");
+        String first = Files.readString(versions.getFirst(), StandardCharsets.UTF_8);
+        String latest = Files.readString(versions.getLast(), StandardCharsets.UTF_8);
+        assertThat(latest).isEqualTo(first);
+        assertThat(Arrays.stream(latest.split("\r\n"))
+            .filter(line -> line.endsWith(",取消・訂正の明細"))).hasSize(1);
+        assertThat(Arrays.stream(latest.split("\r\n"))
+            .filter(line -> line.endsWith(",割り当てのない口座"))).hasSize(1);
+
+        LocalDate nextDate = DATE.plusDays(1);
+        Path nextInput = properties.inputFile(nextDate);
+        try {
+            Files.write(nextInput, normal);
+            assertThat(runner(nextDate).run(JobRequest.scheduled(JobId.J110))).isEqualTo(JobExitCode.NORMAL);
+            try (var files = Files.list(REPORT)) {
+                Path nextReport = files.filter(path -> path.getFileName().toString().contains("_20270302_"))
+                    .findFirst().orElseThrow();
+                assertThat(Files.readString(nextReport, StandardCharsets.UTF_8)).doesNotContain("取消・訂正の明細");
+            }
+        } finally {
+            Files.deleteIfExists(nextInput);
+        }
+    }
+
+    @Test
     @Tag("S-26-009/D-15001/31")
     @DisplayName("ファイルの入金を予約に結び付け、入金済とメール送信要求を記録する")
     void importsPaymentAndRecordsMail() throws Exception {

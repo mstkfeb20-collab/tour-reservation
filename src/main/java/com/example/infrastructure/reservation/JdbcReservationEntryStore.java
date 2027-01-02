@@ -230,6 +230,7 @@ public final class JdbcReservationEntryStore implements ReservationEntryStore, C
     public Optional<Completion> findCompletion(String reservationNo) {
         return jdbc.query("""
             SELECT r.member_id, r.reservation_no, t.tour_name, d.departure_date, r.total_price,
+                   r.exclusive_price, r.tax_amount, r.tax_rate,
                    r.payment_method, r.payment_due_date, va.account_number,
                    EXISTS (SELECT 1 FROM outbound_request o
                             WHERE o.request_key = 'reservation-confirmed:' || r.reservation_id
@@ -243,7 +244,8 @@ public final class JdbcReservationEntryStore implements ReservationEntryStore, C
             rs.getString("tour_name"), rs.getDate("departure_date").toLocalDate(), rs.getInt("total_price"),
             PaymentMethod.valueOf(rs.getString("payment_method")),
             rs.getDate("payment_due_date") == null ? null : rs.getDate("payment_due_date").toLocalDate(),
-            rs.getString("account_number"), rs.getBoolean("confirmation_email_sent")),
+            rs.getString("account_number"), rs.getBoolean("confirmation_email_sent"), rs.getInt("exclusive_price"),
+            rs.getInt("tax_amount"), rs.getBigDecimal("tax_rate")),
             OutboundRequestStatus.DONE.code(), VirtualAccountStatus.ASSIGNED.code(), reservationNo,
             ReservationStatus.RESERVED.code()).stream().findFirst();
     }

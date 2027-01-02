@@ -8,6 +8,7 @@ import com.example.application.job.RetentionPurgeJob;
 import com.example.application.log.AppLogger;
 import com.example.application.tx.TransactionBoundary;
 import com.example.domain.job.LeaseStore;
+import com.example.domain.job.FilePurgeTarget;
 import com.example.domain.job.PurgeTarget;
 import com.example.domain.job.RunStore;
 import com.example.domain.outbound.OutboundRequestStore;
@@ -20,6 +21,7 @@ import com.example.infrastructure.job.JdbcLeaseStore;
 import com.example.infrastructure.job.JdbcRunStore;
 import com.example.infrastructure.job.JobCommandRunner;
 import com.example.infrastructure.job.JobExecutionPurgeTarget;
+import com.example.infrastructure.report.R02FilePurgeTarget;
 import com.example.infrastructure.tx.RetryableErrors;
 import java.time.Clock;
 import java.util.List;
@@ -58,8 +60,14 @@ public class BatchConfig {
     }
 
     @Bean
-    public JobBody retentionPurgeJob(List<PurgeTarget> targets, Clock clock) {
-        return new RetentionPurgeJob(targets, clock);
+    public FilePurgeTarget r02FilePurgeTarget(If11Properties properties,
+                                             @Value("${app.retention.r02-days}") int retentionDays) {
+        return new R02FilePurgeTarget(properties.reportDirectoryPath(), retentionDays);
+    }
+
+    @Bean
+    public JobBody retentionPurgeJob(List<PurgeTarget> targets, Clock clock, FilePurgeTarget files) {
+        return new RetentionPurgeJob(targets, clock, files);
     }
 
     @Bean

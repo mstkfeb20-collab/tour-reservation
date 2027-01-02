@@ -89,6 +89,7 @@ public final class ReservationInputController {
         }
         var started = (ReservationEntryResult.Started) result;
         model.addAttribute("reservation", started);
+        inputScreen.addPrices(model, started);
         model.addAttribute("participantSlots", inputScreen.participantSlots(started.party(), started.member().participantType()));
         model.addAttribute("formValues", Map.of());
         model.addAttribute("fieldErrors", Map.of());
