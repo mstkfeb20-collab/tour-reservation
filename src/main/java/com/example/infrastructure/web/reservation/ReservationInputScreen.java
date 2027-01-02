@@ -3,6 +3,8 @@ package com.example.infrastructure.web.reservation;
 import com.example.application.reservation.ReservationEntryResult;
 import com.example.domain.code.ParticipantType;
 import com.example.domain.reservation.ReservationParty;
+import com.example.domain.reservation.TaxAmounts;
+import com.example.domain.reservation.TaxRates;
 import com.example.infrastructure.web.VisitorSession;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.ArrayList;
@@ -15,16 +17,19 @@ import org.springframework.ui.Model;
 final class ReservationInputScreen {
     private final VisitorSession visitors;
     private final ReservationScreenCommon screenCommon;
+    private final TaxRates taxRates;
 
-    ReservationInputScreen(VisitorSession visitors, ReservationScreenCommon screenCommon) {
+    ReservationInputScreen(VisitorSession visitors, ReservationScreenCommon screenCommon, TaxRates taxRates) {
         this.visitors = visitors;
         this.screenCommon = screenCommon;
+        this.taxRates = taxRates;
     }
 
     String showInput(Model model, HttpServletResponse response, VisitorSession.Current visitor,
                      ReservationEntryResult.Started started, String receiptToken,
                      Map<String, String> values, Map<String, String> fieldErrors) {
         model.addAttribute("reservation", started);
+        addPrices(model, started);
         model.addAttribute("participantSlots", participantSlots(started.party(), started.member().participantType()));
         model.addAttribute("formValues", values);
         model.addAttribute("fieldErrors", fieldErrors);
@@ -39,6 +44,14 @@ final class ReservationInputScreen {
             screenCommon.bankTransferMessage(started.bankTransferError()));
         screenCommon.noStore(response);
         return "reservation/input";
+    }
+
+    void addPrices(Model model, ReservationEntryResult.Started started) {
+        var rate = taxRates.forDeparture(started.departureDate());
+        model.addAttribute("adultInclusivePrice", TaxAmounts.inclusiveUnit(started.adultPrice(), rate));
+        model.addAttribute("childInclusivePrice", TaxAmounts.inclusiveUnit(started.childPrice(), rate));
+        model.addAttribute("inclusiveTotal",
+            TaxAmounts.booking(started.adultPrice(), started.childPrice(), started.party(), rate).inclusive());
     }
 
     List<ParticipantSlot> participantSlots(ReservationParty party, ParticipantType firstType) {

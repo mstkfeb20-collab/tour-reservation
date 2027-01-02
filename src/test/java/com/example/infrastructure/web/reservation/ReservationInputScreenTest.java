@@ -125,7 +125,8 @@ class ReservationInputScreenTest extends ReservationInputTestSupport {
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 
         assertThat(body).contains("予約入力", "予約テストツアー", "山田 太郎", "参加者1（大人）",
-            "80000円", "振込支払期限", "name=\"participants[0].lastName\"");
+            "33000円（税込）／税抜 30000円", "22000円（税込）／税抜 20000円",
+            "88000円（税込）", "振込支払期限", "name=\"participants[0].lastName\"");
         assertThat(jdbc.queryForObject("SELECT remaining_seats FROM departure WHERE departure_id = ?",
             Integer.class, departureId)).isEqualTo(2);
         assertThat(jdbc.queryForObject("""

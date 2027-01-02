@@ -12,6 +12,8 @@ import com.example.domain.code.ReservationStatus;
 import com.example.domain.code.TourType;
 import com.example.domain.reservation.CancellationRates;
 import com.example.domain.reservation.ReservationInquiryStore;
+import com.example.domain.reservation.TaxAmounts;
+import com.example.domain.reservation.TaxRates;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -38,7 +40,8 @@ class ReservationInquiryTest {
         ReservationInquiryStore store = mock(ReservationInquiryStore.class);
         var reservation = reservation(ReservationStatus.RESERVED, PaymentMethod.BANK_TRANSFER, PaymentStatus.UNPAID);
         when(store.find(7, 12)).thenReturn(Optional.of(new ReservationInquiryStore.Detail(reservation,
-            "電話", "メール", DEPARTURE.minusDays(3), "1234567", List.of())));
+            "電話", "メール", DEPARTURE.minusDays(3), "1234567", List.of(),
+            new TaxAmounts(10000, 10000, 0), BigDecimal.ZERO)));
 
         var before = inquiry(store, "2027-05-09T14:59:00Z").detail(7, 12).orElseThrow();
         assertThat(before.estimate().fee()).isEqualTo(4000);
@@ -85,7 +88,9 @@ class ReservationInquiryTest {
     }
 
     private static ReservationInquiry inquiry(ReservationInquiryStore store, String instant) {
-        return new ReservationInquiry(store, RATES, Clock.fixed(Instant.parse(instant), ZoneOffset.UTC), 20);
+        var taxRates = new TaxRates(List.of(new TaxRates.Rate(DEPARTURE.minusYears(1), BigDecimal.ZERO)),
+            DEPARTURE.minusYears(1));
+        return new ReservationInquiry(store, RATES, taxRates, Clock.fixed(Instant.parse(instant), ZoneOffset.UTC), 20);
     }
 
     private static ReservationInquiryStore.Summary reservation(ReservationStatus status, PaymentMethod method,

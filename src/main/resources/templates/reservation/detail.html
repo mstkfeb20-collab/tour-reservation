@@ -24,7 +24,7 @@
     </li></ul>
   </section>
   <section><h2>金額・支払</h2><dl>
-    <dt>旅行代金</dt><dd th:text="|${r.totalPrice()}円|">旅行代金</dd>
+    <dt>旅行代金</dt><dd th:text="|${view.amounts().inclusive()}円（税込）／税抜 ${view.amounts().exclusive()}円／消費税 ${view.amounts().tax()}円（税率 ${view.taxPercent()}%）|">旅行代金</dd>
     <dt>支払済額</dt><dd th:text="|${r.paidAmount()}円|">支払済額</dd>
     <dt>支払方法</dt><dd th:text="${r.paymentMethod().label()}">支払方法</dd>
     <dt>支払状態</dt><dd th:text="${r.paymentStatus().label()}">支払状態</dd>

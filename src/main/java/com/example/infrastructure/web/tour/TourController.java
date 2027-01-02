@@ -9,6 +9,8 @@ import com.example.domain.code.SessionEndReason;
 import com.example.domain.code.TourType;
 import com.example.domain.input.ErrorSummary;
 import com.example.domain.input.WholeNumberInput;
+import com.example.domain.reservation.TaxAmounts;
+import com.example.domain.reservation.TaxRates;
 import com.example.domain.tour.DepartureInfo;
 import com.example.domain.tour.TourSearchInput;
 import com.example.infrastructure.web.VisitorSession;
@@ -31,11 +33,14 @@ public class TourController {
     private final TourSearch tours;
     private final VisitorSession visitors;
     private final ReceptionTokens receptionTokens;
+    private final TaxRates taxRates;
 
-    public TourController(TourSearch tours, VisitorSession visitors, ReceptionTokens receptionTokens) {
+    public TourController(TourSearch tours, VisitorSession visitors, ReceptionTokens receptionTokens,
+                          TaxRates taxRates) {
         this.tours = tours;
         this.visitors = visitors;
         this.receptionTokens = receptionTokens;
+        this.taxRates = taxRates;
     }
 
     @GetMapping("/tours")
@@ -129,13 +134,13 @@ public class TourController {
         return "tour/detail";
     }
 
-    private static DepartureRowView departureRow(DepartureInfo departure, int adultCount, int childCount,
-                                                  java.time.LocalDate today, int bookingDays, int maxPartySize,
-                                                  String csrfToken,
-                                                  String receiptToken) {
+    private DepartureRowView departureRow(DepartureInfo departure, int adultCount, int childCount,
+                                         java.time.LocalDate today, int bookingDays, int maxPartySize,
+                                         String csrfToken, String receiptToken) {
+        var rate = taxRates.forDeparture(departure.departureDate());
         return new DepartureRowView(departure.departureId(), TourSearchResultView.format(departure.departureDate()),
-            departure.adultPrice(),
-            departure.childPrice(), departure.remainingSeats(),
+            TaxAmounts.inclusiveUnit(departure.adultPrice(), rate), departure.adultPrice(),
+            TaxAmounts.inclusiveUnit(departure.childPrice(), rate), departure.childPrice(), departure.remainingSeats(),
             departure.displayStatus(today, bookingDays),
             departure.acceptsReservations(today, bookingDays, adultCount, childCount, 0, maxPartySize),
             csrfToken, receiptToken);
