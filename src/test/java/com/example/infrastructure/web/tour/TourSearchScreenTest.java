@@ -58,7 +58,7 @@ class TourSearchScreenTest extends TourScreenTestSupport {
                 .param("departureFrom", departureFrom)
                 .param("departureTo", today.plusDays(12).toString())
                 .param("adultCount", "1").param("childCount", "1")
-                .param("tourType", "OVERNIGHT").param("maximumAdultPrice", "40000"))
+                .param("tourType", "OVERNIGHT").param("maximumAdultPrice", "44000"))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 
         assertThat(body).contains("matching-tour").contains("1件")
@@ -107,14 +107,14 @@ class TourSearchScreenTest extends TourScreenTestSupport {
         departure(abovePriceCeiling, date, 10_001, 8_000, 5, "RECRUITING");
 
         String firstPage = mvc.perform(get("/tours").param("destinations", destination)
-                .param("maximumAdultPrice", "10000"))
+                .param("maximumAdultPrice", "11000"))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertThat(firstPage).contains("page-tour-1").contains("page-tour-20")
             .doesNotContain("page-tour-21", "above-price-ceiling").contains("21件中 1〜20件");
         assertThat(firstPage).contains("次へ");
 
         String secondPage = mvc.perform(get("/tours").param("destinations", destination)
-                .param("maximumAdultPrice", "10000").param("page", "1"))
+                .param("maximumAdultPrice", "11000").param("page", "1"))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertThat(secondPage).contains("page-tour-21").doesNotContain("page-tour-20")
             .doesNotContain("above-price-ceiling").contains("21件中 21〜21件");

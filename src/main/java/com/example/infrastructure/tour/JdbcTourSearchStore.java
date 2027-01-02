@@ -2,6 +2,7 @@ package com.example.infrastructure.tour;
 
 import com.example.domain.code.DepartureStatus;
 import com.example.domain.code.TourType;
+import com.example.domain.reservation.TaxRates;
 import com.example.domain.tour.DepartureInfo;
 import com.example.domain.tour.TourDetail;
 import com.example.domain.tour.TourSearchCriteria;
@@ -16,6 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -24,9 +26,11 @@ import org.springframework.stereotype.Repository;
 public class JdbcTourSearchStore implements TourSearchStore {
 
     private final NamedParameterJdbcTemplate jdbc;
+    private final TaxRates taxRates;
 
-    public JdbcTourSearchStore(NamedParameterJdbcTemplate jdbc) {
+    public JdbcTourSearchStore(NamedParameterJdbcTemplate jdbc, TaxRates taxRates) {
         this.jdbc = jdbc;
+        this.taxRates = taxRates;
     }
 
     @Override
@@ -38,10 +42,23 @@ public class JdbcTourSearchStore implements TourSearchStore {
     @Override
     public TourSearchPage search(TourSearchCriteria criteria, LocalDate earliestBookableDeparture) {
         MapSqlParameterSource parameters = parameters(criteria, earliestBookableDeparture);
+        var rates = taxRates.entries();
+        parameters.addValue("taxStarts", rates.stream().map(rate -> rate.startDate().toString())
+                .collect(Collectors.joining(",")))
+            .addValue("taxRates", rates.stream().map(rate -> rate.rate().toPlainString())
+                .collect(Collectors.joining(",")));
         long totalCount = jdbc.queryForObject("""
             SELECT COUNT(DISTINCT t.tour_id)
             FROM tour t
             JOIN departure d ON d.tour_id = t.tour_id
+            JOIN LATERAL (
+                SELECT CAST(rate AS NUMERIC) AS rate
+                FROM unnest(string_to_array(:taxStarts, ','), string_to_array(:taxRates, ','))
+                    AS rates(start_date, rate)
+                WHERE CAST(start_date AS DATE) <= d.departure_date
+                ORDER BY CAST(start_date AS DATE) DESC
+                LIMIT 1
+            ) tax ON TRUE
             WHERE d.departure_date >= :earliestBookableDeparture
               AND d.status IN (:departureStatuses)
               AND d.remaining_seats >= :requiredSeats
@@ -49,7 +66,8 @@ public class JdbcTourSearchStore implements TourSearchStore {
               AND (:hasDepartureFrom = FALSE OR d.departure_date >= :departureFrom)
               AND (:hasDepartureTo = FALSE OR d.departure_date <= :departureTo)
               AND (:hasTourType = FALSE OR t.tour_type = :tourType)
-              AND (:hasMaximumAdultPrice = FALSE OR d.adult_price <= :maximumAdultPrice)
+              AND (:hasMaximumAdultPrice = FALSE
+                   OR FLOOR(d.adult_price * (1 + tax.rate)) <= :maximumAdultPrice)
             """, parameters, Long.class);
         parameters.addValue("pageSize", TourSearchCriteria.PAGE_SIZE)
             .addValue("offset", (long) criteria.page() * TourSearchCriteria.PAGE_SIZE)
@@ -59,9 +77,18 @@ public class JdbcTourSearchStore implements TourSearchStore {
             WITH matching AS (
                 SELECT t.tour_id, t.tour_name, t.destination, t.days, t.tour_type,
                        d.departure_id, d.departure_date, d.adult_price, d.child_price,
-                       d.remaining_seats, d.status
+                       d.remaining_seats, d.status,
+                       FLOOR(d.adult_price * (1 + tax.rate)) AS inclusive_adult_price
                 FROM tour t
                 JOIN departure d ON d.tour_id = t.tour_id
+                JOIN LATERAL (
+                    SELECT CAST(rate AS NUMERIC) AS rate
+                    FROM unnest(string_to_array(:taxStarts, ','), string_to_array(:taxRates, ','))
+                        AS rates(start_date, rate)
+                    WHERE CAST(start_date AS DATE) <= d.departure_date
+                    ORDER BY CAST(start_date AS DATE) DESC
+                    LIMIT 1
+                ) tax ON TRUE
                 WHERE d.departure_date >= :earliestBookableDeparture
                   AND d.status IN (:departureStatuses)
                   AND d.remaining_seats >= :requiredSeats
@@ -69,11 +96,12 @@ public class JdbcTourSearchStore implements TourSearchStore {
                   AND (:hasDepartureFrom = FALSE OR d.departure_date >= :departureFrom)
                   AND (:hasDepartureTo = FALSE OR d.departure_date <= :departureTo)
                   AND (:hasTourType = FALSE OR t.tour_type = :tourType)
-                  AND (:hasMaximumAdultPrice = FALSE OR d.adult_price <= :maximumAdultPrice)
+                  AND (:hasMaximumAdultPrice = FALSE
+                       OR FLOOR(d.adult_price * (1 + tax.rate)) <= :maximumAdultPrice)
             ),
             summaries AS (
                 SELECT tour_id, tour_name, destination, days, tour_type,
-                       MIN(adult_price) AS lowest_adult_price,
+                       MIN(inclusive_adult_price) AS lowest_adult_price,
                        MIN(departure_date) AS earliest_departure,
                        COUNT(*) AS matching_departure_count
                 FROM matching
