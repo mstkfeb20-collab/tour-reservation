@@ -37,6 +37,7 @@ class ReservationTaxRateScreenTest extends ReservationConfirmationTestSupport {
 
     @Test
     @Tag("S-26-006/D-15001/28")
+    @Tag("S-26-006/D-15003/8")
     @DisplayName("予約日が改定前でも出発日が適用開始日以後なら新しい税率で提示する")
     void selectsTaxRateByDepartureDateOnConfirmation() throws Exception {
         LocalDate change = today().plusDays(60);

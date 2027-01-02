@@ -15,6 +15,15 @@ import org.junit.jupiter.api.Test;
 class TaxAmountsTest {
 
     @Test
+    @Tag("S-26-006/D-15003/8")
+    @DisplayName("税込単価の端数がない場合と1円未満の場合を計算する")
+    void roundsTaxInclusiveUnitAtFractionBoundary() {
+        var rate = new BigDecimal("0.10");
+        assertThat(TaxAmounts.inclusiveUnit(1000, rate)).isEqualTo(1100);
+        assertThat(TaxAmounts.inclusiveUnit(1005, rate)).isEqualTo(1105);
+    }
+
+    @Test
     @Tag("S-22-006/D-04001/2")
     @DisplayName("区分ごとの税込単価を1人ずつ切り捨てて合計する")
     void roundsEachUnitBeforeMultiplication() {
