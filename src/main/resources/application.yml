@@ -39,6 +39,7 @@ app:
       - start-date: 2019-10-01
         rate: 0.10
   retention:
+    r02-days: ${RETENTION_R02_DAYS:90}
     departure-years: ${RETENTION_DEPARTURE_YEARS:7}
     unmatched-deposit-years: ${RETENTION_UNMATCHED_DEPOSIT_YEARS:7}
     unsuccessful-payment-order-years: ${RETENTION_UNSUCCESSFUL_PAYMENT_ORDER_YEARS:7}
